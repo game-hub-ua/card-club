@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Дурак v11: Онлайн та Боти</title>
+<title>Ігровий клуб: Дурак і П'яниця</title>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <style>
   :root {
@@ -52,6 +52,9 @@
   .hbtn[aria-disabled='true'] { opacity: 0.55; }
   #m-name { text-transform: none; letter-spacing: 0; width: 100%; max-width: 260px; font-size: 16px; }
   #gem-badge { background: #e0f2fe; color: #0369a1; }
+  .c-m.art { height: 58px; } .c-m.art svg { width: 100%; height: 100%; display: block; }
+  .tbl button { background: transparent; border: 0; padding: 0; color: inherit; cursor: default; }
+  .tbl button:focus-visible, .hbtn:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
   #l-stake { width: 150px; text-align: center; font-size: 16px; }
   .sw { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #fff; padding: 0; }
   .hbtn.sel { transform: translateY(-9px); outline: 3px solid var(--acc); background: #fef3c7; }
@@ -62,19 +65,25 @@
 </head>
 <body>
 
-<div id="sr-ann" class="sr" aria-live="assertive" aria-atomic="true"></div>
+<div id="sr-ann" class="sr" aria-live="polite" aria-atomic="true"></div>
 
 <div class="top">
-  <h1 style="margin:0; font-size:20px;">🃏 Дурак v11</h1>
+  <h1 style="margin:0; font-size:20px;">🃏 Ігровий клуб</h1>
   <div class="row" style="margin:0;">
     <span id="gem-badge" class="trump" style="font-size:14px;">💎 0</span>
-    <button class="sec" style="padding:6px 9px; font-size:13px;" aria-label="Колір столу" onclick="togTheme()">🎨</button>
+    <button class="sec" style="padding:6px 9px; font-size:13px;" aria-label="Налаштування" onclick="togTheme()">⚙️</button>
     <button id="v-btn" class="sec" style="padding:6px 9px; font-size:13px;" onclick="togVoice()">🗣️ Голос: Увімк.</button>
     <button id="s-btn" class="sec" style="padding:6px 9px; font-size:13px;" onclick="togSound()">🔊 Звук: Увімк.</button>
   </div>
 </div>
 
 <div id="theme-box" class="panel hidden">
+  <h3>⚙️ Налаштування</h3>
+  <div class="box"><label class="lbl" for="s-voice">Голос диктора:</label>
+    <select id="s-voice" onchange="setVoice(this.value)"><option value="f">Жіночий</option><option value="m">Чоловічий</option><option value="off">Вимк.</option></select></div>
+  <div class="box"><label class="lbl" for="p-code">Промокод:</label>
+    <div class="row"><input type="text" id="p-code" maxlength="16" autocomplete="off"><button onclick="clk(); usePromo()">Активувати</button></div>
+    <div id="p-res" class="status" role="status" aria-live="polite" style="margin-bottom:0;"></div></div>
   <h3>🎨 Колір столу</h3>
   <div id="t-sw" class="row"></div>
   <div class="row"><label for="t-col" style="font-size:14px;">Свій колір:</label><input type="color" id="t-col" value="#064e3b" oninput="setTheme(this.value)"><button class="sec" onclick="clk(); setTheme('')">Скинути</button></div>
@@ -82,6 +91,7 @@
 
 <!-- ГОЛОВНЕ МЕНЮ -->
 <div id="scr-menu" class="panel">
+  <div class="row"><button aria-pressed="true">🃏 Дурак</button><button class="sec" aria-pressed="false" onclick="clk(); scr('scr-war-set')">🍻 П'яниця</button></div>
   <div class="box">
     <h3>👤 Профіль</h3>
     <label class="lbl" for="m-name">Ваше імʼя (обовʼязкове для онлайн-гри):</label>
@@ -152,6 +162,26 @@
   <div class="row"><button class="dng" onclick="clk(); toMenu()">Вийти з кімнати</button></div>
 </div>
 
+<div id="scr-war-set" class="panel hidden">
+  <div class="row"><button class="sec" aria-pressed="false" onclick="clk(); scr('scr-menu')">🃏 Дурак</button><button aria-pressed="true">🍻 П'яниця</button></div>
+  <h2>П'яниця</h2>
+  <div class="box">
+    <label class="lbl" for="w-deck">Колода:</label>
+    <select id="w-deck"><option value="36">36 карт (від 6)</option><option value="52">52 карти (від 2)</option></select>
+    <label class="lbl" for="w-diff">Складність бота (впливає на нагороду 💎):</label>
+    <select id="w-diff"><option value="easy">Легкий</option><option value="medium" selected>Середній</option><option value="hard">Складний</option></select>
+  </div>
+  <div class="row"><button onclick="clk(); warStart()">▶ Грати з ботом</button></div>
+  <div class="status">Правило: шістка (у колоді 52 — двійка) б'є туза. Онлайн-кімнати з ставками для П'яниці — наступний етап.</div>
+</div>
+<div id="scr-war" class="panel hidden">
+  <div class="info"><div>Ваші: <strong id="w-me">0</strong></div><div>Бот: <strong id="w-bot">0</strong></div><div>Раунд: <strong id="w-rd">0</strong></div></div>
+  <div id="w-status" class="status">Гра</div>
+  <div id="w-cards" class="row" aria-hidden="true" style="min-height:110px;"></div>
+  <div class="row"><button id="w-go" onclick="warPlay()">▶ Відкрити карти</button></div>
+  <div class="row hidden" id="w-end"><button onclick="clk(); warStart()">🔄 Нова гра</button><button class="sec" onclick="clk(); scr('scr-war-set')">Налаштування</button><button class="dng" onclick="clk(); scr('scr-menu')">У меню</button></div>
+</div>
+
 <!-- ІГРОВИЙ СТІЛ -->
 <div id="scr-game" class="panel hidden">
   <div class="info">
@@ -169,16 +199,16 @@
   </div>
 
   <div id="g-opps" class="opps"></div>
-  <div id="g-tbl" class="tbl" role="region" aria-label="Карти на столі"></div>
+  <div id="g-tbl" class="tbl" role="toolbar" aria-label="Карти на столі"></div>
 
-  <div class="row" style="margin-bottom:8px;">
+  <div id="g-acts" class="row" role="toolbar" aria-label="Кнопки дій" style="margin-bottom:8px;">
     <button id="b-trf" class="trf hidden" onclick="clk(); doTransfer()">🔁 Перевести картою</button>
     <button id="b-bito" class="sec hidden" onclick="clk(); sendAct('BITO')">✅ Бито / Пас (не підкидаю)</button>
     <button id="b-take" class="dng hidden" onclick="clk(); sendAct('TAKE')">📥 Забрати карти</button>
   </div>
 
   <div style="text-align:center; font-size:13px; color:var(--mut); margin-bottom:4px;">Ваші карти (<span id="g-mc">0</span>):</div>
-  <div id="g-hand" class="hand" role="region" aria-label="Ваші карти"></div>
+  <div id="g-hand" class="hand" role="toolbar" aria-orientation="horizontal" aria-label="Ваші карти"></div>
 
   <div class="row" style="margin-top:8px;" id="g-quit">
     <button id="btn-sync" class="sec hidden" style="font-size:13px; padding:6px 10px;" onclick="clk(); reqSync()">🔄 Оновити</button>
@@ -187,6 +217,8 @@
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) ?? 'true'); } catch(e) { return true; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
@@ -199,11 +231,28 @@ function updTop() {
 updTop();
 
 // --- ПРОФІЛЬ І АЛМАЗИ (поки що локально в браузері; пізніше — акаунт і сервер сайту) ---
+const firebaseConfig = {
+  apiKey: "AIzaSyCiZ6a69IU17x-jofSiPQHHT2u9a1F4LE0",
+  authDomain: "card-club-81276.firebaseapp.com",
+  databaseURL: "https://card-club-81276-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "card-club-81276",
+  storageBucket: "card-club-81276.firebasestorage.app",
+  messagingSenderId: "514061453361",
+  appId: "1:514061453361:web:7dd61e2036580a197fe010"
+};
+let db = null;
+try { firebase.initializeApp(firebaseConfig); db = firebase.database(); } catch (e) {}
+let uid = '';
+try { uid = localStorage.getItem('club_uid') || ''; if (!uid) { uid = 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('club_uid', uid); } }
+catch (e) { uid = 'p' + Math.random().toString(36).slice(2, 12); }
 const Store = {
   load() { try { return JSON.parse(localStorage.getItem('d10_profile')); } catch(e) { return null; } },
-  save(p) { try { localStorage.setItem('d10_profile', JSON.stringify(p)); } catch(e) {} }
+  save(p) {
+    try { localStorage.setItem('d10_profile', JSON.stringify(p)); } catch(e) {}
+    if (db) db.ref('users/' + uid).update({ name: p.name || 'Гравець', gems: p.gems, games: p.games, wins: p.wins, draws: p.draws, losses: p.losses, streak: p.streak }).catch(() => {});
+  }
 };
-let profile = Object.assign({ name: '', gems: 0, games: 0, wins: 0, draws: 0, losses: 0, streak: 0, theme: '' }, Store.load() || {});
+let profile = Object.assign({ name: '', gems: 0, games: 0, wins: 0, draws: 0, losses: 0, streak: 0, theme: '', voice: 'f' }, Store.load() || {});
 let gid = 0, rewarded = -1, rewardTxt = '', lackNames = [];
 // Нагорода за перемогу над ботом: випадає найвища сума з тих, чий шанс спрацював.
 const TIERS = {
@@ -264,6 +313,64 @@ function settle() {
   setTimeout(() => say(rewardTxt, true), 2500);
 }
 
+// --- П'ЯНИЦЯ ---
+let W = null;
+function shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function warCmp(a, b) { if (a.v === b.v) return 0; if (a.v === W.min && b.v === 14) return 1; if (b.v === W.min && a.v === 14) return -1; return a.v > b.v ? 1 : -1; }
+function warStart(nArg, dArg) {
+  const n = nArg || +document.getElementById('w-deck').value || 36, min = n === 52 ? 2 : 6, d = [];
+  SUITS.forEach(x => RANKS.filter(r => r.v >= min).forEach(r => d.push({ id: x.id + '_' + r.v, suit: x.id, sym: x.sym, sn: x.n, col: x.c, v: r.v, l: r.l, n: r.n, ins: r.i })));
+  shuf(d);
+  W = { me: d.slice(0, n / 2), bot: d.slice(n / 2), min, diff: dArg || document.getElementById('w-diff').value || 'medium', rd: 0, over: false, last: [] };
+  document.getElementById('w-go').classList.remove('hidden'); document.getElementById('w-end').classList.add('hidden');
+  scr('scr-war'); greet("П'яниця");
+  warRender(`Карти роздано: по ${n / 2}. Шістка (у колоді 52 — двійка) б'є туза. Натисніть «Відкрити карти».`);
+  document.getElementById('w-go').focus();
+}
+function warRender(txt) {
+  document.getElementById('w-me').textContent = W.me.length; document.getElementById('w-bot').textContent = W.bot.length; document.getElementById('w-rd').textContent = W.rd;
+  document.getElementById('w-status').textContent = txt;
+  const box = document.getElementById('w-cards'); box.innerHTML = '';
+  W.last.slice().reverse().forEach(c => box.appendChild(cardEl(c, false)));
+  say(txt);
+}
+function warPlay() {
+  if (!W || W.over) return;
+  clk(); slide(); W.rd++;
+  const a = W.me.shift(), b = W.bot.shift(), pot = [a, b];
+  let res = warCmp(a, b), last = [a, b], txt = `Ви: ${a.n} ${a.sn}. Бот: ${b.n} ${b.sn}.`;
+  while (res === 0) {
+    txt += ' Спір!';
+    if (W.me.length < 2 || W.bot.length < 2) {
+      const ms = W.me.length < 2, bs = W.bot.length < 2; W.last = last;
+      warEnd(ms && bs ? 'draw' : (ms ? 'lose' : 'win'), txt + ' Не вистачає карт для спору.'); return;
+    }
+    pot.push(W.me.shift(), W.bot.shift());
+    const x = W.me.shift(), y = W.bot.shift(); pot.push(x, y); last = [x, y]; res = warCmp(x, y);
+    txt += ` Закриті карти покладено. Відкрито: ви ${x.n} ${x.sn}, бот ${y.n} ${y.sn}.`;
+  }
+  shuf(pot); (res > 0 ? W.me : W.bot).push(...pot);
+  txt += res > 0 ? ' Ви забираєте банк.' : ' Бот забирає банк.';
+  W.last = last;
+  if (!W.bot.length) warEnd('win', txt);
+  else if (!W.me.length) warEnd('lose', txt);
+  else if (W.rd >= 2000) warEnd(W.me.length === W.bot.length ? 'draw' : (W.me.length > W.bot.length ? 'win' : 'lose'), txt + ' Ліміт раундів.');
+  else warRender(txt);
+}
+function warEnd(r, txt) {
+  W.over = true; profile.games++;
+  let t;
+  if (r === 'win') {
+    profile.wins++; profile.streak++;
+    const g = rollTier(TIERS[W.diff] || TIERS.medium); profile.gems += g;
+    t = g ? `Перемога! +${g} 💎` : 'Перемога! Цього разу без алмазів.';
+    if (profile.streak % 5 === 0) { const b = rollTier(STREAK); profile.gems += b; t += ` 🔥 ${profile.streak} перемог поспіль: +${b} 💎`; }
+  } else { profile.streak = 0; if (r === 'draw') { profile.draws++; t = 'Нічия.'; } else { profile.losses++; t = 'Ви програли.'; } }
+  Store.save(profile); updProfileUI();
+  document.getElementById('w-go').classList.add('hidden'); document.getElementById('w-end').classList.remove('hidden');
+  warRender(`${txt} ${t} (усього: ${profile.gems} 💎)`);
+}
+
 // --- КОЛІР СТОЛУ ---
 const THEMES = [['Зелений', '#064e3b'], ['Синій', '#0c4a6e'], ['Бордовий', '#7f1d1d'], ['Фіолетовий', '#4c1d95'], ['Сірий', '#1f2937'], ['Коричневий', '#78350f']];
 function applyTheme(hex) {
@@ -287,15 +394,77 @@ THEMES.forEach(([nm, hex]) => {
   document.getElementById('t-sw').appendChild(b);
 });
 if (profile.theme) { applyTheme(profile.theme); document.getElementById('t-col').value = profile.theme; }
-document.getElementById('m-name').value = profile.name; updProfileUI();
+vOn = profile.voice !== 'off'; updTop(); document.getElementById('s-voice').value = profile.voice;
+function initCloud() {
+  if (!db) return;
+  const ref = db.ref('users/' + uid);
+  db.ref('promos').once('value').then(sn => { if (!sn.exists()) db.ref('promos/START100').set({ gems: 100, limit: 0, used: 0 }); }).catch(() => {});
+  ref.once('value').then(sn => {
+    if (!sn.exists()) ref.set({ name: profile.name || 'Гравець', gems: (profile.gems || 0) + 50, welcomeBonusClaimed: true, games: profile.games, wins: profile.wins, draws: profile.draws, losses: profile.losses, streak: profile.streak });
+    ref.on('value', x => {
+      const v = x.val(); if (!v) return;
+      profile.gems = v.gems | 0;
+      ['games', 'wins', 'draws', 'losses', 'streak'].forEach(k => { if (typeof v[k] === 'number') profile[k] = v[k]; });
+      if (v.name && !profile.name) profile.name = v.name;
+      try { localStorage.setItem('d10_profile', JSON.stringify(profile)); } catch (e) {}
+      document.getElementById('m-name').value = profile.name; updProfileUI();
+    });
+  }).catch(() => {});
+}
+async function usePromo() {
+  const res = document.getElementById('p-res'), code = document.getElementById('p-code').value.trim().toUpperCase().replace(/[.#$\[\]\/]/g, '');
+  const out = t => { res.textContent = t; say(t); };
+  if (!code) return out('Введіть промокод.');
+  if (!db) return out('Немає звʼязку з базою. Спробуйте пізніше.');
+  try {
+    const p = (await db.ref('promos/' + code).once('value')).val();
+    if (!p) return out('Такого промокоду не існує.');
+    const mine = db.ref('users/' + uid + '/promos/' + code);
+    if (!(await mine.transaction(v => v ? undefined : true)).committed) return out('Ви вже активували цей промокод.');
+    const t = await db.ref('promos/' + code).transaction(v => { if (!v) return v; if (v.limit > 0 && (v.used || 0) >= v.limit) return; v.used = (v.used || 0) + 1; return v; });
+    if (!t.committed) { await mine.remove(); return out('Цей промокод уже вичерпано.'); }
+    profile.gems += p.gems | 0; Store.save(profile); updProfileUI();
+    out(`Промокод активовано! +${p.gems | 0} 💎 (усього: ${profile.gems} 💎)`);
+  } catch (e) { out('Помилка звʼязку з базою.'); }
+}
+document.getElementById('m-name').value = profile.name; updProfileUI(); initCloud();
 
-function togVoice() { vOn = !vOn; lsSet('d8_v', vOn); updTop(); if (vOn) say('Голос увімкнено'); else if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function togVoice() { setVoice({ f: 'm', m: 'off', off: 'f' }[profile.voice] || 'f'); }
+function setVoice(v) {
+  profile.voice = v; vOn = v !== 'off'; lsSet('d8_v', vOn); Store.save(profile); updTop();
+  const sel = document.getElementById('s-voice'); if (sel) sel.value = v;
+  if (vOn) say(v === 'm' ? 'Чоловічий голос диктора.' : 'Жіночий голос диктора.'); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
 function togSound() { sOn = !sOn; lsSet('d8_s', sOn); updTop(); if (sOn) clk(); }
+let vQ = [], vBusy = false, greetUntil = 0, srT = null;
+function pickVoice(g) {
+  const all = speechSynthesis.getVoices(), uk = all.filter(v => /^uk/i.test(v.lang)), ru = all.filter(v => /^ru/i.test(v.lang));
+  const pool = uk.length ? uk : (ru.length ? ru : all);
+  const F = /female|woman|жіноч|lesya|леся|olena|polina|поліна|katya|anna|maria|milena|irina|svetlana|zira|hazel|susan|samantha|victoria|google українська/i;
+  const M = /\bmale\b|\bman\b|чолов|ostap|остап|pavel|dmitri|maxim|ivan|yuri|david|mark|james|george/i;
+  const hit = pool.find(v => g === 'f' ? F.test(v.name) : (!F.test(v.name) && M.test(v.name)));
+  return { v: hit || pool[0] || null, shift: !hit };
+}
+function vNext() {
+  const t = vQ.shift(); if (!t) { vBusy = false; return; }
+  vBusy = true;
+  try {
+    const g = profile.voice === 'm' ? 'm' : 'f', p = pickVoice(g), u = new SpeechSynthesisUtterance(t);
+    u.lang = 'uk-UA'; u.rate = 1.05;
+    if (p.v) { u.voice = p.v; u.lang = p.v.lang; }
+    if (p.shift) u.pitch = g === 'f' ? 1.25 : 0.7;
+    u.onend = u.onerror = vNext; speechSynthesis.speak(u);
+  } catch (e) { vBusy = false; }
+}
 function say(t, q) {
   if (!t) return;
-  if (!q) { const el = document.getElementById('sr-ann'); el.textContent = ''; setTimeout(() => el.textContent = t, 40); }
-  if (vOn && 'speechSynthesis' in window) { try { if (!q) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'uk-UA'; u.rate = 1.05; speechSynthesis.speak(u); } catch(e){} }
+  if (!q) { const el = document.getElementById('sr-ann'); el.textContent = ''; clearTimeout(srT); srT = setTimeout(() => { el.textContent = t; }, 400); }
+  if (!vOn || !('speechSynthesis' in window)) return;
+  if (!q && Date.now() > greetUntil) { vQ = []; speechSynthesis.cancel(); vBusy = false; }
+  vQ.push(t);
+  if (!vBusy) { vBusy = true; setTimeout(vNext, 900); }
 }
+function greet(game) { if (!vOn) return; say(`Раді вас вітати у грі ${game}! Хочу побажати удачі!`); greetUntil = Date.now() + 9000; }
 function clk() {
   if (!sOn) return;
   try {
@@ -347,7 +516,7 @@ function getSafeSeat() {
   return s;
 }
 
-function scr(id) { updProfileUI(); ['scr-menu','scr-lobby','scr-game'].forEach(x => document.getElementById(x).classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+function scr(id) { updProfileUI(); ['scr-menu','scr-lobby','scr-game','scr-war-set','scr-war'].forEach(x => document.getElementById(x).classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
 function toMenu() { clearTimeout(botT); over = true; taking = false; if ('speechSynthesis' in window) speechSynthesis.cancel(); if (peer) { peer.destroy(); peer = null; } conns = []; hConn = null; gameStarted = false; document.getElementById('m-net').classList.add('hidden'); scr('scr-menu'); }
 
 // --- ОНЛАЙН ЛОБІ ---
@@ -370,7 +539,7 @@ function hostCreate() {
   rCode = Array.from({length:4}, () => ch[Math.floor(Math.random()*ch.length)]).join('');
   st.classList.remove('hidden'); st.textContent = 'Створення кімнати...';
 
-  peer = new Peer('durak11-' + rCode);
+  peer = new Peer('club12-' + rCode);
   let opened = false;
   peer.on('error', e => {
     if (e.type === 'unavailable-id' && !opened) { hostCreate(); return; }
@@ -433,7 +602,7 @@ function guestJoin() {
   peer = new Peer();
   peer.on('open', id => {
     myPeerId = id;
-    hConn = peer.connect('durak11-' + code);
+    hConn = peer.connect('club12-' + code);
     hConn.on('open', () => {
       document.getElementById('l-code').textContent = code;
       document.getElementById('l-host-box').classList.add('hidden');
@@ -599,8 +768,9 @@ function initMatch() {
   atkIdx = first; defIdx = nextSeat(atkIdx); curThrower = atkIdx; actIdx = atkIdx; table = [];
 
   scr('scr-game');
+  greet('Дурак');
   const txt = `Козир ${trump.n} ${trump.sn}. Перший ходить ${players[atkIdx].name}.`;
-  render(txt, txt);
+  render(txt, txt + ` Ваші карти: ${players[0].hand.map(c => c.n + ' ' + c.sn).join(', ')}.`);
   syncState(txt, txt);
   if (mode === 'online' && isHost) {
     setTimeout(() => syncState(txt, ''), 350);
@@ -836,7 +1006,7 @@ function applyState(m) {
   else if (typeof m.yourSeat === 'number') mySeat = m.yourSeat;
 
   cfg = m.cfg; deck = m.deck; trump = m.trump; tSuit = m.tSuit; players = m.players; table = m.table;
-  atkIdx = m.atkIdx; defIdx = m.defIdx; actIdx = m.actIdx; firstDone = m.firstDone; taking = !!m.taking; gid = m.gid; over = m.over; selIdx = null;
+  atkIdx = m.atkIdx; defIdx = m.defIdx; actIdx = m.actIdx; firstDone = m.firstDone; taking = !!m.taking; if (gid !== m.gid) greet('Дурак'); gid = m.gid; over = m.over; selIdx = null;
   mySeat = getSafeSeat();
   if (m.vTxt) slide();
   scr('scr-game');
@@ -882,13 +1052,13 @@ function render(stTxt, vTxt = '') {
   } else {
     const sc = (selIdx !== null && players[seat]) ? players[seat].hand[selIdx] : null;
     table.forEach((p, i) => {
-      const sl = document.createElement('div');
+      const sl = document.createElement('button');
       const targ = !over && actIdx === seat && seat === defIdx && sc && !p.def && canBeat(p.atk, sc);
       sl.className = 'slot' + (targ ? ' targ' : '');
-      sl.setAttribute('tabindex', '0'); sl.setAttribute('role', targ ? 'button' : 'group');
+      sl.setAttribute('type', 'button');
       const desc = `Пара ${i+1}: ${p.atk.n} ${p.atk.sn}` + (p.def ? `, відбито ${p.def.ins} ${p.def.sn}` : ', не відбита');
       sl.setAttribute('aria-label', targ ? `Побити ${p.atk.n} ${p.atk.sn}` : desc);
-      if (targ) { sl.onclick = () => tapSlot(i); sl.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapSlot(i); } }; }
+      if (targ) sl.onclick = () => tapSlot(i); else sl.setAttribute('aria-disabled', 'true');
       sl.appendChild(cardEl(p.atk, false)); if (p.def) sl.appendChild(cardEl(p.def, true));
       tbl.appendChild(sl);
     });
@@ -917,7 +1087,9 @@ function render(stTxt, vTxt = '') {
       b.className = `hbtn ${c.col}` + (selIdx === i ? ' sel' : '');
       b.setAttribute('aria-label', `${c.n} ${c.sn}${c.suit===tSuit?', козир':''}`);
       if (over || actIdx !== seat) b.setAttribute('aria-disabled', 'true');
-      b.innerHTML = `<div class="c-t" aria-hidden="true">${c.l}<br>${c.sym}</div><div class="c-m" aria-hidden="true">${c.sym}</div>`;
+      b.innerHTML = `<div class="c-t" aria-hidden="true">${c.l}<br>${c.sym}</div>${centerHtml(c)}`;
+      b.setAttribute('aria-pressed', selIdx === i ? 'true' : 'false');
+      b.tabIndex = i === Math.min(Math.max(fi, 0), me.hand.length - 1) ? 0 : -1;
       b.onclick = () => tapCard(i);
       hEl.appendChild(b);
     });
@@ -925,11 +1097,56 @@ function render(stTxt, vTxt = '') {
   }
 }
 
+const lastI = {};
+function navKey(e) {
+  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+  const ae = document.activeElement, zs = ['g-hand', 'g-acts', 'g-tbl'].map(id => document.getElementById(id));
+  const zi = zs.findIndex(z => z && z.contains(ae)); if (zi < 0) return;
+  const items = z => Array.from(z.querySelectorAll('button')).filter(x => x.offsetParent !== null);
+  const go = (z, i) => { const it = items(z); it.forEach(x => { x.tabIndex = -1; }); it[i].tabIndex = 0; it[i].focus(); lastI[z.id] = i; };
+  e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const it = items(zs[zi]); if (!it.length) return;
+    go(zs[zi], (it.indexOf(ae) + (e.key === 'ArrowRight' ? 1 : it.length - 1)) % it.length);
+  } else {
+    const step = e.key === 'ArrowDown' ? 1 : 2;
+    for (let k = 1; k <= 2; k++) { const z = zs[(zi + step * k) % 3], it = z ? items(z) : []; if (it.length) { go(z, Math.min(lastI[z.id] || 0, it.length - 1)); return; } }
+  }
+}
+document.addEventListener('keydown', navKey);
+
+function glyph(sym) {
+  if (sym === '♥') return '<path d="M12 21C5 15.4 2 12.2 2 8.4 2 5.5 4.2 3.3 7 3.3c2 0 3.8 1 5 2.8 1.2-1.8 3-2.8 5-2.8 2.8 0 5 2.2 5 5.1 0 3.8-3 7-10 12.6z"/>';
+  if (sym === '♦') return '<path d="M12 2c2.500 3.500 6.500 7 9 10-2.500 3-6.500 6.500-9 10-2.500-3.500-6.500-7-9-10 2.500-3 6.500-6.500 9-10z"/>';
+  if (sym === '♠') return '<path d="M12 2C8 7 3 10.500 3 14.500c0 2.700 2.100 4.500 4.500 4.500 1.700 0 3-.7 3.800-1.900-.2 1.900-1 3.500-2.300 4.900h6c-1.300-1.400-2.100-3-2.300-4.900.8 1.200 2.100 1.900 3.800 1.900 2.400 0 4.500-1.800 4.500-4.500C21 10.500 16 7 12 2z"/>';
+  return '<circle cx="12" cy="7.500" r="4.500"/><circle cx="6.800" cy="14.500" r="4.500"/><circle cx="17.200" cy="14.500" r="4.500"/><path d="M12 13c0 4-.8 6.500-2.800 9h5.600c-2-2.500-2.800-5-2.800-9z"/>';
+}
+function acePic(c) {
+  const sp = c.sym === '♠', T = 'translate(5 13) scale(1.7)';
+  return `<svg viewBox="0 0 48 64" aria-hidden="true" focusable="false"><rect x="2" y="2" width="44" height="60" rx="4" fill="#fffbeb" stroke="#d97706" stroke-width="1"/><circle cx="24" cy="32" r="20" fill="none" stroke="#d97706" stroke-width=".7" stroke-dasharray="1.500 1.500"/><g transform="${T}" fill="currentColor" stroke="#d97706" stroke-width=".5">${glyph(c.sym)}</g>${sp ? `<g transform="${T}" fill="none" stroke="#fde68a" stroke-width=".4"><path d="M12 6c-2 3-4 5-4 7.500M12 6c2 3 4 5 4 7.500M12 9v8M9.500 17h5"/><circle cx="12" cy="12" r="1.300" fill="#fde68a"/></g>` : ''}</svg>`;
+}
+function courtPic(c) {
+  const K = c.l === 'К', Q = c.l === 'Д', J = c.l === 'В', ink = '#111';
+  const crown = K ? 'M17 11 L17 4 L20.500 8 L24 2 L27.500 8 L31 4 L31 11Z' : Q ? 'M18 11 L18 6 L21 9 L24 4 L27 9 L30 6 L30 11Z' : 'M18 11 Q24 3 31 9 L31 11Z';
+  const half = `<path d="M7 32 Q8 21 24 21 Q40 21 41 32Z" fill="#1d4ed8" stroke="${ink}" stroke-width=".7"/><path d="M11 32 Q13 25 24 25 Q35 25 37 32" fill="none" stroke="#fbbf24" stroke-width="1"/><path d="M24 21 L33 32 M24 21 L15 32" stroke="#b91c1c" stroke-width="2.200"/><path d="M17 21 L24 27 L31 21Z" fill="#fff" stroke="${ink}" stroke-width=".5"/><circle cx="24" cy="28.500" r="2.800" fill="#fff" stroke="${ink}" stroke-width=".4"/><g transform="translate(22.100 26.600) scale(.16)" fill="${c.col === 'red' ? '#b91c1c' : ink}">${glyph(c.sym)}</g>
+<ellipse cx="24" cy="16" rx="5" ry="6" fill="#fcd9b0" stroke="${ink}" stroke-width=".7"/>${J || Q ? `<path d="M19 11 Q15.500 17 18 23 M29 11 Q32.500 17 30 23" fill="none" stroke="#92400e" stroke-width="2"/>` : ''}
+<path d="M20.500 14 h2.200 M25.300 14 h2.200" stroke="${ink}" stroke-width=".6"/><circle cx="21.600" cy="15.500" r=".55"/><circle cx="26.400" cy="15.500" r=".55"/><path d="M24 16 v2.500 h-1" fill="none" stroke="${ink}" stroke-width=".4"/><path d="M22 20 Q24 21 26 20" fill="none" stroke="#b91c1c" stroke-width=".6"/>
+${K ? `<path d="M19.500 18 Q24 31 28.500 18 Q26.500 21.500 24 21.500 Q21.500 21.500 19.500 18Z" fill="#6b7280" stroke="${ink}" stroke-width=".4"/><path d="M21 18.800 Q24 17.600 27 18.800" fill="none" stroke="${ink}" stroke-width="1"/>` : ''}
+<path d="${crown}" fill="#fbbf24" stroke="#78350f" stroke-width=".7"/><circle cx="24" cy="9" r=".9" fill="#dc2626"/><circle cx="19.500" cy="9.500" r=".7" fill="#2563eb"/><circle cx="28.500" cy="9.500" r=".7" fill="#2563eb"/>${J ? '<path d="M30 8 Q35 2 36 9" fill="none" stroke="#dc2626" stroke-width="1"/>' : ''}
+${K ? `<path d="M8 11 V31" stroke="#78350f" stroke-width="1.400"/><circle cx="8" cy="10" r="2" fill="#fbbf24" stroke="#78350f" stroke-width=".5"/><path d="M40 8 V31 M37.500 27 h5" stroke="#6b7280" stroke-width="1.500"/>` : Q ? `<path d="M9 20 V31" stroke="#15803d" stroke-width="1"/><circle cx="9" cy="18" r="2.400" fill="#f472b6" stroke="${ink}" stroke-width=".4"/>` : `<path d="M39 7 V31" stroke="#78350f" stroke-width="1.200"/><path d="M39 5 l2.500 5 h-5z" fill="#9ca3af" stroke="${ink}" stroke-width=".4"/>`}`;
+  return `<svg viewBox="0 0 48 64" aria-hidden="true" focusable="false"><rect x="1.500" y="1.500" width="45" height="61" rx="3.500" fill="#fffbeb" stroke="${ink}" stroke-width="1"/><rect x="4" y="4" width="40" height="56" rx="2" fill="none" stroke="#d97706" stroke-width=".8"/><g>${half}</g><g transform="rotate(180 24 32)">${half}</g><path d="M4 32 H44" stroke="#d97706" stroke-width=".6"/></svg>`;
+}
+function centerHtml(c) {
+  if (c.l === 'Т') return `<div class="c-m art" aria-hidden="true">${acePic(c)}</div>`;
+  if (c.l === 'В' || c.l === 'Д' || c.l === 'К') return `<div class="c-m art" aria-hidden="true">${courtPic(c)}</div>`;
+  return `<div class="c-m" aria-hidden="true">${c.sym}</div>`;
+}
+
 function cardEl(c, def) {
   const d = document.createElement('div');
   d.className = `card ${c.col}` + (def ? ' def' : '');
   d.setAttribute('aria-hidden', 'true');
-  d.innerHTML = `<div class="c-t">${c.l}<br>${c.sym}</div><div class="c-m">${c.sym}</div>`;
+  d.innerHTML = `<div class="c-t">${c.l}<br>${c.sym}</div>${centerHtml(c)}`;
   return d;
 }
 </script>
