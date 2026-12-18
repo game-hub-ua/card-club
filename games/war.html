@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>П'яниця</title>
+<style>
+  :root { --bg:#064e3b; --bg-d:#022c22; --border:#10b981; --mut:#a7f3d0; --panel:rgba(6,95,70,.95); --box:rgba(2,44,34,.8); --sec:#047857; --acc:#fbbf24; --txt:#f8fafc; --dng:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--txt); background:linear-gradient(160deg,var(--bg),var(--bg-d)); padding:10px; }
+  main { max-width:760px; margin:0 auto; }
+  section { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:10px; }
+  h1,h2 { margin:0 0 8px; font-size:20px; } h1:focus,h2:focus { outline:none; }
+  label { display:block; margin:8px 0 4px; color:var(--mut); }
+  input,select,button,.btn { font:inherit; font-size:16px; min-height:48px; border-radius:10px; }
+  select, input[type=text] { width:100%; padding:8px 10px; background:var(--bg-d); color:var(--txt); border:1px solid var(--border); }
+  input[type=checkbox] { width:24px; height:24px; min-height:0; vertical-align:middle; margin-right:8px; }
+  button,.btn { background:var(--acc); color:#1f2937; border:0; padding:8px 14px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+  .sec { background:var(--sec); color:var(--txt); } .dng { background:var(--dng); color:#fff; }
+  button:disabled { opacity:.55; cursor:default; }
+  button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; } .row > * { flex:1 1 auto; } .row.fit > * { flex:0 0 auto; }
+  .status { background:var(--box); border-left:4px solid var(--acc); border-radius:8px; padding:10px; margin:8px 0; min-height:48px; }
+  .info { display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:6px; color:var(--mut); }
+  .opps { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+  .opp { background:var(--box); color:var(--txt); border:1px solid var(--border); border-radius:10px; padding:8px 10px; min-width:110px; min-height:0; flex-direction:column; cursor:default; font-weight:400; }
+  .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); } .opp.out { opacity:.5; } .opp small { color:var(--mut); }
+  .tbl { display:flex; flex-wrap:wrap; gap:8px; min-height:132px; padding:8px; background:var(--box); border:2px dashed var(--border); border-radius:12px; }
+  .tbl button { background:transparent; color:inherit; padding:0; min-height:0; width:76px; height:122px; flex-direction:column; gap:2px; cursor:default; font-weight:400; }
+  .tbl button:focus-visible { outline:3px solid var(--acc); } .tbl small { color:var(--mut); font-size:12px; max-width:76px; overflow:hidden; text-overflow:ellipsis; }
+  .card { width:62px; height:90px; background:#fff; border-radius:8px; border:1px solid #94a3b8; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:5px 0; font-weight:800; font-size:20px; }
+  .card .s { font-size:30px; } .card.back { background:repeating-linear-gradient(45deg,#1d4ed8,#1d4ed8 6px,#1e3a8a 6px,#1e3a8a 12px); border-color:#fff; }
+  .red { color:#dc2626; } .black { color:#0f172a; }
+  #b-flip { min-height:56px; font-size:18px; }
+  table { width:100%; border-collapse:collapse; } th,td { border:1px solid var(--border); padding:6px 8px; text-align:left; } caption { text-align:left; margin-bottom:6px; color:var(--mut); }
+  #chat-log { list-style:none; padding:0; margin:8px 0; max-height:200px; overflow:auto; background:var(--box); border-radius:8px; } #chat-log li { padding:4px 8px; overflow-wrap:anywhere; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="row fit" style="justify-content:space-between;">
+    <a id="back" class="btn sec" href="../index.html" data-k="back"></a>
+    <span id="gem"></span>
+    <select id="o-lng" aria-label="Language" style="width:auto;"><option value="uk">Українська</option><option value="en">English</option><option value="ru">Русский</option><option value="de">Deutsch</option></select>
+  </div>
+  <div class="row" role="toolbar" aria-label="Game tools">
+    <button type="button" id="btn-repeat" class="sec" data-k="repeat"></button>
+    <button type="button" id="btn-rules" class="sec" aria-expanded="false" aria-controls="rules-panel" data-k="rules"></button>
+    <button type="button" id="btn-table" class="sec" data-k="table"></button>
+    <button type="button" id="btn-stats" class="sec" aria-expanded="false" aria-controls="stats-panel" data-k="stats"></button>
+  </div>
+
+  <section id="rules-panel" hidden aria-labelledby="rules-h">
+    <h2 id="rules-h" tabindex="-1" data-k="rtitle"></h2>
+    <div data-rules-body></div>
+    <div class="row"><button type="button" id="btn-close-rules" data-k="close"></button></div>
+  </section>
+
+  <section id="stats-panel" hidden aria-labelledby="stats-h">
+    <h2 id="stats-h" tabindex="-1" data-k="stats"></h2>
+    <div id="stats-body"></div>
+    <div class="row"><button type="button" id="btn-close-stats" data-k="close"></button></div>
+  </section>
+
+  <section id="setup" aria-labelledby="h-setup">
+    <h1 id="h-setup" tabindex="-1" data-k="title"></h1>
+    <label for="o-deck" data-k="deck"></label>
+    <select id="o-deck"><option value="36" selected data-k="n36"></option><option value="52" data-k="n52"></option></select>
+    <label for="o-pl" data-k="pl"></label>
+    <select id="o-pl"></select>
+    <label for="o-lv" data-k="lvl"></label>
+    <select id="o-lv"><option value="1" selected data-k="lv1"></option><option value="2" data-k="lv2"></option></select>
+    <div class="row"><button type="button" id="b-start" data-k="start"></button></div>
+    <h2 data-k="online"></h2>
+    <div class="row"><button type="button" id="b-create" class="sec" data-k="create"></button></div>
+    <label for="o-code" data-k="code"></label>
+    <input id="o-code" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+    <div class="row"><button type="button" id="b-join" class="sec" data-k="join"></button></div>
+  </section>
+
+  <section id="room" hidden aria-labelledby="h-room">
+    <h2 id="h-room" tabindex="-1" data-k="online"></h2>
+    <p id="room-code"></p>
+    <ul id="seats"></ul>
+    <div id="host-ctl" class="row" hidden><button type="button" id="b-fill" class="sec" data-k="botFill"></button><button type="button" id="b-tobets" data-k="toBets"></button></div>
+    <div id="betbox" hidden>
+      <h2 data-k="betT"></h2>
+      <label for="i-bet" id="l-bet"></label>
+      <input id="i-bet" type="text" inputmode="numeric" maxlength="4" autocomplete="off">
+      <div class="row"><button type="button" id="b-bet" data-k="betOk"></button></div>
+      <ul id="bets"></ul><p id="pot" aria-live="polite"></p>
+    </div>
+    <p id="room-msg" class="status"></p>
+    <div class="row"><button type="button" id="b-leave" class="dng" data-k="leave"></button></div>
+  </section>
+
+  <section id="game" hidden aria-labelledby="h-game">
+    <h2 id="h-game" tabindex="-1" data-k="title"></h2>
+    <div class="info"><span id="i-mode"></span><span id="i-round"></span></div>
+    <div id="status" class="status"></div>
+    <p id="timer" class="status" role="timer" hidden></p>
+    <div id="g-acts" class="row" role="toolbar" aria-orientation="horizontal"><button type="button" id="b-flip"></button></div>
+    <div id="g-tbl" class="tbl" role="toolbar" aria-orientation="horizontal"></div>
+    <div id="g-ps" class="opps" role="toolbar" aria-orientation="horizontal"></div>
+    <div id="end" class="row" hidden>
+      <button type="button" id="b-again" data-k="again"></button>
+      <button type="button" id="b-menu" class="sec" data-k="menu"></button>
+    </div>
+  </section>
+
+  <section id="chat" hidden aria-labelledby="h-chat">
+    <h2 id="h-chat" style="margin:0;"><button type="button" id="b-chat" class="sec" aria-expanded="false" aria-controls="chat-panel" data-k="chatT" style="width:100%;"></button></h2>
+    <div id="chat-panel" hidden>
+      <ul id="chat-log" role="log" aria-live="off"></ul>
+      <form id="chat-form" autocomplete="off">
+        <label for="chat-in" data-k="chatLbl"></label>
+        <input id="chat-in" type="text" maxlength="200" autocomplete="off">
+        <div class="row"><button type="submit" id="b-send" data-k="send"></button></div>
+      </form>
+      <label for="chat-speak"><input type="checkbox" id="chat-speak"><span data-k="speak"></span></label>
+      <div class="row">
+        <button type="button" id="b-voice" class="sec"></button>
+        <button type="button" id="b-mic" class="sec" aria-pressed="false" disabled></button>
+      </div>
+      <p id="voice-msg" class="status" aria-live="polite"></p>
+      <div id="voice-audio" hidden></div>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="../club-core.js"></script>
+<script type="module">
+import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+const CC = window.ClubCore, $ = id => document.getElementById(id);
+const LANGS = ['uk', 'en', 'ru', 'de'];
+
+// ---------- переклади ----------
+const X = {
+  uk: {
+    back: `← До каталогу`, repeat: `Повторити`, rules: `Правила`, table: `Стіл`, stats: `Статистика`, close: `Закрити`, title: `П'яниця`, rtitle: `Правила гри «П'яниця»`,
+    deck: `Колода`, n36: `36 карт (6–Туз)`, n52: `52 карти (2–Туз)`, pl: `Кількість гравців`, plN: `Гравців: {0} (по {1} карт)`, plFix: `Кількість гравців змінено на {0}: колода {1} карт ділиться порівну без остачі лише так.`,
+    lvl: `Правило останньої карти у спорі`, lv1: `Рівень 1 (Базовий / Легкий)`, lv2: `Рівень 2 (Складний)`, start: `Почати гру`, again: `Нова гра`, menu: `У меню`,
+    you: `Ви`, bot: `Бот {0}`, hi: `Раді вітати вас у грі П'яниця! Бажаю удачі!`,
+    flip: `Відкрити карту`, flipD: `Закрита й відкрита карти у спір`, flipL: `Покласти останню карту`, nturn: `Зараз не ваша черга.`,
+    rnd: `Раунд {0}.`, modeI: `Гравців: {0}, колода {1}, {2}`,
+    open: `{0} відкриває {1}.`, openD: `{0} кладе закриту карту й відкриває {1}.`, openLast: `{0} кладе останню карту: {1}.`,
+    takes: `{0} забирає карти.`, takesW: `{0} виграє спір і забирає весь банк.`, warT: `Однакові карти! Спір: {0}.`, lastLose: `{0} не може покласти закриту й відкриту карти та програє спір.`, lastCmp: `Ні в кого не вистачає карт: порівнюємо останні карти.`, drawR: `Нічия в раунді, карти повертаються власникам.`, outM: `{0} вибуває з гри.`,
+    gWin: `Переміг {0}!`, gDraw: `Гра закінчилась нічиєю.`, win: `Ви перемогли!`, lose: `Ви програли.`,
+    empty: `На столі немає відкритих карт.`, closedC: `закрита карта`, sWait: `очікується хід`, sDone: `хід зроблено`, sOut: `вибув`, sWar: `у спорі`,
+    rw: `Плюс {0} алмазів.`, rw0: `Цього разу без алмазів.`, sb: `Серія перемог {0}: бонус плюс {1} алмазів.`, login: `Увійдіть в акаунт на головній сторінці, щоб отримувати алмази.`,
+    stBots: `Гра з ботами`, stOnline: `Онлайн-кімнати`, stM: `Показник`, stPlayed: `Партій`, stWins: `Перемог`, stLosses: `Поразок`, stDraws: `Нічиїх`, stStreak: `Поточна серія перемог`, stBest: `Найкраща серія`, stGems: `Алмази, зароблені проти ботів`, stNet: `Підсумок за ставками`,
+    stSay: `{0}: партій {1}, перемог {2}, поразок {3}, нічиїх {4}, поточна серія {5}, найкраща {6}, алмазів проти ботів {7}, підсумок за ставками {8}.`,
+    online: `Онлайн-кімната`, create: `Створити кімнату`, join: `Увійти за кодом`, code: `Код кімнати (6 цифр)`, codeBad: `Код має містити рівно 6 цифр.`, noRoom: `Кімнату не знайдено, вона заповнена або гра вже почалась.`, roomCode: `Код кімнати: {0}. Місць: {1}.`, seat: `Місце {0}: {1}`, free: `вільно`, joined: `{0} приєднався до кімнати.`, wait: `Чекаємо, поки хост почне гру.`, botFill: `Заповнити ботами`, toBets: `До ставок`, needSeats: `Спершу заповніть усі місця.`, leave: `Вийти з кімнати`,
+    betT: `Ставки`, bet: `Ваша ставка (від 1 до {0} алмазів)`, betOk: `Підтвердити ставку`, betBad: `Ставка має бути від 1 до {0} алмазів.`, betNote: `{0}: ставка {1}, {2}.`, conf: `підтверджено`, notConf: `не підтверджено`, pot: `Спільний банк: {0} алмазів.`, paying: `Списуємо ставки…`, abort: `Не вдалося списати ставку, гру скасовано.`, payWin: `Ви виграли банк: плюс {0} алмазів.`, payBack: `Нічия: вашу ставку {0} алмазів повернено.`, payLose: `Цього разу банк забрав інший гравець.`,
+    tmr: `Гравець {0} поза грою. Автоматичний хід і заміна ботом через {1} с.`, tmrStart: `{0}: вихід або втрата зв'язку. Чекаємо {1} секунд, потім карту відкриє бот.`, subBot: `{0} не повернувся: слот тимчасово веде бот.`, rtnM: `{0} повернувся і знову керує своїм ходом.`,
+    chatT: `Чат (тест)`, chatLbl: `Повідомлення (до 200 символів)`, send: `Надіслати`, speak: `Озвучувати нові повідомлення`, voiceOn: `Увімкнути голос (тест)`, voiceOff: `Вимкнути голос`, micOffL: `Мікрофон вимкнено`, micOnL: `Мікрофон увімкнено`,
+    vOn: `Голос увімкнено. Мікрофон вимкнений: щоб говорити, натисніть кнопку мікрофона.`, vOff: `Голос вимкнено.`, vMic: `Немає доступу до мікрофона. Текстовий чат працює.`, vFail: `Збій голосового зʼєднання. Текстовий чат працює.`, vNoSup: `Браузер не підтримує голосовий чат. Текстовий чат працює.`, micOnM: `Мікрофон увімкнено.`, micOffM: `Мікрофон вимкнено.`, chatErr: `Не вдалося надіслати повідомлення.`
+  },
+  en: {
+    back: `← Back to catalog`, repeat: `Repeat`, rules: `Rules`, table: `Table`, stats: `Statistics`, close: `Close`, title: `War`, rtitle: `Rules of War (Drunkard)`,
+    deck: `Deck`, n36: `36 cards (6–Ace)`, n52: `52 cards (2–Ace)`, pl: `Number of players`, plN: `Players: {0} ({1} cards each)`, plFix: `Number of players changed to {0}: a {1}-card deck only divides evenly this way.`,
+    lvl: `Last card rule in a war`, lv1: `Level 1 (Basic / Easy)`, lv2: `Level 2 (Hard)`, start: `Start game`, again: `New game`, menu: `To menu`,
+    you: `You`, bot: `Bot {0}`, hi: `Welcome to the game War! Good luck!`,
+    flip: `Flip a card`, flipD: `Closed and open cards into the war`, flipL: `Play your last card`, nturn: `It is not your turn now.`,
+    rnd: `Round {0}.`, modeI: `Players: {0}, deck {1}, {2}`,
+    open: `{0} flips {1}.`, openD: `{0} plays a closed card and flips {1}.`, openLast: `{0} plays the last card: {1}.`,
+    takes: `{0} takes the cards.`, takesW: `{0} wins the war and takes the whole pot.`, warT: `Equal cards! War between: {0}.`, lastLose: `{0} cannot play a closed and an open card and loses the war.`, lastCmp: `Nobody has enough cards: comparing the last cards.`, drawR: `The round is a draw, the cards go back to their owners.`, outM: `{0} is out of the game.`,
+    gWin: `{0} won!`, gDraw: `The game ended in a draw.`, win: `You won!`, lose: `You lost.`,
+    empty: `There are no open cards on the table.`, closedC: `closed card`, sWait: `to move`, sDone: `moved`, sOut: `out`, sWar: `in the war`,
+    rw: `Plus {0} diamonds.`, rw0: `No diamonds this time.`, sb: `Win streak {0}: bonus plus {1} diamonds.`, login: `Sign in on the main page to earn diamonds.`,
+    stBots: `Games with bots`, stOnline: `Online rooms`, stM: `Measure`, stPlayed: `Games played`, stWins: `Wins`, stLosses: `Losses`, stDraws: `Draws`, stStreak: `Current win streak`, stBest: `Best streak`, stGems: `Diamonds earned against bots`, stNet: `Net result of bets`,
+    stSay: `{0}: games {1}, wins {2}, losses {3}, draws {4}, current streak {5}, best {6}, diamonds against bots {7}, net bets {8}.`,
+    online: `Online room`, create: `Create room`, join: `Join by code`, code: `Room code (6 digits)`, codeBad: `The code must be exactly 6 digits.`, noRoom: `Room not found, full, or the game has already started.`, roomCode: `Room code: {0}. Seats: {1}.`, seat: `Seat {0}: {1}`, free: `free`, joined: `{0} joined the room.`, wait: `Waiting for the host to start the game.`, botFill: `Fill with bots`, toBets: `To bets`, needSeats: `Fill all seats first.`, leave: `Leave room`,
+    betT: `Bets`, bet: `Your bet (1 to {0} diamonds)`, betOk: `Confirm bet`, betBad: `The bet must be from 1 to {0} diamonds.`, betNote: `{0}: bet {1}, {2}.`, conf: `confirmed`, notConf: `not confirmed`, pot: `Shared pot: {0} diamonds.`, paying: `Charging bets…`, abort: `Could not charge a bet, the game is cancelled.`, payWin: `You won the pot: plus {0} diamonds.`, payBack: `Draw: your bet of {0} diamonds was returned.`, payLose: `Another player took the pot this time.`,
+    tmr: `Player {0} is away. Automatic move and bot takeover in {1} s.`, tmrStart: `{0}: left or lost connection. Waiting {1} seconds, then a bot flips the card.`, subBot: `{0} did not return: a bot now plays the seat temporarily.`, rtnM: `{0} is back and controls the turn again.`,
+    chatT: `Chat (test)`, chatLbl: `Message (up to 200 characters)`, send: `Send`, speak: `Read out new messages`, voiceOn: `Turn voice on (test)`, voiceOff: `Turn voice off`, micOffL: `Microphone off`, micOnL: `Microphone on`,
+    vOn: `Voice is on. The microphone is off: press the microphone button to speak.`, vOff: `Voice is off.`, vMic: `No access to the microphone. Text chat still works.`, vFail: `Voice connection failed. Text chat still works.`, vNoSup: `This browser does not support voice chat. Text chat still works.`, micOnM: `Microphone on.`, micOffM: `Microphone off.`, chatErr: `Could not send the message.`
+  },
+  ru: {
+    back: `← В каталог`, repeat: `Повторить`, rules: `Правила`, table: `Стол`, stats: `Статистика`, close: `Закрыть`, title: `Пьяница`, rtitle: `Правила игры «Пьяница»`,
+    deck: `Колода`, n36: `36 карт (6–Туз)`, n52: `52 карты (2–Туз)`, pl: `Количество игроков`, plN: `Игроков: {0} (по {1} карт)`, plFix: `Количество игроков изменено на {0}: колода {1} карт делится поровну без остатка только так.`,
+    lvl: `Правило последней карты в споре`, lv1: `Уровень 1 (Базовый / Лёгкий)`, lv2: `Уровень 2 (Сложный)`, start: `Начать игру`, again: `Новая игра`, menu: `В меню`,
+    you: `Вы`, bot: `Бот {0}`, hi: `Рады приветствовать вас в игре Пьяница! Желаю удачи!`,
+    flip: `Открыть карту`, flipD: `Закрытая и открытая карты в спор`, flipL: `Положить последнюю карту`, nturn: `Сейчас не ваша очередь.`,
+    rnd: `Раунд {0}.`, modeI: `Игроков: {0}, колода {1}, {2}`,
+    open: `{0} открывает {1}.`, openD: `{0} кладёт закрытую карту и открывает {1}.`, openLast: `{0} кладёт последнюю карту: {1}.`,
+    takes: `{0} забирает карты.`, takesW: `{0} выигрывает спор и забирает весь банк.`, warT: `Одинаковые карты! Спор: {0}.`, lastLose: `{0} не может положить закрытую и открытую карты и проигрывает спор.`, lastCmp: `Ни у кого не хватает карт: сравниваем последние карты.`, drawR: `Ничья в раунде, карты возвращаются владельцам.`, outM: `{0} выбывает из игры.`,
+    gWin: `Победил {0}!`, gDraw: `Игра закончилась вничью.`, win: `Вы победили!`, lose: `Вы проиграли.`,
+    empty: `На столе нет открытых карт.`, closedC: `закрытая карта`, sWait: `ожидается ход`, sDone: `ход сделан`, sOut: `выбыл`, sWar: `в споре`,
+    rw: `Плюс {0} алмазов.`, rw0: `В этот раз без алмазов.`, sb: `Серия побед {0}: бонус плюс {1} алмазов.`, login: `Войдите в аккаунт на главной странице, чтобы получать алмазы.`,
+    stBots: `Игра с ботами`, stOnline: `Онлайн-комнаты`, stM: `Показатель`, stPlayed: `Партий`, stWins: `Побед`, stLosses: `Поражений`, stDraws: `Ничьих`, stStreak: `Текущая серия побед`, stBest: `Лучшая серия`, stGems: `Алмазы, заработанные против ботов`, stNet: `Итог по ставкам`,
+    stSay: `{0}: партий {1}, побед {2}, поражений {3}, ничьих {4}, текущая серия {5}, лучшая {6}, алмазов против ботов {7}, итог по ставкам {8}.`,
+    online: `Онлайн-комната`, create: `Создать комнату`, join: `Войти по коду`, code: `Код комнаты (6 цифр)`, codeBad: `Код должен состоять ровно из 6 цифр.`, noRoom: `Комната не найдена, заполнена или игра уже началась.`, roomCode: `Код комнаты: {0}. Мест: {1}.`, seat: `Место {0}: {1}`, free: `свободно`, joined: `{0} присоединился к комнате.`, wait: `Ждём, пока хост начнёт игру.`, botFill: `Заполнить ботами`, toBets: `К ставкам`, needSeats: `Сначала заполните все места.`, leave: `Выйти из комнаты`,
+    betT: `Ставки`, bet: `Ваша ставка (от 1 до {0} алмазов)`, betOk: `Подтвердить ставку`, betBad: `Ставка должна быть от 1 до {0} алмазов.`, betNote: `{0}: ставка {1}, {2}.`, conf: `подтверждена`, notConf: `не подтверждена`, pot: `Общий банк: {0} алмазов.`, paying: `Списываем ставки…`, abort: `Не удалось списать ставку, игра отменена.`, payWin: `Вы выиграли банк: плюс {0} алмазов.`, payBack: `Ничья: ваша ставка {0} алмазов возвращена.`, payLose: `В этот раз банк забрал другой игрок.`,
+    tmr: `Игрок {0} вне игры. Автоматический ход и замена ботом через {1} с.`, tmrStart: `{0}: выход или потеря связи. Ждём {1} секунд, затем карту откроет бот.`, subBot: `{0} не вернулся: место временно ведёт бот.`, rtnM: `{0} вернулся и снова управляет своим ходом.`,
+    chatT: `Чат (тест)`, chatLbl: `Сообщение (до 200 символов)`, send: `Отправить`, speak: `Озвучивать новые сообщения`, voiceOn: `Включить голос (тест)`, voiceOff: `Выключить голос`, micOffL: `Микрофон выключен`, micOnL: `Микрофон включён`,
+    vOn: `Голос включён. Микрофон выключен: чтобы говорить, нажмите кнопку микрофона.`, vOff: `Голос выключен.`, vMic: `Нет доступа к микрофону. Текстовый чат работает.`, vFail: `Сбой голосового соединения. Текстовый чат работает.`, vNoSup: `Браузер не поддерживает голосовой чат. Текстовый чат работает.`, micOnM: `Микрофон включён.`, micOffM: `Микрофон выключен.`, chatErr: `Не удалось отправить сообщение.`
+  },
+  de: {
+    back: `← Zum Katalog`, repeat: `Wiederholen`, rules: `Regeln`, table: `Tisch`, stats: `Statistik`, close: `Schließen`, title: `Krieg`, rtitle: `Regeln von Krieg (Trunkenbold)`,
+    deck: `Kartenspiel`, n36: `36 Karten (6–Ass)`, n52: `52 Karten (2–Ass)`, pl: `Anzahl der Spieler`, plN: `Spieler: {0} (je {1} Karten)`, plFix: `Spielerzahl auf {0} geändert: ein Spiel mit {1} Karten lässt sich nur so ohne Rest teilen.`,
+    lvl: `Regel für die letzte Karte im Krieg`, lv1: `Stufe 1 (Basis / Leicht)`, lv2: `Stufe 2 (Schwer)`, start: `Spiel starten`, again: `Neues Spiel`, menu: `Zum Menü`,
+    you: `Sie`, bot: `Bot {0}`, hi: `Willkommen im Spiel Krieg! Viel Glück!`,
+    flip: `Karte aufdecken`, flipD: `Verdeckte und offene Karte in den Krieg`, flipL: `Letzte Karte spielen`, nturn: `Sie sind gerade nicht dran.`,
+    rnd: `Runde {0}.`, modeI: `Spieler: {0}, Spiel {1}, {2}`,
+    open: `{0} deckt {1} auf.`, openD: `{0} legt eine verdeckte Karte und deckt {1} auf.`, openLast: `{0} spielt die letzte Karte: {1}.`,
+    takes: `{0} nimmt die Karten.`, takesW: `{0} gewinnt den Krieg und nimmt den ganzen Pott.`, warT: `Gleiche Karten! Krieg zwischen: {0}.`, lastLose: `{0} kann keine verdeckte und offene Karte legen und verliert den Krieg.`, lastCmp: `Niemand hat genug Karten: die letzten Karten werden verglichen.`, drawR: `Die Runde endet unentschieden, die Karten gehen an ihre Besitzer zurück.`, outM: `{0} scheidet aus.`,
+    gWin: `{0} hat gewonnen!`, gDraw: `Das Spiel endete unentschieden.`, win: `Sie haben gewonnen!`, lose: `Sie haben verloren.`,
+    empty: `Auf dem Tisch liegen keine offenen Karten.`, closedC: `verdeckte Karte`, sWait: `am Zug`, sDone: `gezogen`, sOut: `ausgeschieden`, sWar: `im Krieg`,
+    rw: `Plus {0} Diamanten.`, rw0: `Diesmal keine Diamanten.`, sb: `Siegesserie {0}: Bonus plus {1} Diamanten.`, login: `Melden Sie sich auf der Hauptseite an, um Diamanten zu verdienen.`,
+    stBots: `Spiele gegen Bots`, stOnline: `Online-Räume`, stM: `Wert`, stPlayed: `Partien`, stWins: `Siege`, stLosses: `Niederlagen`, stDraws: `Unentschieden`, stStreak: `Aktuelle Siegesserie`, stBest: `Beste Serie`, stGems: `Gegen Bots verdiente Diamanten`, stNet: `Ergebnis der Einsätze`,
+    stSay: `{0}: Partien {1}, Siege {2}, Niederlagen {3}, Unentschieden {4}, aktuelle Serie {5}, beste {6}, Diamanten gegen Bots {7}, Einsatzergebnis {8}.`,
+    online: `Online-Raum`, create: `Raum erstellen`, join: `Mit Code beitreten`, code: `Raumcode (6 Ziffern)`, codeBad: `Der Code muss genau 6 Ziffern haben.`, noRoom: `Raum nicht gefunden, voll oder das Spiel hat schon begonnen.`, roomCode: `Raumcode: {0}. Plätze: {1}.`, seat: `Platz {0}: {1}`, free: `frei`, joined: `{0} ist dem Raum beigetreten.`, wait: `Warten, bis der Host das Spiel startet.`, botFill: `Mit Bots füllen`, toBets: `Zu den Einsätzen`, needSeats: `Besetzen Sie zuerst alle Plätze.`, leave: `Raum verlassen`,
+    betT: `Einsätze`, bet: `Ihr Einsatz (1 bis {0} Diamanten)`, betOk: `Einsatz bestätigen`, betBad: `Der Einsatz muss zwischen 1 und {0} Diamanten liegen.`, betNote: `{0}: Einsatz {1}, {2}.`, conf: `bestätigt`, notConf: `nicht bestätigt`, pot: `Gemeinsamer Pott: {0} Diamanten.`, paying: `Einsätze werden abgebucht…`, abort: `Ein Einsatz konnte nicht abgebucht werden, das Spiel wurde abgebrochen.`, payWin: `Sie haben den Pott gewonnen: plus {0} Diamanten.`, payBack: `Unentschieden: Ihr Einsatz von {0} Diamanten wurde zurückgegeben.`, payLose: `Diesmal hat ein anderer Spieler den Pott genommen.`,
+    tmr: `Spieler {0} ist abwesend. Automatischer Zug und Botübernahme in {1} s.`, tmrStart: `{0}: Raum verlassen oder Verbindung verloren. Wir warten {1} Sekunden, dann deckt ein Bot die Karte auf.`, subBot: `{0} ist nicht zurückgekehrt: ein Bot spielt den Platz vorübergehend.`, rtnM: `{0} ist zurück und steuert den Zug wieder selbst.`,
+    chatT: `Chat (Test)`, chatLbl: `Nachricht (bis 200 Zeichen)`, send: `Senden`, speak: `Neue Nachrichten vorlesen`, voiceOn: `Sprache einschalten (Test)`, voiceOff: `Sprache ausschalten`, micOffL: `Mikrofon aus`, micOnL: `Mikrofon an`,
+    vOn: `Sprache ist an. Das Mikrofon ist aus: Zum Sprechen die Mikrofontaste drücken.`, vOff: `Sprache ist aus.`, vMic: `Kein Zugriff auf das Mikrofon. Der Textchat funktioniert weiter.`, vFail: `Sprachverbindung fehlgeschlagen. Der Textchat funktioniert weiter.`, vNoSup: `Dieser Browser unterstützt keinen Sprachchat. Der Textchat funktioniert weiter.`, micOnM: `Mikrofon an.`, micOffM: `Mikrofon aus.`, chatErr: `Die Nachricht konnte nicht gesendet werden.`
+  }
+};
+X.uk.rulesArr = [
+  `Мета. «П'яниця» («Війна») — гра без вибору карт: у кого опиняються всі карти колоди, той переміг; хто втратив усі карти, вибуває. Формат лише «Кожен сам за себе», командних режимів немає.`,
+  `Колода й гравці. Колода 36 карт (6–Туз) для 2, 3, 4 або 6 гравців (по 18, 12, 9 або 6 карт) чи 52 карти (2–Туз) для 2 або 4 гравців (по 26 або 13 карт). Усі карти діляться порівну без остачі, тож інші кількості недоступні, а варіанта на 24 карти немає. Якщо змінити колоду з 36 на 52 при 3 або 6 гравцях, кількість гравців автоматично стане 2 або 4, і диктор про це скаже.`,
+  `Раунд. Кожен кладе верхню карту своєї закритої стопки відкритою. Старша карта (Туз найстарший) забирає всі карти зі столу. Виграні карти перемішуються й лягають унизу стопки переможця, щоб партія не зациклювалась.`,
+  `Спір. Якщо найстарші карти однакові, продовжують лише ці гравці: кожен кладе одну карту закритою й ще одну відкритою. Старша нова відкрита карта забирає весь банк; при новій рівності спір повторюється.`,
+  `Остання карта, рівень 1 (Базовий / Легкий). Якщо в учасника спору залишилася лише одна карта (не вистачає на закриту й нову відкриту), він автоматично програє спір і вибуває, а банк забирає суперник, у якого карт вистачає. Якщо ні в кого не вистачає карт, перемагає старша остання карта; при рівності раунд закінчується нічиєю, і карти повертаються власникам.`,
+  `Остання карта, рівень 2 (Складний). Учасник з єдиною картою залишає її як свою фінальну відкриту карту спору, а суперник спершу кладе закриту карту, а потім нову відкриту. Якщо остання карта старша, її власник забирає весь банк і лишається в грі; якщо старша нова карта суперника, банк забирає суперник. При повторній рівності перемагає суперник із додатковою картою. Рівень обирається в меню й однаковий для ботів та онлайн-кімнати.`,
+  `Диктор. Диктор називає лише відкриті карти поточного раунду та результат спору. Він не озвучує карти й кількість карт у закритих стопках гравців.`,
+  `Онлайн-кімнати. Хост створює кімнату з 6-значним кодом із вибраною колодою, кількістю місць і рівнем, інші входять за кодом; вільні місця до старту хост може заповнити ботами, їхні ходи виконує хост. Поки гравець на зв'язку, часу на хід немає. Таймер 60 секунд вмикається лише тоді, коли гравець вийшов або втратив зв'язок і потрібна його дія: після цього карта відкривається автоматично, а слот тимчасово веде бот до повернення гравця за тим самим кодом.`,
+  `Чат (тест). В онлайн-кімнаті є текстовий чат (до 200 символів, останні 30 повідомлень, озвучення нових повідомлень вимкнене за замовчуванням) і тестовий голосовий чат WebRTC. Мікрофон вимкнений, доки ви самі його не ввімкнете; якщо доступу немає або зв'язок збійний, текстовий чат продовжує працювати.`,
+  `Алмази. Проти ботів за перемогу нараховуються алмази залежно від рівня та бонус за кожну 5-ту перемогу поспіль; гості грають без нагород. В онлайн-кімнаті перед роздачею відкривається фаза ставок: кожен живий гравець ставить від 1 до свого балансу (максимум 1000 алмазів), боти ставлять 0. Увесь банк забирає єдиний переможець, при нічиїй кожному повертається його ставка.`,
+  `Статистика. Кнопка «Статистика» показує окремо для ботів і онлайн: партії, перемоги, поразки, нічиї, поточну й найкращу серію перемог, алмази проти ботів і підсумок за ставками. Диктор озвучує її при відкритті.`,
+  `Клавіші. H — правила, R — повторити останню фразу, T — озвучити відкриті карти на столі. ←/→ — по колу, ↑/↓ — між зонами: кнопка ходу, стіл, гравці. Enter або пробіл — дія.`
+];
+X.en.rulesArr = [
+  `Goal. War (Drunkard) has no card choices: whoever ends up with all the cards of the deck wins, and a player who loses all cards is out. Only the free-for-all format exists, there are no teams.`,
+  `Deck and players. A 36-card deck (6–Ace) for 2, 3, 4 or 6 players (18, 12, 9 or 6 cards each) or a 52-card deck (2–Ace) for 2 or 4 players (26 or 13 cards each). All cards are dealt evenly with no remainder, so other counts are unavailable and there is no 24-card deck. If you switch from 36 to 52 cards with 3 or 6 players, the number of players automatically becomes 2 or 4 and the narrator announces it.`,
+  `Round. Everyone flips the top card of their face-down pile. The highest card (Ace is highest) takes all the cards on the table. Won cards are shuffled and go to the bottom of the winner's pile so the game does not loop.`,
+  `War. If the highest cards are equal, only those players continue: each puts one card face down and one face up. The highest new open card takes the whole pot; if equal again, the war repeats.`,
+  `Last card, level 1 (Basic / Easy). If a participant of a war has only one card left (not enough for a closed and a new open card), they automatically lose the war and are out, and the pot goes to an opponent who has enough cards. If nobody has enough cards, the higher last card wins; on equality the round is a draw and the cards return to their owners.`,
+  `Last card, level 2 (Hard). A participant with a single card keeps it as their final open card of the war, while the opponent first puts down a closed card and then a new open card. If the last card is higher, its owner takes the whole pot and stays in the game; if the opponent's new card is higher, the opponent takes the pot. On a repeated tie the opponent with the extra card wins. The level is chosen in the menu and is the same for bots and for an online room.`,
+  `Narrator. The narrator announces only the open cards of the current round and the result of a war. It does not read out the cards or the number of cards in the players' closed piles.`,
+  `Online rooms. The host creates a room with a 6-digit code, the chosen deck, number of seats and level; others join by code; before the start the host may fill free seats with bots, and the host plays their moves. While a player is connected there is no time limit. A 60-second timer starts only when a player has left or lost connection and their action is needed: after that the card is flipped automatically and a bot temporarily takes the seat until the player returns with the same code.`,
+  `Chat (test). An online room has a text chat (up to 200 characters, the last 30 messages, reading out new messages is off by default) and a test WebRTC voice chat. The microphone stays off until you turn it on yourself; if access is denied or the connection fails, the text chat keeps working.`,
+  `Diamonds. Against bots a win earns diamonds depending on the level, plus a bonus for every 5th win in a row; guests play without rewards. In an online room a betting phase opens before the deal: every human player bets from 1 up to their balance (at most 1000 diamonds), bots bet 0. The single winner takes the whole pot; on a draw every bet is returned.`,
+  `Statistics. The Statistics button shows, separately for bots and online: games, wins, losses, draws, current and best win streak, diamonds against bots and the net result of bets. The narrator reads it out when opened.`,
+  `Keys. H — rules, R — repeat the last phrase, T — read out the open cards on the table. ←/→ — in a loop, ↑/↓ — between zones: move button, table, players. Enter or Space — activate.`
+];
+X.ru.rulesArr = [
+  `Цель. «Пьяница» («Война») — игра без выбора карт: у кого оказываются все карты колоды, тот победил; кто потерял все карты, выбывает. Только формат «Каждый сам за себя», командных режимов нет.`,
+  `Колода и игроки. Колода 36 карт (6–Туз) для 2, 3, 4 или 6 игроков (по 18, 12, 9 или 6 карт) либо 52 карты (2–Туз) для 2 или 4 игроков (по 26 или 13 карт). Все карты делятся поровну без остатка, поэтому другие количества недоступны, а варианта на 24 карты нет. Если сменить колоду с 36 на 52 при 3 или 6 игроках, количество игроков автоматически станет 2 или 4, и диктор об этом скажет.`,
+  `Раунд. Каждый кладёт верхнюю карту своей закрытой стопки открытой. Старшая карта (Туз старший) забирает все карты со стола. Выигранные карты перемешиваются и ложатся вниз стопки победителя, чтобы партия не зациклилась.`,
+  `Спор. Если старшие карты одинаковы, продолжают только эти игроки: каждый кладёт одну карту закрытой и ещё одну открытой. Старшая новая открытая карта забирает весь банк; при новом равенстве спор повторяется.`,
+  `Последняя карта, уровень 1 (Базовый / Лёгкий). Если у участника спора осталась лишь одна карта (не хватает на закрытую и новую открытую), он автоматически проигрывает спор и выбывает, а банк забирает соперник, у которого карт хватает. Если ни у кого не хватает карт, побеждает старшая последняя карта; при равенстве раунд заканчивается вничью, и карты возвращаются владельцам.`,
+  `Последняя карта, уровень 2 (Сложный). Участник с единственной картой оставляет её как свою финальную открытую карту спора, а соперник сначала кладёт закрытую карту, а затем новую открытую. Если последняя карта старше, её владелец забирает весь банк и остаётся в игре; если старше новая карта соперника, банк забирает соперник. При повторном равенстве побеждает соперник с дополнительной картой. Уровень выбирается в меню и одинаков для ботов и онлайн-комнаты.`,
+  `Диктор. Диктор называет только открытые карты текущего раунда и результат спора. Он не озвучивает карты и количество карт в закрытых стопках игроков.`,
+  `Онлайн-комнаты. Хост создаёт комнату с 6-значным кодом, выбранной колодой, числом мест и уровнем, остальные входят по коду; свободные места до старта хост может заполнить ботами, их ходы выполняет хост. Пока игрок на связи, времени на ход нет. Таймер 60 секунд включается только тогда, когда игрок вышел или потерял связь и нужно его действие: после этого карта открывается автоматически, а место временно ведёт бот до возвращения игрока по тому же коду.`,
+  `Чат (тест). В онлайн-комнате есть текстовый чат (до 200 символов, последние 30 сообщений, озвучивание новых сообщений по умолчанию выключено) и тестовый голосовой чат WebRTC. Микрофон выключен, пока вы сами его не включите; если доступа нет или связь сбоит, текстовый чат продолжает работать.`,
+  `Алмазы. Против ботов за победу начисляются алмазы в зависимости от уровня и бонус за каждую 5-ю победу подряд; гости играют без наград. В онлайн-комнате перед раздачей открывается фаза ставок: каждый живой игрок ставит от 1 до своего баланса (максимум 1000 алмазов), боты ставят 0. Весь банк забирает единственный победитель, при ничьей каждому возвращается его ставка.`,
+  `Статистика. Кнопка «Статистика» показывает отдельно для ботов и онлайн: партии, победы, поражения, ничьи, текущую и лучшую серию побед, алмазы против ботов и итог по ставкам. Диктор озвучивает её при открытии.`,
+  `Клавиши. H — правила, R — повторить последнюю фразу, T — озвучить открытые карты на столе. ←/→ — по кругу, ↑/↓ — между зонами: кнопка хода, стол, игроки. Enter или пробел — действие.`
+];
+X.de.rulesArr = [
+  `Ziel. Krieg (Trunkenbold) kommt ohne Kartenwahl aus: Wer am Ende alle Karten des Spiels hat, gewinnt; wer alle Karten verliert, scheidet aus. Es gibt nur das Format «Jeder für sich», keine Teams.`,
+  `Kartenspiel und Spieler. 36 Karten (6–Ass) für 2, 3, 4 oder 6 Spieler (je 18, 12, 9 oder 6 Karten) oder 52 Karten (2–Ass) für 2 oder 4 Spieler (je 26 oder 13 Karten). Alle Karten werden ohne Rest gleichmäßig verteilt, andere Spielerzahlen sind daher nicht verfügbar, und ein 24-Karten-Spiel gibt es nicht. Wechselt man von 36 auf 52 Karten bei 3 oder 6 Spielern, wird die Spielerzahl automatisch 2 oder 4, und der Sprecher sagt es an.`,
+  `Runde. Jeder deckt die oberste Karte seines verdeckten Stapels auf. Die höchste Karte (Ass ist am höchsten) nimmt alle Karten vom Tisch. Gewonnene Karten werden gemischt und unter den Stapel des Siegers gelegt, damit das Spiel nicht in einer Schleife endet.`,
+  `Krieg. Sind die höchsten Karten gleich, spielen nur diese Spieler weiter: Jeder legt eine Karte verdeckt und eine offen. Die höchste neue offene Karte nimmt den ganzen Pott; bei erneuter Gleichheit wiederholt sich der Krieg.`,
+  `Letzte Karte, Stufe 1 (Basis / Leicht). Hat ein Teilnehmer eines Krieges nur noch eine Karte (zu wenig für eine verdeckte und eine neue offene), verliert er den Krieg automatisch und scheidet aus, und der Pott geht an einen Gegner mit genug Karten. Hat niemand genug Karten, gewinnt die höhere letzte Karte; bei Gleichheit endet die Runde unentschieden, und die Karten gehen an ihre Besitzer zurück.`,
+  `Letzte Karte, Stufe 2 (Schwer). Ein Teilnehmer mit nur einer Karte behält sie als seine letzte offene Karte des Krieges, der Gegner legt zuerst eine verdeckte und dann eine neue offene Karte. Ist die letzte Karte höher, nimmt ihr Besitzer den ganzen Pott und bleibt im Spiel; ist die neue Karte des Gegners höher, nimmt der Gegner den Pott. Bei erneuter Gleichheit gewinnt der Gegner mit der zusätzlichen Karte. Die Stufe wird im Menü gewählt und gilt gleich für Bots und Online-Raum.`,
+  `Sprecher. Der Sprecher nennt nur die offenen Karten der aktuellen Runde und das Ergebnis eines Krieges. Er liest weder die Karten noch die Kartenzahl in den verdeckten Stapeln der Spieler vor.`,
+  `Online-Räume. Der Host erstellt einen Raum mit 6-stelligem Code, gewähltem Kartenspiel, Platzzahl und Stufe; andere treten per Code bei; freie Plätze kann der Host vor dem Start mit Bots füllen, deren Züge der Host ausführt. Solange ein Spieler verbunden ist, gibt es kein Zeitlimit. Ein 60-Sekunden-Timer startet nur, wenn ein Spieler den Raum verlassen oder die Verbindung verloren hat und seine Aktion nötig ist: Danach wird die Karte automatisch aufgedeckt, und ein Bot übernimmt den Platz vorübergehend, bis der Spieler mit demselben Code zurückkehrt.`,
+  `Chat (Test). Im Online-Raum gibt es einen Textchat (bis 200 Zeichen, die letzten 30 Nachrichten, Vorlesen neuer Nachrichten standardmäßig aus) und einen WebRTC-Sprachchat im Testmodus. Das Mikrofon bleibt aus, bis Sie es selbst einschalten; bei verweigertem Zugriff oder Verbindungsproblemen funktioniert der Textchat weiter.`,
+  `Diamanten. Gegen Bots bringt ein Sieg je nach Stufe Diamanten plus einen Bonus für jeden 5. Sieg in Folge; Gäste spielen ohne Belohnung. Im Online-Raum beginnt vor dem Austeilen die Einsatzphase: Jeder menschliche Spieler setzt von 1 bis zu seinem Guthaben (höchstens 1000 Diamanten), Bots setzen 0. Der einzige Sieger nimmt den ganzen Pott; bei Unentschieden wird jeder Einsatz zurückgegeben.`,
+  `Statistik. Die Taste «Statistik» zeigt getrennt für Bots und Online: Partien, Siege, Niederlagen, Unentschieden, aktuelle und beste Siegesserie, Diamanten gegen Bots und das Einsatzergebnis. Der Sprecher liest sie beim Öffnen vor.`,
+  `Tasten. H — Regeln, R — letzte Ansage wiederholen, T — offene Karten auf dem Tisch vorlesen. ←/→ — im Kreis, ↑/↓ — zwischen den Bereichen: Zugtaste, Tisch, Spieler. Enter oder Leertaste — auslösen.`
+];
+CC.addI18n(X);
+const m = (k, ...a) => CC.t(k, ...a);
+const say = (t, q) => CC.say(t, q);
+const fc = c => CC.formatCard(c), rl = c => CC.rankLabel(c);
+const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const R = CC.rtdb;
+
+// ---------- ядро гри ----------
+// @@CORE_BEGIN
+const DECKS = { 36: [2, 3, 4, 6], 52: [2, 4] };
+const SUITS = [['h', '♥', 'red'], ['d', '♦', 'red'], ['c', '♣', 'black'], ['s', '♠', 'black']];
+const TIERS = { easy: [[1, 25], [2, 12.5], [3, 0.8]], hard: [[2, 100], [3, 50], [4, 15], [10, 0.2]] };
+const STREAK = [[5, 100], [10, 0.5]];
+const rollTier = t => { let b = 0; t.forEach(([a, c]) => { if (Math.random() * 100 < c && a > b) b = a; }); return b; };
+const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const nearest = (n, a) => a.reduce((b, x) => (Math.abs(x - n) < Math.abs(b - n) || (Math.abs(x - n) === Math.abs(b - n) && x > b)) ? x : b, a[0]);
+const mkDeck = n => { const d = []; for (const [s, sym, col] of SUITS) for (let v = n === 36 ? 6 : 2; v <= 14; v++) d.push({ id: s + v, v, suit: s, sym, col }); return shuf(d); };
+let G = null, cur = null, botT = null, ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, paying = false, refunding = false, claimed = false, prevBets = {}, lastVer = null, overDone = null, presIdx = null;
+const botCtl = p => !!(p.bot || p.sub);
+const alive = () => G.p.filter(p => !p.out);
+const cfgNow = () => ({ deck: +$('o-deck').value, k: +$('o-pl').value, lv: +$('o-lv').value });
+const MAXR = 1500;
+
+function buildGame(c) {
+  const deck = mkDeck(c.deck), per = deck.length / c.k;
+  const g = { gid: Date.now() + '-' + Math.random(), p: [], table: [], fin: [], over: false, result: null, rounds: 0, sn: 0, drawStreak: 0, stage: 'round', need: [], acted: [], opens: [], tieV: 0, lv: c.lv };
+  for (let i = 0; i < c.k; i++) {
+    const s = ROOM ? (RS.seats || {})[i] : null;
+    g.p.push({ id: i, uid: s && s.uid ? s.uid : null, bot: ROOM ? !(s && s.uid) : i > 0, name: ROOM ? (s ? s.nick : m('bot', i)) : (i === 0 ? m('you') : m('bot', i)), hand: deck.slice(i * per, (i + 1) * per), out: false });
+  }
+  return g;
+}
+function newRound() { G.rounds++; G.sn++; G.stage = 'round'; G.table = []; G.opens = []; G.need = alive().map(p => p.id); G.acted = []; }
+
+// Дія гравця (або бота): відкрити карту; коли всі обов'язкові учасники діяли, розв'язуємо раунд або спір.
+function flip(seat) {
+  if (!G || G.over || !G.need.includes(seat) || G.acted.includes(seat)) return false;
+  const p = G.p[seat], notes = [];
+  if (G.stage === 'round') {
+    const c = p.hand.shift(); G.table.push({ c, by: seat, up: true }); G.opens.push({ id: seat, c, last: false }); notes.push(m('open', p.name, fc(c)));
+  } else if (p.hand.length >= 2) {
+    const x = p.hand.shift(), c = p.hand.shift(); G.table.push({ c: x, by: seat, up: false }, { c, by: seat, up: true }); G.opens.push({ id: seat, c, last: false }); notes.push(m('openD', p.name, fc(c)));
+  } else {
+    const c = p.hand.shift(); G.table.push({ c, by: seat, up: true }); G.opens.push({ id: seat, c, last: true }); notes.push(m('openLast', p.name, fc(c)));
+  }
+  G.acted.push(seat);
+  if (G.need.every(id => G.acted.includes(id))) resolve(notes);
+  step(notes.join(' '));
+  return true;
+}
+function resolve(notes) {
+  const o = G.opens, top = Math.max(...o.map(x => x.c.v)), tied = o.filter(x => x.c.v === top);
+  G.tieV = top;
+  if (tied.length === 1) return award(tied[0].id, notes, G.stage === 'round' ? 'takes' : 'takesW');
+  if (G.stage === 'round') return dispute(tied.map(x => x.id), notes);
+  const full = tied.filter(x => !x.last);
+  if (!full.length) return drawRound(notes);
+  if (full.length === 1) return award(full[0].id, notes, 'takesW');
+  dispute(full.map(x => x.id), notes);
+}
+const dump = id => { G.p[id].hand.splice(0).forEach(c => G.table.push({ c, by: id, up: true })); };
+function dispute(ids, notes) {
+  const hl = id => G.p[id].hand.length, ok = ids.filter(id => hl(id) >= 2), few = ids.filter(id => hl(id) < 2);
+  notes.push(m('warT', ids.map(id => G.p[id].name).join(', ')));
+  if (!ok.length) return lastCompare(ids, notes);
+  let part = ok;
+  if (G.lv === 1) few.forEach(id => { notes.push(m('lastLose', G.p[id].name)); dump(id); });
+  else part = ok.concat(few.filter(id => hl(id) === 1));
+  if (part.length === 1) return award(part[0], notes, 'takesW');
+  G.stage = 'dispute'; G.sn++; G.opens = []; G.need = part.slice(); G.acted = [];
+}
+// Ні в кого немає двох карт: порівнюємо останні карти (хто без карт, той має лише вже відкриту карту рівної вартості).
+function lastCompare(ids, notes) {
+  notes.push(m('lastCmp'));
+  const lv = id => G.p[id].hand.length ? G.p[id].hand[0].v : G.tieV;
+  const best = Math.max(...ids.map(lv)), w = ids.filter(id => lv(id) === best);
+  ids.forEach(id => { if (G.p[id].hand.length) notes.push(m('openLast', G.p[id].name, fc(G.p[id].hand[0]))); });
+  if (w.length !== 1) return drawRound(notes);
+  ids.forEach(dump);
+  award(w[0], notes, 'takesW');
+}
+function award(id, notes, key) {
+  const w = G.p[id]; notes.push(m(key, w.name));
+  w.hand.push(...shuf(G.table.map(t => t.c))); G.table = []; G.drawStreak = 0;
+  after(notes);
+}
+function drawRound(notes) {
+  notes.push(m('drawR'));
+  const by = {}; G.table.forEach(t => { (by[t.by] = by[t.by] || []).push(t.c); });
+  Object.keys(by).forEach(i => G.p[i].hand.push(...shuf(by[i]))); G.table = [];
+  if (++G.drawStreak >= 3) return endGame(notes, 'draw');
+  after(notes);
+}
+function after(notes) {
+  G.p.forEach(p => { if (!p.out && !p.hand.length) { p.out = true; G.fin.push(p.id); notes.push(m('outM', p.name)); } });
+  const al = alive();
+  if (al.length <= 1) return endGame(notes, al.length ? 'win' : 'draw', al[0]);
+  if (!ROOM && G.p[ME].out) return endGame(notes, 'lose');
+  if (G.rounds >= MAXR) { const best = Math.max(...al.map(p => p.hand.length)), w = al.filter(p => p.hand.length === best); return endGame(notes, w.length === 1 ? 'win' : 'draw', w[0]); }
+  newRound(); notes.push(m('rnd', G.rounds));
+}
+function endGame(notes, kind, w) {
+  G.over = true; stopTimer(false); G.need = []; G.acted = [];
+  G.result = { draw: kind === 'draw' ? 1 : 0, w: w ? w.id : -1 };
+  notes.push(G.result.draw ? m('gDraw') : (w ? m('gWin', w.name) : m('lose')));
+}
+const myRes = () => G.result.draw ? 'draw' : (G.result.w === ME ? 'win' : 'lose');
+// @@CORE_END
+
+function start() {
+  clearTimeout(botT); stopTimer(false);
+  const c = ROOM ? { deck: RS.meta.deck, k: RS.meta.k, lv: RS.meta.lv } : cfgNow();
+  cur = c; G = buildGame(c); ME = 0;
+  if (ROOM) G.p.forEach((p, i) => { if (p.uid === UID) ME = i; });
+  newRound(); overDone = null;
+  const msg = m('hi') + ' ' + m('rnd', 1);
+  $('setup').hidden = true; $('room').hidden = true; $('game').hidden = false; $('end').hidden = true;
+  CC.greet(m('title')); render(msg); say(msg, true); pub(msg, true); botTimer();
+  $('b-flip').focus();
+}
+function step(msg) { render(msg); say(msg, true); pub(msg); if (G.over) onOver(); botTimer(); }
+function onOver() {
+  if (overDone === G.gid) return; overDone = G.gid;
+  const res = myRes(); endSound(res);
+  $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST); ($('b-again').hidden ? $('b-menu') : $('b-again')).focus();
+  reward(res).then(t => { if (t) { $('status').textContent += ' ' + t; say(t, true); } });
+  if (ROOM && HOST) settleOnline();
+}
+function botTimer() {
+  clearTimeout(botT);
+  if (ROOM && HOST) checkTimer();
+  if (!G || G.over || (ROOM && !HOST)) return;
+  const id = G.need.find(i => !G.acted.includes(i) && botCtl(G.p[i]));
+  if (id != null) botT = setTimeout(() => flip(id), 650);
+}
+function doFlip() {
+  if (!G || G.over) return;
+  if (!(G.need.includes(ME) && !G.acted.includes(ME))) { say(m('nturn')); return; }
+  if (ROOM && !HOST) R.set(rref('actions/' + UID), { a: 'F', n: Date.now() + Math.random() }).catch(() => {});
+  else flip(ME);
+}
+function onActions(all) {
+  if (!G || G.over) return;
+  Object.keys(all).forEach(u => {
+    const a = all[u]; if (!a || lastAct[u] === a.n) return;
+    lastAct[u] = a.n; const seat = G.p.findIndex(p => p.uid === u);
+    if (seat >= 0) flip(seat);
+  });
+}
+
+// ---------- відображення ----------
+const cardHtml = c => `<span>${rl(c)}</span><span class="s">${c.sym}</span>`;
+function fillZone(z, n, mk) {
+  const kids = Array.from(z.children), idx = kids.indexOf(document.activeElement);
+  z.innerHTML = '';
+  for (let i = 0; i < n; i++) { const b = mk(i); b.tabIndex = i === (idx >= 0 ? Math.min(idx, n - 1) : 0) ? 0 : -1; z.appendChild(b); }
+  if (idx >= 0 && z.children.length) z.children[Math.min(idx, z.children.length - 1)].focus();
+}
+function render(msg) {
+  if (!G || !cur) return;
+  $('status').textContent = msg;
+  $('i-mode').textContent = m('modeI', cur.k, cur.deck, m('lv' + G.lv));
+  $('i-round').textContent = m('rnd', G.rounds);
+  const meNeed = G.need.includes(ME) && !G.acted.includes(ME), b = $('b-flip'), mp = G.p[ME];
+  b.textContent = (G.stage === 'dispute' && mp) ? (mp.hand.length >= 2 ? m('flipD') : m('flipL')) : m('flip');
+  b.hidden = G.over; b.setAttribute('aria-disabled', String(!meNeed));
+  fillZone($('g-tbl'), G.table.length, i => {
+    const t = G.table[i], nm = G.p[t.by].name, e = document.createElement('button'); e.type = 'button'; e.setAttribute('aria-disabled', 'true');
+    e.setAttribute('aria-label', t.up ? `${nm}: ${fc(t.c)}` : `${nm}: ${m('closedC')}`);
+    e.innerHTML = `<span class="card ${t.up ? t.c.col : 'back'}" aria-hidden="true">${t.up ? cardHtml(t.c) : ''}</span><small aria-hidden="true">${esc(nm)}</small>`;
+    return e;
+  });
+  fillZone($('g-ps'), G.p.length, i => {
+    const p = G.p[i], waiting = !G.over && G.need.includes(i) && !G.acted.includes(i), done = !G.over && G.acted.includes(i);
+    const st = p.out ? m('sOut') : (waiting ? m('sWait') : (done ? m('sDone') : ''));
+    const inW = !G.over && G.stage === 'dispute' && G.need.includes(i) ? m('sWar') : '';
+    const e = document.createElement('button'); e.type = 'button'; e.setAttribute('aria-disabled', 'true');
+    e.className = 'opp' + (waiting ? ' turn' : '') + (p.out ? ' out' : '');
+    e.setAttribute('aria-label', [p.name, inW, st].filter(Boolean).join(', '));
+    e.innerHTML = `<b>${esc(p.name)}</b><small aria-hidden="true">${esc([inW, st].filter(Boolean).join(', '))}</small><small aria-hidden="true">🂠 ${p.hand.length}</small>`;
+    return e;
+  });
+  showTimer();
+}
+function getTableSummary() {
+  const up = G ? G.table.filter(t => t.up) : [];
+  return up.length ? up.map(t => `${G.p[t.by].name}: ${fc(t.c)}`).join('. ') + '.' : m('empty');
+}
+function getRulesText() { return X[CC.getLang()].rulesArr.join('\n'); }
+CC.registerGameShortcuts({ getRulesText, getTableSummary, rulesPanelId: 'rules-panel', repeatBtnId: 'btn-repeat', rulesBtnId: 'btn-rules', tableBtnId: 'btn-table', closeRulesBtnId: 'btn-close-rules' });
+
+// ---------- навігація: ←/→ по колу, ↑/↓ між зонами ----------
+const lastI = {};
+document.addEventListener('keydown', e => {
+  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+  const ae = document.activeElement, zs = ['g-acts', 'g-tbl', 'g-ps'].map($), zi = zs.findIndex(z => z && z.contains(ae)); if (zi < 0) return;
+  const items = z => Array.from(z.querySelectorAll('button')).filter(x => x.offsetParent !== null);
+  const go = (z, i) => { const it = items(z); it.forEach(x => { x.tabIndex = -1; }); it[i].tabIndex = 0; it[i].focus(); lastI[z.id] = i; };
+  e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const it = items(zs[zi]); if (!it.length) return;
+    go(zs[zi], (it.indexOf(ae) + (e.key === 'ArrowRight' ? 1 : it.length - 1)) % it.length);
+  } else {
+    const st = e.key === 'ArrowDown' ? 1 : 2;
+    for (let k = 1; k <= 2; k++) { const z = zs[(zi + st * k) % 3], it = items(z); if (it.length) { go(z, Math.min(lastI[z.id] || 0, it.length - 1)); return; } }
+  }
+});
+
+// ---------- алмази ----------
+async function reward(res) {
+  if (ROOM) { addResult('online', res, 0, 0); if (CC.user) { try { await CC.recordGame(res); } catch (e) {} } return ''; }
+  if (!CC.user) { addResult('bots', res, 0, 0); return m('login'); }
+  let g = 0, txt = '';
+  try {
+    const r = await CC.recordGame(res);
+    if (res === 'win') {
+      g = rollTier(cur.lv === 2 ? TIERS.hard : TIERS.easy); if (g) await CC.addGems(g);
+      txt = g ? m('rw', g) : m('rw0');
+      const st = r && r.snapshot && r.snapshot.val() ? r.snapshot.val().streak : 0;
+      if (st > 0 && st % 5 === 0) { const b = rollTier(STREAK); await CC.addGems(b); g += b; txt += ' ' + m('sb', st, b); }
+    }
+  } catch (e) {}
+  addResult('bots', res, g, 0);
+  return txt;
+}
+
+// ---------- статистика (локально й у users/{uid}/warStats) ----------
+const EMPTY = () => ({ played: 0, wins: 0, losses: 0, draws: 0, streak: 0, best: 0, gems: 0, net: 0 });
+let ST = { bots: EMPTY(), online: EMPTY() }, statsUid = null;
+const SK = () => 'war_stats_' + ((CC.user && CC.user.uid) || 'guest');
+function loadStats() {
+  let v = null;
+  if (CC.user && CC.profile && CC.profile.warStats) v = CC.profile.warStats;
+  else { try { v = JSON.parse(localStorage.getItem(SK())); } catch (e) {} }
+  ST = { bots: Object.assign(EMPTY(), v && v.bots), online: Object.assign(EMPTY(), v && v.online) };
+}
+async function saveStats() {
+  try { localStorage.setItem(SK(), JSON.stringify(ST)); } catch (e) {}
+  if (CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/warStats'), ST); } catch (e) {} }
+}
+function addResult(mode, res, gems, net) {
+  const s = ST[mode]; s.played++;
+  if (res === 'win') { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); } else { s.streak = 0; if (res === 'draw') s.draws++; else s.losses++; }
+  s.gems += gems | 0; s.net += net | 0; saveStats();
+}
+const addNet = n => { ST.online.net += n | 0; saveStats(); };
+const statLine = (name, s) => m('stSay', name, s.played, s.wins, s.losses, s.draws, s.streak, s.best, s.gems, s.net);
+function renderStats() {
+  const rows = [['stPlayed', 'played'], ['stWins', 'wins'], ['stLosses', 'losses'], ['stDraws', 'draws'], ['stStreak', 'streak'], ['stBest', 'best'], ['stGems', 'gems'], ['stNet', 'net']];
+  const t = document.createElement('table'), mk = (tag, txt, sc) => { const e = document.createElement(tag); e.textContent = txt; if (sc) e.scope = sc; return e; };
+  const hr = document.createElement('tr'); hr.append(mk('th', m('stM'), 'col'), mk('th', m('stBots'), 'col'), mk('th', m('stOnline'), 'col')); t.appendChild(hr);
+  rows.forEach(([k, f]) => { const r = document.createElement('tr'); r.append(mk('th', m(k), 'row'), mk('td', ST.bots[f]), mk('td', ST.online[f])); t.appendChild(r); });
+  $('stats-body').innerHTML = ''; $('stats-body').appendChild(t);
+}
+function setStats(open) {
+  const p = $('stats-panel'); p.hidden = !open; $('btn-stats').setAttribute('aria-expanded', String(open));
+  if (open) { renderStats(); $('stats-h').focus(); say(statLine(m('stBots'), ST.bots) + ' ' + statLine(m('stOnline'), ST.online)); } else $('btn-stats').focus();
+}
+$('btn-stats').onclick = () => setStats($('stats-panel').hidden);
+$('btn-close-stats').onclick = () => setStats(false);
+document.addEventListener('keydown', e => { if (e.code === 'Escape' && !$('stats-panel').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) { e.preventDefault(); setStats(false); } });
+
+// ---------- звуки завершення партії (Web Audio API, без файлів) ----------
+let AC = null;
+function actx() { try { if (!AC) { const A = window.AudioContext || window.webkitAudioContext; if (A) AC = new A(); } return AC; } catch (e) { return null; } }
+function unlockAudio() { try { const a = actx(); if (a && a.state === 'suspended') a.resume().catch(() => {}); } catch (e) {} }
+['pointerdown', 'click', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+function tone(a, out, f0, t, d, o) {
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f0, t);
+  if (o.f1) osc.frequency.exponentialRampToValueAtTime(o.f1, t + d);
+  if (o.vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = 5.5; lg.gain.value = o.vib; l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + d + 0.05); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol || 0.4, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  osc.connect(g); g.connect(out); osc.start(t); osc.stop(t + d + 0.05);
+}
+function endSound(res) {
+  try {
+    const a = actx(); if (!a) return;
+    if (a.state === 'suspended') a.resume().catch(() => {});
+    const out = a.createGain(); out.gain.value = 0.18; out.connect(a.destination);
+    const t = a.currentTime + 0.05;
+    if (res === 'win') [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(a, out, f, t + i * 0.11, 1.2 - i * 0.06, { type: 'triangle', vol: 0.35 }));
+    else if (res === 'lose') [349.23, 329.63, 311.13, 261.63].forEach((f, i) => tone(a, out, f, t + i * 0.5, i === 3 ? 1.3 : 0.55, { type: 'triangle', vol: 0.45, vib: 5, f1: f * (i === 3 ? 0.93 : 0.97) }));
+    else [523.25, 392].forEach((f, i) => tone(a, out, f, t + i * 0.22, 0.2, { type: 'sine', vol: 0.4 }));
+  } catch (e) {}
+}
+
+// ---------- меню: колода й допустимі кількості гравців ----------
+function fillPlayers(announce) {
+  const sel = $('o-pl'), deck = +$('o-deck').value, opts = DECKS[deck], prev = +sel.value || 2;
+  const val = opts.includes(prev) ? prev : nearest(prev, opts);
+  sel.innerHTML = opts.map(n => `<option value="${n}">${esc(m('plN', n, deck / n))}</option>`).join('');
+  sel.value = String(val);
+  if (announce && val !== prev) say(m('plFix', val, deck));
+}
+function applyLang() {
+  CC.applyI18n(document); $('o-lng').value = CC.getLang(); document.title = m('title');
+  fillPlayers(false); setVoiceUI(); showTimer(); if (!$('stats-panel').hidden) renderStats();
+  if (G) render($('status').textContent);
+  if (ROOM) uiRoom();
+}
+$('o-lng').onchange = e => CC.setLang(e.target.value);
+CC.on('lang', applyLang);
+$('o-deck').addEventListener('change', () => fillPlayers(true));
+$('b-start').onclick = start;
+$('b-flip').onclick = doFlip;
+$('b-again').onclick = () => { if (ROOM) toBetting(false); else start(); };
+$('b-menu').onclick = () => {
+  if (ROOM) { leaveRoom(); return; }
+  clearTimeout(botT); G = null; $('game').hidden = true; $('setup').hidden = false; $('h-setup').focus();
+};
+
+// ---------- таймер очікування 60 с: лише для гравця, який вийшов або втратив зв'язок ----------
+const WAIT = 60000;
+let tm = null, tmTick = null;
+const seatConn = i => { const x = (RS.seats || {})[i]; return !x || x.connected !== false; };
+const awayIds = () => (G && !G.over) ? G.need.filter(i => !G.acted.includes(i) && G.p[i].uid && !G.p[i].bot && !G.p[i].sub && !seatConn(i)) : [];
+const namesOf = ids => ids.map(i => G && G.p[i] ? G.p[i].name : '').join(', ');
+function showTimer() {
+  const el = $('timer');
+  if (!tm || !G || G.over) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false; el.textContent = m('tmr', namesOf(tm.ids), Math.max(0, Math.ceil((tm.until - Date.now()) / 1000)));
+}
+function stopTimer(pubIt) {
+  const had = !!tm; tm = null; clearInterval(tmTick); tmTick = null; showTimer();
+  if (had && pubIt && ROOM && HOST && G) R.update(rref('state'), { timer: null }).catch(() => {});
+}
+function runTick() {
+  if (tmTick) return;
+  tmTick = setInterval(() => { showTimer(); if (ROOM && HOST && tm && Date.now() >= tm.until) expire(); }, 1000);
+}
+function checkTimer() {
+  if (!ROOM || !HOST || !G || G.over) { if (tm) stopTimer(false); return; }
+  const ids = awayIds();
+  if (!ids.length) { if (tm) stopTimer(true); return; }
+  const key = [G.gid, G.sn, ids.join(',')].join(':');
+  if (tm && tm.key === key) return;
+  tm = { ids, key, until: Date.now() + WAIT };
+  say(m('tmrStart', namesOf(ids), 60), true); showTimer(); runTick();
+  R.update(rref('state'), { timer: { ids, left: WAIT, id: key } }).catch(() => {});
+}
+function expire() {
+  const t = tm; stopTimer(false);
+  if (!t || !G || G.over) return;
+  const ids = t.ids.filter(i => G.need.includes(i) && !G.acted.includes(i) && !seatConn(i));
+  ids.forEach(i => { G.p[i].sub = true; say(m('subBot', G.p[i].name), true); });
+  ids.forEach(i => flip(i));
+}
+function syncPresence() {
+  if (!HOST || !G || G.over) return;
+  G.p.forEach(p => { if (p.uid && p.sub && seatConn(p.id)) { p.sub = false; say(m('rtnM', p.name), true); } });
+  botTimer();
+}
+
+// ---------- онлайн-кімнати rooms/war/{code} ----------
+const rref = p => R.ref(R.db, 'rooms/war/' + ROOM + (p ? '/' + p : ''));
+const L = (p, f) => unsub.push(R.onValue(rref(p), snap => f(snap.val())));
+const nick = () => (CC.profile && CC.profile.nickname) || 'Player';
+const balance = () => Math.min(1000, (CC.profile && CC.profile.gems) || 0);
+const humans = () => Object.values(RS.seats || {}).filter(x => x && x.uid);
+
+async function createRoom() {
+  if (!CC.user) { say(m('login')); return; }
+  UID = CC.user.uid; const c = cfgNow();
+  try {
+    const code = await CC.generateRoomCode('war');
+    await R.set(R.ref(R.db, 'rooms/war/' + code), { host: UID, phase: 'lobby', meta: { k: c.k, deck: c.deck, lv: c.lv }, seats: { 0: { uid: UID, nick: nick(), connected: true } }, created: Date.now() });
+    enterRoom(code, true);
+  } catch (e) { say(m('noRoom')); }
+}
+async function joinRoom() {
+  const code = $('o-code').value.trim();
+  if (!CC.isValidRoomCode(code)) { say(m('codeBad')); return; }
+  if (!CC.user) { say(m('login')); return; }
+  UID = CC.user.uid;
+  try {
+    const r = (await R.get(R.ref(R.db, 'rooms/war/' + code))).val();
+    const mine = !!r && Object.values(r.seats || {}).some(x => x && x.uid === UID);
+    if (!r || (r.phase !== 'lobby' && (!mine || r.host === UID))) { say(m('noRoom')); return; }
+    let ok = false;
+    await R.runTransaction(R.ref(R.db, 'rooms/war/' + code + '/seats'), s => {
+      s = s || {}; ok = false;
+      if (Object.values(s).some(x => x && x.uid === UID)) { ok = true; return s; }
+      for (let i = 0; i < r.meta.k; i++) if (!s[i]) { s[i] = { uid: UID, nick: nick(), connected: true }; ok = true; break; }
+      return s;
+    });
+    if (!ok) { say(m('noRoom')); return; }
+    enterRoom(code, r.host === UID && r.phase === 'lobby');
+  } catch (e) { say(m('noRoom')); }
+}
+function enterRoom(code, host) {
+  ROOM = code; HOST = host; RS = {}; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; chatFirst = true; chatSeen = {};
+  $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true; $('chat').hidden = false;
+  L('phase', v => { RS.phase = v; onPhase(); });
+  L('meta', v => { RS.meta = v; uiRoom(); });
+  L('seats', v => {
+    const prev = RS.seats; RS.seats = v || {};
+    if (prev) Object.values(RS.seats).forEach(x => { if (x && x.uid && !Object.values(prev).some(y => y && y.uid === x.uid)) say(m('joined', x.nick)); });
+    uiRoom(); setupPresence(); syncPresence();
+  });
+  L('bets', v => { RS.bets = v || {}; uiBets(); });
+  L('state', v => { RS.state = v; if (!HOST && v) applyPublic(); });
+  L('shares', v => { RS.shares = v || {}; claim(); });
+  L('chat', onChat);
+  if (HOST) L('actions', v => onActions(v || {}));
+  $('h-room').focus();
+}
+function leaveLocal() {
+  disarmPresence(); stopTimer(false); voiceOff(true);
+  unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
+  ROOM = null; HOST = false; RS = {}; G = null; ME = 0;
+  $('room').hidden = true; $('game').hidden = true; $('chat').hidden = true; $('chat-panel').hidden = true; $('b-chat').setAttribute('aria-expanded', 'false'); $('chat-log').innerHTML = '';
+  $('setup').hidden = false; $('h-setup').focus();
+}
+async function leaveRoom() {
+  try {
+    if (HOST) await R.set(rref(), null);
+    else if (RS.phase === 'lobby') await R.runTransaction(rref('seats'), s => { if (s) Object.keys(s).forEach(k => { if (s[k] && s[k].uid === UID) delete s[k]; }); return s; });
+    else if (presIdx != null) await R.set(R.ref(R.db, `rooms/war/${ROOM}/seats/${presIdx}/connected`), false);
+  } catch (e) {}
+  leaveLocal();
+}
+// присутність: прапорець connected у seats/{i}/connected, скидається через onDisconnect
+const presRef = () => R.ref(R.db, `rooms/war/${ROOM}/seats/${presIdx}/connected`);
+function armPresence() {
+  if (!ROOM || presIdx == null) return;
+  const r = presRef();
+  onDisconnect(r).set(false).then(() => R.set(r, true)).catch(() => {});
+}
+function setupPresence() {
+  if (presIdx != null) return;
+  const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID);
+  if (idx == null) return;
+  presIdx = idx;
+  unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
+}
+function disarmPresence() {
+  if (ROOM && presIdx != null) { try { onDisconnect(presRef()).cancel(); } catch (e) {} }
+  presIdx = null;
+}
+function onPhase() {
+  const ph = RS.phase;
+  if (ph == null) { if (RS.seen) leaveLocal(); return; }
+  RS.seen = true;
+  if (ph === 'betting') { startedG = false; paying = false; refunding = false; claimed = false; overDone = null; prevBets = {}; G = null; stopTimer(false); $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
+  if (ph === 'paying') payMine();
+  if (ph === 'aborted') abortMine();
+  if (ph === 'play') {
+    $('room').hidden = true;
+    if (HOST && !startedG) { startedG = true; start(); }
+  }
+  uiRoom();
+}
+function uiRoom() {
+  if (!ROOM || !RS.meta) return;
+  const seats = RS.seats || {}, k = RS.meta.k, ph = RS.phase;
+  $('room-code').textContent = m('roomCode', ROOM, k) + ' ' + m('modeI', k, RS.meta.deck, m('lv' + RS.meta.lv));
+  const ul = $('seats'); ul.innerHTML = '';
+  for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? x.nick + (x.bot ? ' (bot)' : '') : m('free')); ul.appendChild(li); }
+  $('host-ctl').hidden = !(HOST && ph === 'lobby');
+  $('betbox').hidden = !(ph === 'betting' || ph === 'paying');
+  $('room-msg').textContent = (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
+  $('l-bet').textContent = m('bet', balance());
+  uiBets();
+}
+function uiBets() {
+  if (!ROOM || !RS.meta) return;
+  const bets = RS.bets || {}, ul = $('bets'); ul.innerHTML = '';
+  let pot = 0;
+  humans().forEach(x => {
+    const b = bets[x.uid] || {}; if (b.confirmed) pot += b.amount | 0;
+    const li = document.createElement('li'); li.textContent = m('betNote', x.nick, b.amount | 0, b.confirmed ? m('conf') : m('notConf')); ul.appendChild(li);
+  });
+  $('pot').textContent = m('pot', pot);
+  if (RS.phase === 'betting') {
+    Object.keys(bets).forEach(u => {
+      const p = prevBets[u], b = bets[u];
+      if (!p || p.amount !== b.amount || p.confirmed !== b.confirmed) say(m('betNote', b.nickname, b.amount | 0, b.confirmed ? m('conf') : m('notConf')) + ' ' + m('pot', pot));
+    });
+    prevBets = JSON.parse(JSON.stringify(bets));
+    if (HOST && humans().length && humans().every(x => bets[x.uid] && bets[x.uid].confirmed)) R.set(rref('phase'), 'paying');
+  }
+  if (HOST && RS.phase === 'paying' && humans().length) {
+    if (humans().some(x => bets[x.uid] && bets[x.uid].failed)) R.set(rref('phase'), 'aborted');
+    else if (humans().every(x => bets[x.uid] && bets[x.uid].paid)) R.set(rref('phase'), 'play');
+  }
+}
+async function writeBet(confirmed) {
+  const a = Math.floor(+$('i-bet').value), bal = balance();
+  if (RS.phase !== 'betting') return;
+  if (!(a >= 1 && a <= bal)) { say(m('betBad', bal)); return; }
+  await R.set(rref('bets/' + UID), { nickname: nick(), amount: a, confirmed });
+}
+async function payMine() {
+  const b = (RS.bets || {})[UID];
+  if (!b || !b.confirmed || b.paid || paying) return;
+  paying = true;
+  const ok = await CC.spendGems(b.amount | 0);
+  await R.update(rref('bets/' + UID), ok ? { paid: true } : { failed: true });
+}
+async function abortMine() {
+  const b = (RS.bets || {})[UID]; say(m('abort'));
+  if (!b || !b.paid || b.refunded || refunding) return;
+  refunding = true;
+  await R.update(rref('bets/' + UID), { refunded: true }); await CC.addGems(b.amount | 0);
+}
+async function fillBots() {
+  if (!HOST || RS.phase !== 'lobby') return;
+  await R.runTransaction(rref('seats'), s => { s = s || {}; for (let i = 0; i < RS.meta.k; i++) if (!s[i]) s[i] = { bot: true, nick: m('bot', i) }; return s; });
+}
+function toBetting(check) {
+  if (!HOST) { say(m('wait')); return; }
+  if (check && Object.keys(RS.seats || {}).length < RS.meta.k) { say(m('needSeats')); return; }
+  R.update(rref(), { phase: 'betting', bets: null, shares: null, claimed: null, payoutDone: null, state: null, actions: null });
+}
+function pub(msg, isStart) {
+  if (!ROOM || !HOST || !G) return;
+  R.update(rref(), { state: {
+    names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), fin: G.fin,
+    table: G.table.map(t => ({ by: t.by, up: t.up ? 1 : 0, c: t.up ? t.c : null })), stage: G.stage, need: G.need, acted: G.acted, rounds: G.rounds,
+    over: G.over ? 1 : 0, result: G.result || null, msg, start: isStart ? 1 : 0, ver: Date.now() + Math.random(), gid: G.gid,
+    timer: tm ? { ids: tm.ids, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } }).catch(() => {});
+}
+function applyPublic() {
+  const st = RS.state; if (HOST || !st || !RS.meta) return;
+  const me = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); ME = me == null ? 0 : +me;
+  cur = { k: RS.meta.k, deck: RS.meta.deck, lv: RS.meta.lv };
+  G = { gid: st.gid, lv: cur.lv, p: st.names.map((nm, i) => ({ id: i, name: nm, bot: !!st.bots[i], out: !!st.out[i], hand: new Array(st.cnt[i] | 0).fill(0) })),
+    table: (st.table || []).map(t => ({ by: t.by, up: !!t.up, c: t.c || null })), stage: st.stage, need: st.need || [], acted: st.acted || [], rounds: st.rounds || 0,
+    over: !!st.over, result: st.result || null, fin: st.fin || [], opens: [] };
+  $('setup').hidden = true; $('room').hidden = true; $('game').hidden = false;
+  render(st.msg);
+  if (st.ver !== lastVer) { lastVer = st.ver; if (st.start) CC.greet(m('title')); say(st.msg, true); }
+  const tt = st.timer;
+  if (tt && !G.over) {
+    if (!tm || tm.key !== tt.id) { tm = { ids: tt.ids || [], key: tt.id, until: Date.now() + tt.left }; runTick(); say(m('tmrStart', namesOf(tm.ids), 60), true); }
+    showTimer();
+  } else if (tm) stopTimer(false);
+  if (G.over && G.result) onOver();
+}
+async function settleOnline() {
+  const bets = RS.bets || {}, paid = G.p.filter(p => p.uid && bets[p.uid] && bets[p.uid].paid);
+  if (!paid.length) return;
+  const pot = paid.reduce((t, p) => t + (bets[p.uid].amount | 0), 0), r = G.result, w = r.w >= 0 ? G.p[r.w] : null;
+  const shares = {};
+  if (!r.draw && w && w.uid && bets[w.uid] && bets[w.uid].paid) shares[w.uid] = pot;
+  else paid.forEach(p => { shares[p.uid] = bets[p.uid].amount | 0; });
+  const t = await R.runTransaction(rref('payoutDone'), v => v ? undefined : true);
+  if (t.committed) await R.set(rref('shares'), shares);
+}
+async function claim() {
+  const sh = RS.shares || {}, b = (RS.bets || {})[UID];
+  if (claimed || !b || !b.paid || !Object.keys(sh).length) return;
+  claimed = true;
+  const amt = sh[UID] | 0; addNet(amt - (b.amount | 0));
+  if (!amt) { say(m('payLose'), true); return; }
+  const t = await R.runTransaction(rref('claimed/' + UID), v => v ? undefined : true);
+  if (!t.committed) return;
+  await CC.addGems(amt);
+  const r = RS.state && RS.state.result;
+  say(r && !r.draw && r.w === ME ? m('payWin', amt) : m('payBack', amt), true);
+}
+
+// ---------- текстовий чат rooms/war/{code}/chat ----------
+let chatFirst = true, chatSeen = {};
+function onChat(v) {
+  v = v || {};
+  const keys = Object.keys(v).sort(), last = keys.slice(-30), log = $('chat-log');
+  log.innerHTML = '';
+  last.forEach(k => { const li = document.createElement('li'); li.textContent = `${v[k].nickname}: ${v[k].text}`; log.appendChild(li); });
+  if (!chatFirst && $('chat-speak').checked) last.forEach(k => { if (!chatSeen[k] && v[k].uid !== UID) say(`${v[k].nickname}: ${v[k].text}`, true); });
+  keys.forEach(k => { chatSeen[k] = 1; }); chatFirst = false;
+  log.scrollTop = log.scrollHeight;
+}
+async function sendChat(text) {
+  text = String(text || '').trim().slice(0, 200);
+  if (!text || !ROOM) return;
+  await R.set(rref('chat/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)), { uid: UID, nickname: nick(), text, ts: Date.now() });
+}
+
+// ---------- голосовий чат WebRTC (тестовий режим), сигналінг rooms/war/{code}/voice ----------
+const V = { on: false, mic: false, stream: null, track: null, pcs: {}, unsubs: [], sig: null, ts: 0 };
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const vref = p => R.ref(R.db, 'rooms/war/' + ROOM + '/voice' + (p ? '/' + p : ''));
+function vmsg(k) { const t = m(k); $('voice-msg').textContent = t; say(t, true); }
+function setVoiceUI() {
+  $('b-voice').textContent = V.on ? m('voiceOff') : m('voiceOn');
+  const mb = $('b-mic'); mb.disabled = !V.on; mb.textContent = V.mic ? m('micOnL') : m('micOffL'); mb.setAttribute('aria-pressed', String(V.mic));
+}
+async function voiceOn() {
+  if (!ROOM || V.on) return;
+  if (!window.RTCPeerConnection) { vmsg('vNoSup'); return; }
+  V.on = true; V.ts = Date.now(); setVoiceUI();
+  try {
+    await R.set(vref('sig/' + UID), null);
+    const me = vref('peers/' + UID);
+    await onDisconnect(me).remove(); await R.set(me, { nick: nick(), ts: V.ts });
+    V.unsubs.push(R.onValue(vref('peers'), s => onPeers(s.val() || {})));
+    V.unsubs.push(R.onValue(vref('sig/' + UID), s => { V.sig = s.val() || {}; procSig(); }));
+    vmsg('vOn');
+  } catch (e) { voiceOff(true); vmsg('vFail'); }
+}
+function onPeers(peers) {
+  Object.keys(V.pcs).forEach(u => { if (!peers[u] || peers[u].ts !== V.pcs[u].ts) closePeer(u); });
+  Object.keys(peers).forEach(u => { if (u !== UID && peers[u] && !V.pcs[u]) makePeer(u, peers[u].ts); });
+  procSig();
+}
+function makePeer(uid, ts) {
+  const pc = new RTCPeerConnection(ICE), q = { pc, ts, sid: null, seen: {}, remote: false, busy: false, audio: null, n: 0, offerer: UID < uid };
+  V.pcs[uid] = q;
+  q.sender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
+  if (V.track) q.sender.replaceTrack(V.track).catch(() => {});
+  pc.ontrack = e => {
+    if (!q.audio) { q.audio = document.createElement('audio'); q.audio.autoplay = true; $('voice-audio').appendChild(q.audio); }
+    q.audio.srcObject = e.streams[0] || new MediaStream([e.track]); q.audio.play().catch(() => {});
+  };
+  pc.onicecandidate = e => { if (e.candidate && q.sid) R.set(vref(`sig/${uid}/${UID}/cand/${q.sid}_${++q.n}`), e.candidate.toJSON()).catch(() => {}); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') vmsg('vFail'); };
+  if (q.offerer) sendOffer(uid, q);
+}
+async function sendOffer(uid, q) {
+  q.sid = Math.random().toString(36).slice(2, 8);
+  try {
+    await R.set(vref(`sig/${uid}/${UID}`), null);
+    const o = await q.pc.createOffer(); await q.pc.setLocalDescription(o);
+    await R.set(vref(`sig/${uid}/${UID}/offer`), { sdp: o.sdp, type: o.type, sid: q.sid, ts: V.ts });
+  } catch (e) { vmsg('vFail'); }
+}
+async function procSig() {
+  const all = V.sig || {};
+  for (const from of Object.keys(all)) {
+    const q = V.pcs[from], d = all[from]; if (!q || !d) continue;
+    try {
+      if (!q.offerer && d.offer && d.offer.ts === q.ts && d.offer.sid !== q.sid && !q.busy) {
+        q.busy = true; q.sid = d.offer.sid; q.seen = {}; q.remote = false;
+        await q.pc.setRemoteDescription({ type: d.offer.type, sdp: d.offer.sdp }); q.remote = true;
+        const a = await q.pc.createAnswer(); await q.pc.setLocalDescription(a);
+        await R.set(vref(`sig/${from}/${UID}/answer`), { sdp: a.sdp, type: a.type, sid: q.sid }); q.busy = false;
+      } else if (q.offerer && d.answer && d.answer.sid === q.sid && !q.remote && !q.busy) {
+        q.busy = true; await q.pc.setRemoteDescription({ type: d.answer.type, sdp: d.answer.sdp }); q.remote = true; q.busy = false;
+      }
+      if (q.remote && q.sid && d.cand) for (const k of Object.keys(d.cand)) {
+        if (q.seen[k] || !k.startsWith(q.sid + '_')) continue;
+        q.seen[k] = 1; await q.pc.addIceCandidate(d.cand[k]).catch(() => {});
+      }
+    } catch (e) { q.busy = false; vmsg('vFail'); }
+  }
+}
+function closePeer(uid) {
+  const q = V.pcs[uid]; if (!q) return;
+  try { q.pc.close(); } catch (e) {}
+  if (q.audio) { q.audio.srcObject = null; q.audio.remove(); }
+  delete V.pcs[uid]; if (V.sig) delete V.sig[uid];
+  if (ROOM) { R.set(vref(`sig/${UID}/${uid}`), null).catch(() => {}); R.set(vref(`sig/${uid}/${UID}`), null).catch(() => {}); }
+}
+async function micToggle() {
+  if (!V.on) return;
+  if (V.mic) { if (V.track) V.track.enabled = false; V.mic = false; setVoiceUI(); say(m('micOffM')); return; }
+  try {
+    if (!V.stream) {
+      V.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      V.track = V.stream.getAudioTracks()[0];
+      Object.values(V.pcs).forEach(q => q.sender.replaceTrack(V.track).catch(() => {}));
+    }
+    V.track.enabled = true; V.mic = true; setVoiceUI(); say(m('micOnM'));
+  } catch (e) { V.mic = false; V.stream = null; V.track = null; setVoiceUI(); vmsg('vMic'); }
+}
+function voiceOff(silent) {
+  const was = V.on;
+  V.unsubs.forEach(f => { try { f(); } catch (e) {} }); V.unsubs = [];
+  Object.keys(V.pcs).forEach(closePeer);
+  if (V.stream) V.stream.getTracks().forEach(t => t.stop());
+  V.stream = null; V.track = null; V.mic = false; V.on = false; V.sig = null;
+  if (was && ROOM) {
+    try { onDisconnect(vref('peers/' + UID)).cancel(); } catch (e) {}
+    R.set(vref('peers/' + UID), null).catch(() => {}); R.set(vref('sig/' + UID), null).catch(() => {});
+  }
+  setVoiceUI(); if (!silent) vmsg('vOff');
+}
+
+// ---------- підключення подій ----------
+$('b-create').onclick = createRoom; $('b-join').onclick = joinRoom; $('b-leave').onclick = leaveRoom;
+$('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
+$('b-bet').onclick = () => writeBet(true); $('i-bet').onchange = () => writeBet(false);
+$('b-chat').onclick = () => { const p = $('chat-panel'); p.hidden = !p.hidden; $('b-chat').setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) $('chat-in').focus(); };
+$('chat-form').onsubmit = async e => { e.preventDefault(); const v = $('chat-in').value; $('chat-in').value = ''; try { await sendChat(v); } catch (er) { say(m('chatErr')); } };
+$('b-voice').onclick = () => { if (V.on) voiceOff(false); else voiceOn(); };
+$('b-mic').onclick = micToggle;
+window.addEventListener('pagehide', () => voiceOff(true));
+if (CC.on) CC.on('profile', p => {
+  $('gem').textContent = p ? '💎 ' + (p.gems || 0) : '';
+  const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid) { statsUid = uid; loadStats(); }
+  if (ROOM) uiRoom();
+});
+statsUid = CC.user ? CC.user.uid : 'guest'; loadStats();
+fillPlayers(false); applyLang();
+</script>
+</body>
+</html>

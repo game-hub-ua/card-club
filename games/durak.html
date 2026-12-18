@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дурак</title>
+<style>
+  :root { --bg:#064e3b; --bg-d:#022c22; --border:#10b981; --mut:#a7f3d0; --panel:rgba(6,95,70,.95); --box:rgba(2,44,34,.8); --sec:#047857; --acc:#fbbf24; --txt:#f8fafc; --dng:#ef4444; --btn:var(--acc); --btn-txt:#1f2937; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--txt); background:linear-gradient(160deg,var(--bg),var(--bg-d)); background-attachment:fixed; padding:10px; }
+  main { max-width:760px; margin:0 auto; }
+  section { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:10px; }
+  h1,h2 { margin:0 0 8px; font-size:20px; } h1:focus,h2:focus { outline:none; }
+  label { display:block; margin:8px 0 4px; color:var(--mut); }
+  input,select,button,.btn { font:inherit; font-size:16px; min-height:48px; border-radius:10px; }
+  select, input { width:100%; padding:8px 10px; background:var(--bg-d); color:var(--txt); border:1px solid var(--border); }
+  button,.btn { background:var(--btn); color:var(--btn-txt); border:0; padding:8px 14px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+  .sec { background:var(--sec); color:var(--txt); } .dng { background:var(--dng); color:#fff; }
+  button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-visible { outline:3px solid var(--txt); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; } .row > * { flex:1 1 auto; } .row.fit > * { flex:0 0 auto; }
+  .status { background:var(--box); border-left:4px solid var(--acc); border-radius:8px; padding:10px; margin:8px 0; min-height:48px; }
+  .info { display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:6px; color:var(--mut); }
+  .opps { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+  .opp { position:relative; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:8px 10px; min-width:110px; text-align:center; } .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); } .opp small { color:var(--mut); }
+  .metag { display:inline-block; min-width:110px; margin:4px 0; }
+  .bub { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); background:#fff; color:#111; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.4); z-index:6; }
+  .bub::after { content:''; position:absolute; top:100%; left:50%; margin-left:-6px; border:6px solid transparent; border-top-color:#fff; }
+  .phr { display:flex; gap:6px; overflow-x:auto; padding:4px 0 8px; scrollbar-width:thin; } .phr button { flex:0 0 auto; min-height:40px; padding:4px 12px; font-size:14px; white-space:nowrap; }
+  .tbl { display:flex; flex-wrap:wrap; gap:10px; min-height:112px; padding:8px; background:var(--box); background:radial-gradient(ellipse at 50% 45%, var(--table-felt, var(--sec)), color-mix(in srgb, var(--table-felt, var(--sec)) 50%, #000)); border:2px solid var(--border); border-radius:14px; box-shadow:inset 0 0 24px rgba(0,0,0,.35); }
+  .tbl button { background:transparent; color:inherit; padding:0; min-height:0; position:relative; width:84px; height:104px; } .tbl button[aria-disabled=true] { cursor:default; }
+  .tbl button:focus-visible,.hbtn:focus-visible { outline:3px solid var(--acc); }
+  .card { position:absolute; left:0; top:0; width:62px; height:90px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+  .card.d { left:20px; top:12px; }
+  .card svg,.hbtn svg { display:block; width:100%; height:100%; }
+  .hand { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .hbtn { width:64px; height:92px; background:transparent; border:0; padding:0; border-radius:8px; display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+  .hbtn.sel { transform:translateY(-10px); box-shadow:0 0 0 3px var(--acc); } .hbtn[aria-disabled=true] { opacity:.55; }
+  .badge { background:var(--dng); color:#fff; border-radius:999px; font-size:12px; padding:1px 8px; margin-left:6px; }
+  .sheet { position:fixed; right:10px; bottom:10px; width:min(400px,calc(100% - 20px)); max-height:78vh; overflow:auto; z-index:20; background:var(--panel); border:2px solid var(--acc); border-radius:14px; padding:12px; box-shadow:0 10px 36px rgba(0,0,0,.5); }
+  #chat-log { list-style:none; padding:0; margin:8px 0; max-height:30vh; overflow:auto; background:var(--box); border-radius:8px; } #chat-log li { padding:4px 8px; overflow-wrap:anywhere; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:12px; z-index:30; }
+  .modal > div { background:var(--panel); border:2px solid var(--acc); border-radius:14px; padding:16px; max-width:560px; width:100%; max-height:90vh; overflow:auto; }
+  table { width:100%; border-collapse:collapse; } th,td { border:1px solid var(--border); padding:6px 8px; text-align:left; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="row fit" style="justify-content:space-between;">
+    <a id="back" class="btn sec" href="../index.html" data-k="back"></a>
+    <span id="gem" aria-live="off"></span>
+    <select id="o-lng" aria-label="Language" style="width:auto;"><option value="uk">Українська</option><option value="en">English</option><option value="ru">Русский</option><option value="de">Deutsch</option></select>
+  </div>
+  <div class="row" role="toolbar" aria-label="Game tools">
+    <button type="button" id="btn-repeat" class="sec" data-k="repeat"></button>
+    <button type="button" id="btn-rules" class="sec" aria-expanded="false" aria-controls="rules-panel" data-k="rules"></button>
+    <button type="button" id="btn-table" class="sec" data-k="table"></button>
+    <button type="button" id="btn-stats" class="sec" aria-haspopup="dialog" data-k="stats"></button>
+    <button type="button" id="btn-chat" class="sec" aria-expanded="false" aria-controls="chat-panel" hidden><span data-k="chat"></span><span id="chat-n" class="badge" hidden></span></button>
+  </div>
+
+  <section id="rules-panel" hidden aria-labelledby="rules-h">
+    <h2 id="rules-h" tabindex="-1" data-k="rtitle"></h2>
+    <div data-rules-body></div>
+    <div class="row"><button type="button" id="btn-close-rules" data-k="close"></button></div>
+  </section>
+
+  <section id="setup" aria-labelledby="h-setup">
+    <h1 id="h-setup" tabindex="-1">Дурак</h1>
+    <label for="o-fmt" data-k="fmt"></label>
+    <select id="o-fmt"><option value="ffa" data-k="ffa"></option><option value="2x2" data-k="t22"></option><option value="3x3" data-k="t33"></option></select>
+    <label for="o-mode" data-k="lMode"></label>
+    <select id="o-mode"><option value="throw" data-k="modeThrow"></option><option value="transfer" data-k="modeXfer"></option></select>
+    <div id="w-bots"><label for="o-bots" data-k="bots"></label>
+      <select id="o-bots"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+    <label for="o-deck" data-k="deck"></label>
+    <select id="o-deck"><option value="24" data-k="n24"></option><option value="36" selected data-k="n36"></option><option value="52" data-k="n52"></option></select>
+    <label for="o-lv" data-k="diff"></label>
+    <select id="o-lv"><option value="easy" data-k="easy"></option><option value="medium" selected data-k="medium"></option><option value="hard" data-k="hard"></option></select>
+    <div class="row"><button type="button" id="b-start" data-k="start"></button></div>
+    <h2 data-k="online"></h2>
+    <div class="row"><button type="button" id="b-create" class="sec" data-k="create"></button></div>
+    <label for="o-code" data-k="code"></label>
+    <input id="o-code" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+    <div class="row"><button type="button" id="b-join" class="sec" data-k="join"></button></div>
+  </section>
+
+  <section id="room" hidden aria-labelledby="h-room">
+    <h2 id="h-room" tabindex="-1" data-k="online"></h2>
+    <p id="room-code"></p>
+    <ul id="seats"></ul>
+    <div id="host-ctl" class="row" hidden><button type="button" id="b-fill" class="sec" data-k="botFill"></button><button type="button" id="b-tobets" data-k="toBets"></button></div>
+    <div id="betbox" hidden>
+      <h2 data-k="betT"></h2>
+      <label for="i-bet" id="l-bet"></label>
+      <input id="i-bet" type="text" inputmode="numeric" maxlength="4" autocomplete="off">
+      <div class="row"><button type="button" id="b-bet" data-k="betOk"></button></div>
+      <ul id="bets"></ul><p id="pot" aria-live="polite"></p>
+    </div>
+    <p id="room-msg" class="status"></p>
+    <div class="row"><button type="button" id="b-leave" class="dng" data-k="leave"></button></div>
+  </section>
+
+  <section id="game" hidden aria-label="Дурак">
+    <div class="info"><span id="i-mode"></span><span id="i-deck"></span><span id="i-trump"></span></div>
+    <div id="status" class="status"></div>
+    <p id="timer" class="status" role="timer" hidden></p>
+    <div id="opps" class="opps"></div>
+    <div id="phr" class="phr" role="group" data-aria="phrAria"></div>
+    <div id="g-tbl" class="tbl" role="toolbar" aria-orientation="horizontal"></div>
+    <div id="g-acts" class="row" role="toolbar" aria-orientation="horizontal">
+      <button type="button" id="b-bito" hidden data-k="bito"></button>
+      <button type="button" id="b-take" class="dng" hidden data-k="take"></button>
+      <button type="button" id="b-xfer" hidden data-k="xferB"></button>
+      <button type="button" id="b-sort" class="sec"></button>
+    </div>
+    <div id="me-tag" class="opp metag"></div>
+    <div id="g-hand" class="hand" role="toolbar" aria-orientation="horizontal"></div>
+    <div id="end" class="row" hidden>
+      <button type="button" id="b-again" data-k="again"></button>
+      <button type="button" id="b-menu" class="sec" data-k="menu"></button>
+    </div>
+  </section>
+</main>
+
+<section id="chat-panel" class="sheet" hidden aria-labelledby="chat-h">
+  <h2 id="chat-h" data-k="chatT"></h2>
+  <ul id="chat-log" role="log" aria-live="off"></ul>
+  <div id="chat-phr" class="phr" role="group" data-aria="phrAria"></div>
+  <form id="chat-form" autocomplete="off">
+    <label for="chat-in" data-k="chatLbl"></label>
+    <input id="chat-in" type="text" maxlength="200" autocomplete="off">
+    <div class="row"><button type="submit" data-k="send"></button><button type="button" id="chat-x" class="sec" data-k="close"></button></div>
+  </form>
+</section>
+<div id="stats-modal" class="modal" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="stats-h">
+    <h2 id="stats-h" tabindex="-1" data-k="stT"></h2>
+    <div id="stats-body"></div>
+    <div class="row"><button type="button" id="stats-x" data-k="close"></button></div>
+  </div>
+</div>
+
+<script type="module" src="../club-core.js"></script>
+<script type="module">
+import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+const CC = window.ClubCore || null, $ = id => document.getElementById(id);
+const LANGS = ['uk', 'en', 'ru', 'de'];
+let lang = CC.getLang();
+
+// ---------- переклади ----------
+const X = {
+  uk: { back: '← До каталогу', repeat: 'Повторити', rules: 'Правила', table: 'Стіл', fmt: 'Формат', ffa: 'Кожен за себе', t22: 'Команди 2×2', t33: 'Команди 3×3', bots: 'Кількість ботів', deck: 'Колода', diff: 'Складність', easy: 'Легкий', medium: 'Середній', hard: 'Важкий', start: 'Почати гру', again: 'Нова гра', menu: 'Налаштування', bito: 'Бито', take: 'Забрати', close: 'Закрити', n24: '24 карти (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карти (2–Туз)',
+    hand: 'Ваші карти', tbl: 'Карти на столі', acts: 'Кнопки дій', dk: 'Колода: {0}', tp: 'Козир: {0}', you: 'Ви', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козир', ra: 'атакує', rd: 'захищається', ro: 'вийшов', cn: 'карт: {0}',
+    hi: 'Раді вас вітати у грі Дурак! Хочу побажати удачі!', deckUp: 'Колоду змінено на {0} карт, щоб усім вистачило карт.', trump: 'Козир: {0}.',
+    f1: '{0} ходить першим за наймолодшим козирем.', f2: 'Козирів ні в кого немає, першим випадково ходить {0}.', f3: 'Реванш: першим ходить переможець {0} і атакує {1}.',
+    atk: '{0} ходить: {1}. Відбивається {2}.', thr: '{0} підкидає: {1}.', def: "{0} б'є {1} картою {2}.", bitoM: 'Бито.', next: 'Ходить {0}.',
+    takes: '{0} забирає карти. Можна підкинути або натиснути «Бито».', took: '{0} забрав карти.', pass: '{0} не підкидає.', out: '{0} вийшов з гри.', nturn: 'Зараз не ваш хід.', pick: 'Оберіть карту на столі, яку хочете побити.',
+    win: 'Ви перемогли!', lose: 'Ви програли.', draw: 'Нічия.', empty: 'Стіл порожній.', nb: 'не побита', bb: 'побита {0}', rw: 'Плюс {0} алмазів.', rw0: 'Цього разу без алмазів.', sb: 'Серія перемог {0}: бонус плюс {1} алмазів.', login: 'Увійдіть в акаунт на головній сторінці, щоб отримувати алмази.',
+    rtitle: 'Правила гри «Дурак»',
+    rulesArr: ['Колода й козир. Колода — 24 (9–Туз), 36 (6–Туз) або 52 (2–Туз) карти. Роздача по 6 карт; наступна карта лягає під колоду лицем догори й задає козир. Козир б\'є будь-яку некозирну карту й б\'ється лише старшим козирем. Якщо за столом забагато гравців, колоду автоматично збільшують.',
+      'Складність. Легкий: бот ходить і б\'ється найпростішою підхожою картою, рідко підкидає й не рахує карти. Середній: береже козирі на початку партії, підкидає парні номінали й допомагає напарнику. Важкий: відстежує зіграні карти й козирі, планує ендшпіль, активно підкидає суперникам і координує команду.',
+      'Хід. Атакуючий кладе карту, захисник б\'є її старшою картою тієї ж масті або козирем. Підкидати можна лише номінали, що вже є на столі, не більше 6 карт за раунд і не більше, ніж було в захисника на початку раунду. Усе побито — «Бито». Не можете побити — «Забрати» (суперники ще можуть підкинути). Потім усі добирають до 6 карт: спершу атакуючий, потім інші, захисник останній.',
+      'Перемога. У режимі «Кожен за себе» останній, хто залишився з картами, — дурень. Хто вийшов, більше не атакує, не захищається й не підкидає.',
+      'Команди 2×2 і 3×3. Розсадка через одного (A1, B1, A2, B2 …). Не можна атакувати чи підкидати під партнера. Команда перемагає лише тоді, коли ВСІ її гравці позбулися карт.',
+      'Хто ходить першим. У першій партії — власник наймолодшого козиря. Реванш («Нова гра» без зміни налаштувань): першим ходить переможець (або гравець команди-переможця) і атакує того, хто програв. Зміна налаштувань або вихід у каталог скидає серію.',
+      'Клавіші. H — правила, R — повторити останню фразу, T — озвучити стіл. ←/→ — карти в руці по колу, ↑/↓ — між зонами: рука, кнопки дій, стіл. Enter або пробіл — активувати.'] },
+  en: { back: '← Back to catalog', repeat: 'Repeat', rules: 'Rules', table: 'Table', fmt: 'Format', ffa: 'Free for all', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Number of bots', deck: 'Deck', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', start: 'Start game', again: 'New game', menu: 'Settings', bito: 'Done', take: 'Take', close: 'Close', n24: '24 cards (9–Ace)', n36: '36 cards (6–Ace)', n52: '52 cards (2–Ace)',
+    hand: 'Your cards', tbl: 'Cards on the table', acts: 'Action buttons', dk: 'Deck: {0}', tp: 'Trump: {0}', you: 'You', bot: 'Bot {0}', tm: 'team {0}', tr: 'trump', ra: 'attacks', rd: 'defends', ro: 'out', cn: 'cards: {0}',
+    hi: 'Welcome to the game Durak! Good luck!', deckUp: 'The deck was changed to {0} cards so that everyone gets enough cards.', trump: 'Trump: {0}.',
+    f1: '{0} goes first with the lowest trump.', f2: 'Nobody has a trump, {0} goes first at random.', f3: 'Rematch: the winner {0} goes first and attacks {1}.',
+    atk: '{0} attacks with {1}. {2} defends.', thr: '{0} adds {1}.', def: '{0} beats {1} with {2}.', bitoM: 'Round done.', next: '{0} to move.',
+    takes: '{0} takes the cards. You may add cards or press Done.', took: '{0} took the cards.', pass: '{0} adds nothing.', out: '{0} is out of the game.', nturn: 'It is not your turn.', pick: 'Choose the card on the table you want to beat.',
+    win: 'You won!', lose: 'You lost.', draw: 'Draw.', empty: 'The table is empty.', nb: 'not beaten', bb: 'beaten by {0}', rw: 'Plus {0} diamonds.', rw0: 'No diamonds this time.', sb: 'Win streak {0}: bonus plus {1} diamonds.', login: 'Sign in on the main page to earn diamonds.',
+    rtitle: 'Durak rules',
+    rulesArr: ['Deck and trump. The deck has 24 (9–Ace), 36 (6–Ace) or 52 (2–Ace) cards. Everyone gets 6 cards; the next card goes face up under the deck and sets the trump suit. A trump beats any non-trump card and can only be beaten by a higher trump. If the table is too big, the deck is enlarged automatically.',
+      'Difficulty. Easy: the bot plays and beats with the simplest suitable card, rarely adds cards and does not count cards. Medium: it saves trumps early, adds cards of equal rank and basically helps its partner. Hard: it tracks played cards and trumps, plans the endgame, adds cards actively and coordinates its team.',
+      'A turn. The attacker plays a card; the defender beats it with a higher card of the same suit or a trump. Only ranks already on the table may be added, at most 6 cards per round and no more than the defender held at the start of the round. All beaten: press Done. Cannot beat: Take (opponents may still add cards). Then everyone draws up to 6: the attacker first, the defender last.',
+      'Winning. In free-for-all the last player with cards is the fool. A player who is out no longer attacks, defends or adds cards.',
+      'Teams 2×2 and 3×3. Seating alternates (A1, B1, A2, B2 …). You may not attack or add cards against your partner. A team wins only when ALL its players have no cards.',
+      'Who goes first. In the first game: the owner of the lowest trump. Rematch ("New game" with unchanged settings): the winner (or a player of the winning team) goes first and attacks the loser. Changing settings or leaving to the catalog resets the series.',
+      'Keys. H — rules, R — repeat the last phrase, T — read out the table. ←/→ — cards in hand in a loop, ↑/↓ — between zones: hand, action buttons, table. Enter or Space — activate.'] },
+  ru: { back: '← В каталог', repeat: 'Повторить', rules: 'Правила', table: 'Стол', fmt: 'Формат', ffa: 'Каждый сам за себя', t22: 'Команды 2×2', t33: 'Команды 3×3', bots: 'Количество ботов', deck: 'Колода', diff: 'Сложность', easy: 'Лёгкий', medium: 'Средний', hard: 'Тяжёлый', start: 'Начать игру', again: 'Новая игра', menu: 'Настройки', bito: 'Бито', take: 'Взять', close: 'Закрыть', n24: '24 карты (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карты (2–Туз)',
+    hand: 'Ваши карты', tbl: 'Карты на столе', acts: 'Кнопки действий', dk: 'Колода: {0}', tp: 'Козырь: {0}', you: 'Вы', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козырь', ra: 'атакует', rd: 'защищается', ro: 'вышел', cn: 'карт: {0}',
+    hi: 'Рады приветствовать вас в игре Дурак! Желаю удачи!', deckUp: 'Колода изменена на {0} карт, чтобы всем хватило карт.', trump: 'Козырь: {0}.',
+    f1: '{0} ходит первым с младшим козырем.', f2: 'Козырей ни у кого нет, первым случайно ходит {0}.', f3: 'Реванш: первым ходит победитель {0} и атакует {1}.',
+    atk: '{0} ходит: {1}. Отбивается {2}.', thr: '{0} подкидывает: {1}.', def: '{0} бьёт {1} картой {2}.', bitoM: 'Бито.', next: 'Ходит {0}.',
+    takes: '{0} берёт карты. Можно подкинуть или нажать «Бито».', took: '{0} взял карты.', pass: '{0} не подкидывает.', out: '{0} вышел из игры.', nturn: 'Сейчас не ваш ход.', pick: 'Выберите карту на столе, которую хотите побить.',
+    win: 'Вы победили!', lose: 'Вы проиграли.', draw: 'Ничья.', empty: 'Стол пуст.', nb: 'не побита', bb: 'побита {0}', rw: 'Плюс {0} алмазов.', rw0: 'В этот раз без алмазов.', sb: 'Серия побед {0}: бонус плюс {1} алмазов.', login: 'Войдите в аккаунт на главной странице, чтобы получать алмазы.',
+    rtitle: 'Правила игры «Дурак»',
+    rulesArr: ['Колода и козырь. Колода — 24 (9–Туз), 36 (6–Туз) или 52 (2–Туз) карты. Раздача по 6 карт; следующая карта кладётся под колоду лицом вверх и задаёт козырь. Козырь бьёт любую некозырную карту и бьётся только старшим козырем. Если за столом слишком много игроков, колоду автоматически увеличивают.',
+      'Сложность. Лёгкий: бот ходит и бьётся простейшей подходящей картой, редко подкидывает и не считает карты. Средний: бережёт козыри в начале партии, подкидывает парные номиналы и помогает партнёру. Тяжёлый: отслеживает сыгранные карты и козыри, планирует эндшпиль, активно подкидывает и координирует команду.',
+      'Ход. Атакующий кладёт карту, защитник бьёт её старшей картой той же масти или козырем. Подкидывать можно только номиналы, уже лежащие на столе, не более 6 карт за раунд и не более, чем было у защитника в начале раунда. Всё побито — «Бито». Не можете побить — «Взять» (соперники ещё могут подкинуть). Затем все добирают до 6 карт: сначала атакующий, защитник последним.',
+      'Победа. В режиме «Каждый сам за себя» последний с картами — дурак. Вышедший игрок больше не атакует, не защищается и не подкидывает.',
+      'Команды 2×2 и 3×3. Рассадка через одного (A1, B1, A2, B2 …). Нельзя атаковать и подкидывать партнёру. Команда побеждает, только когда ВСЕ её игроки избавились от карт.',
+      'Кто ходит первым. В первой партии — владелец младшего козыря. Реванш («Новая игра» без смены настроек): первым ходит победитель (или игрок команды-победителя) и атакует проигравшего. Смена настроек или выход в каталог сбрасывает серию.',
+      'Клавиши. H — правила, R — повторить последнюю фразу, T — озвучить стол. ←/→ — карты в руке по кругу, ↑/↓ — между зонами: рука, кнопки действий, стол. Enter или пробел — действие.'] },
+  de: { back: '← Zum Katalog', repeat: 'Wiederholen', rules: 'Regeln', table: 'Tisch', fmt: 'Format', ffa: 'Jeder für sich', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Anzahl der Bots', deck: 'Kartenspiel', diff: 'Schwierigkeit', easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', start: 'Spiel starten', again: 'Neues Spiel', menu: 'Einstellungen', bito: 'Fertig', take: 'Aufnehmen', close: 'Schließen', n24: '24 Karten (9–Ass)', n36: '36 Karten (6–Ass)', n52: '52 Karten (2–Ass)',
+    hand: 'Ihre Karten', tbl: 'Karten auf dem Tisch', acts: 'Aktionsschaltflächen', dk: 'Stapel: {0}', tp: 'Trumpf: {0}', you: 'Sie', bot: 'Bot {0}', tm: 'Team {0}', tr: 'Trumpf', ra: 'greift an', rd: 'verteidigt', ro: 'raus', cn: 'Karten: {0}',
+    hi: 'Willkommen im Spiel Durak! Viel Glück!', deckUp: 'Das Kartenspiel wurde auf {0} Karten geändert, damit alle genug Karten bekommen.', trump: 'Trumpf: {0}.',
+    f1: '{0} beginnt mit dem niedrigsten Trumpf.', f2: 'Niemand hat einen Trumpf, {0} beginnt zufällig.', f3: 'Revanche: der Sieger {0} beginnt und greift {1} an.',
+    atk: '{0} greift an: {1}. {2} verteidigt.', thr: '{0} legt zu: {1}.', def: '{0} schlägt {1} mit {2}.', bitoM: 'Runde beendet.', next: '{0} ist am Zug.',
+    takes: '{0} nimmt die Karten auf. Man kann zulegen oder «Fertig» drücken.', took: '{0} hat die Karten aufgenommen.', pass: '{0} legt nichts zu.', out: '{0} ist aus dem Spiel.', nturn: 'Sie sind nicht am Zug.', pick: 'Wählen Sie die Karte auf dem Tisch, die Sie schlagen möchten.',
+    win: 'Sie haben gewonnen!', lose: 'Sie haben verloren.', draw: 'Unentschieden.', empty: 'Der Tisch ist leer.', nb: 'nicht geschlagen', bb: 'geschlagen mit {0}', rw: 'Plus {0} Diamanten.', rw0: 'Diesmal keine Diamanten.', sb: 'Siegesserie {0}: Bonus plus {1} Diamanten.', login: 'Melden Sie sich auf der Hauptseite an, um Diamanten zu verdienen.',
+    rtitle: 'Regeln von Durak',
+    rulesArr: ['Kartenspiel und Trumpf. 24 (9–Ass), 36 (6–Ass) oder 52 (2–Ass) Karten. Jeder erhält 6 Karten; die nächste Karte wird offen unter den Stapel gelegt und bestimmt den Trumpf. Trumpf schlägt jede Nicht-Trumpf-Karte und wird nur von einem höheren Trumpf geschlagen. Bei zu vielen Spielern wird das Kartenspiel automatisch vergrößert.',
+      'Schwierigkeit. Leicht: der Bot spielt und schlägt mit der einfachsten passenden Karte, legt selten zu und zählt keine Karten. Mittel: spart zu Beginn Trümpfe, legt gleiche Werte zu und hilft dem Partner. Schwer: merkt sich gespielte Karten und Trümpfe, plant das Endspiel, legt aktiv zu und koordiniert das Team.',
+      'Zug. Der Angreifer legt eine Karte, der Verteidiger schlägt sie mit einer höheren Karte derselben Farbe oder mit Trumpf. Zugelegt werden dürfen nur Werte, die schon auf dem Tisch liegen, höchstens 6 Karten pro Runde und nicht mehr, als der Verteidiger zu Rundenbeginn hatte. Alles geschlagen: «Fertig». Nicht schlagbar: «Aufnehmen» (die Gegner dürfen noch zulegen). Danach ziehen alle auf 6 Karten nach: zuerst der Angreifer, der Verteidiger zuletzt.',
+      'Sieg. Beim Modus «Jeder für sich» ist der Letzte mit Karten der Durak. Wer raus ist, greift nicht mehr an, verteidigt nicht und legt nicht zu.',
+      'Teams 2×2 und 3×3. Sitzordnung abwechselnd (A1, B1, A2, B2 …). Gegen den Partner darf man weder angreifen noch zulegen. Ein Team gewinnt erst, wenn ALLE seine Spieler keine Karten mehr haben.',
+      'Wer beginnt. Im ersten Spiel der Besitzer des niedrigsten Trumpfs. Revanche («Neues Spiel» ohne geänderte Einstellungen): der Sieger (oder ein Spieler des Siegerteams) beginnt und greift den Verlierer an. Geänderte Einstellungen oder das Verlassen zum Katalog beenden die Serie.',
+      'Tasten. H — Regeln, R — letzte Ansage wiederholen, T — Tisch vorlesen. ←/→ — Handkarten im Kreis, ↑/↓ — zwischen den Bereichen: Hand, Aktionsschaltflächen, Tisch. Enter oder Leertaste — auslösen.'] }
+};
+const X2 = {
+  uk: { online: 'Онлайн-кімната', create: 'Створити кімнату', join: 'Увійти за кодом', code: 'Код кімнати (6 цифр)', codeBad: 'Код має містити рівно 6 цифр.', noRoom: 'Кімнату не знайдено, вона заповнена або гра вже почалась.', roomCode: 'Код кімнати: {0}. Місць: {1}.', seat: 'Місце {0}: {1}', free: 'вільно', botFill: 'Заповнити ботами', toBets: 'Перейти до ставок', needSeats: 'Спершу заповніть усі місця.', betT: 'Ставки', bet: 'Ваша ставка (від 1 до {0} алмазів)', betOk: 'Підтвердити ставку', betBad: 'Ставка має бути від 1 до {0} алмазів.', betNote: '{0}: ставка {1}, {2}.', conf: 'підтверджено', notConf: 'не підтверджено', pot: 'Банк: {0} алмазів.', leave: 'Вийти з кімнати', payWin: 'Ви отримали {0} алмазів із банку.', payBack: 'Вашу ставку {0} алмазів повернуто.', payLose: 'Ставку програно.', abort: 'Не вдалося списати ставки. Усі ставки повернуто.', joined: 'До кімнати приєднався {0}.', wait: 'Очікуємо рішення хоста.', paying: 'Усі ставки підтверджено, списуємо алмази.' },
+  en: { online: 'Online room', create: 'Create room', join: 'Join by code', code: 'Room code (6 digits)', codeBad: 'The code must be exactly 6 digits.', noRoom: 'Room not found, full, or the game has already started.', roomCode: 'Room code: {0}. Seats: {1}.', seat: 'Seat {0}: {1}', free: 'free', botFill: 'Fill with bots', toBets: 'Go to bets', needSeats: 'Fill all seats first.', betT: 'Bets', bet: 'Your bet (1 to {0} diamonds)', betOk: 'Confirm bet', betBad: 'The bet must be from 1 to {0} diamonds.', betNote: '{0}: bet {1}, {2}.', conf: 'confirmed', notConf: 'not confirmed', pot: 'Pot: {0} diamonds.', leave: 'Leave room', payWin: 'You received {0} diamonds from the pot.', payBack: 'Your bet of {0} diamonds was returned.', payLose: 'You lost your bet.', abort: 'Could not charge the bets. All bets were returned.', joined: '{0} joined the room.', wait: 'Waiting for the host.', paying: 'All bets confirmed, charging diamonds.' },
+  ru: { online: 'Онлайн-комната', create: 'Создать комнату', join: 'Войти по коду', code: 'Код комнаты (6 цифр)', codeBad: 'Код должен состоять ровно из 6 цифр.', noRoom: 'Комната не найдена, заполнена или игра уже началась.', roomCode: 'Код комнаты: {0}. Мест: {1}.', seat: 'Место {0}: {1}', free: 'свободно', botFill: 'Заполнить ботами', toBets: 'Перейти к ставкам', needSeats: 'Сначала заполните все места.', betT: 'Ставки', bet: 'Ваша ставка (от 1 до {0} алмазов)', betOk: 'Подтвердить ставку', betBad: 'Ставка должна быть от 1 до {0} алмазов.', betNote: '{0}: ставка {1}, {2}.', conf: 'подтверждена', notConf: 'не подтверждена', pot: 'Банк: {0} алмазов.', leave: 'Выйти из комнаты', payWin: 'Вы получили {0} алмазов из банка.', payBack: 'Ваша ставка {0} алмазов возвращена.', payLose: 'Ставка проиграна.', abort: 'Не удалось списать ставки. Все ставки возвращены.', joined: 'В комнату вошёл {0}.', wait: 'Ждём решения хоста.', paying: 'Все ставки подтверждены, списываем алмазы.' },
+  de: { online: 'Online-Raum', create: 'Raum erstellen', join: 'Mit Code beitreten', code: 'Raumcode (6 Ziffern)', codeBad: 'Der Code muss genau 6 Ziffern haben.', noRoom: 'Raum nicht gefunden, voll oder das Spiel hat schon begonnen.', roomCode: 'Raumcode: {0}. Plätze: {1}.', seat: 'Platz {0}: {1}', free: 'frei', botFill: 'Mit Bots füllen', toBets: 'Zu den Einsätzen', needSeats: 'Füllen Sie zuerst alle Plätze.', betT: 'Einsätze', bet: 'Ihr Einsatz (1 bis {0} Diamanten)', betOk: 'Einsatz bestätigen', betBad: 'Der Einsatz muss zwischen 1 und {0} Diamanten liegen.', betNote: '{0}: Einsatz {1}, {2}.', conf: 'bestätigt', notConf: 'nicht bestätigt', pot: 'Pot: {0} Diamanten.', leave: 'Raum verlassen', payWin: 'Sie haben {0} Diamanten aus dem Pot erhalten.', payBack: 'Ihr Einsatz von {0} Diamanten wurde zurückgegeben.', payLose: 'Einsatz verloren.', abort: 'Die Einsätze konnten nicht abgebucht werden. Alle Einsätze wurden zurückgegeben.', joined: '{0} ist dem Raum beigetreten.', wait: 'Warten auf den Host.', paying: 'Alle Einsätze bestätigt, Diamanten werden abgebucht.' }
+};
+const RX = {
+  uk: 'Онлайн-кімнати та ставки. Хост створює кімнату з 6-значним кодом, інші входять за кодом; вільні місця до старту можна заповнити ботами. Перед роздачею відкривається фаза ставок: кожен живий гравець ставить від 1 до свого балансу (максимум 1000 алмазів), боти ставлять 0. Ставки списуються, коли всі підтвердили. У «Кожен за себе» весь банк забирає переможець. У командах 2×2 і 3×3 перемагає команда, у якої ВСІ гравці вийшли, а банк ділиться між її живими гравцями за порядком виходу: ваги 2/1 (двоє) або 3/2/1 (троє), залишок округлення отримує перший. При нічиїй ставки повертаються.',
+  en: 'Online rooms and bets. The host creates a room with a 6-digit code and the others join by code; free seats can be filled with bots before the start. Before the deal a betting phase opens: every human player bets from 1 up to their balance (at most 1000 diamonds), bots bet 0. Bets are charged once everyone has confirmed. In free-for-all the winner takes the whole pot. In teams 2×2 and 3×3 the team wins when ALL its players are out, and the pot is split among its human players by finishing order: weights 2/1 (two players) or 3/2/1 (three), the rounding remainder goes to the first one. On a draw the bets are returned.',
+  ru: 'Онлайн-комнаты и ставки. Хост создаёт комнату с 6-значным кодом, остальные входят по коду; свободные места до старта можно заполнить ботами. Перед раздачей открывается фаза ставок: каждый живой игрок ставит от 1 до своего баланса (максимум 1000 алмазов), боты ставят 0. Ставки списываются, когда все подтвердили. В режиме «Каждый сам за себя» весь банк забирает победитель. В командах 2×2 и 3×3 побеждает команда, все игроки которой вышли, а банк делится между её живыми игроками по порядку выхода: веса 2/1 (двое) или 3/2/1 (трое), остаток округления получает первый. При ничьей ставки возвращаются.',
+  de: 'Online-Räume und Einsätze. Der Host erstellt einen Raum mit 6-stelligem Code, die anderen treten per Code bei; freie Plätze können vor dem Start mit Bots gefüllt werden. Vor dem Austeilen beginnt die Einsatzphase: jeder menschliche Spieler setzt von 1 bis zu seinem Guthaben (höchstens 1000 Diamanten), Bots setzen 0. Die Einsätze werden abgebucht, sobald alle bestätigt haben. Bei «Jeder für sich» erhält der Sieger den ganzen Pot. In den Teams 2×2 und 3×3 gewinnt das Team, dessen Spieler ALLE keine Karten mehr haben, und der Pot wird unter seinen menschlichen Spielern nach der Reihenfolge des Ausscheidens geteilt: Gewichte 2/1 (zwei) oder 3/2/1 (drei), der Rundungsrest geht an den Ersten. Bei Unentschieden werden die Einsätze zurückgegeben.'
+};
+const X3 = {
+  uk: { sortL: `Сортування: {0}`, sort0: `За мастю (козирі внизу)`, sort1: `За номіналом (з урахуванням козиря, без інших мастей)`, sort2: `За номіналом (без урахування козирів та інших мастей)`,
+    tmr: `Гравець {0} поза грою. Автодія та заміна ботом через {1} с.`, tmrStart: `Гравець {0} вийшов або втратив зв'язок. Чекаємо {1} секунд, потім його замінить бот.`, subBot: `{0} не повернувся: слот тимчасово веде бот.`, rtnM: `{0} повернувся і знову керує своїм ходом.` },
+  en: { sortL: `Sort: {0}`, sort0: `By suit (trumps at the end)`, sort1: `By rank (trumps separate, other suits ignored)`, sort2: `By rank (ignoring trumps and suits)`,
+    tmr: `Player {0} is away. Auto action and bot takeover in {1} s.`, tmrStart: `Player {0} left or lost connection. Waiting {1} seconds, then a bot takes over.`, subBot: `{0} did not return: a bot now plays the seat temporarily.`, rtnM: `{0} is back and controls the turn again.` },
+  ru: { sortL: `Сортировка: {0}`, sort0: `По масти (козыри внизу)`, sort1: `По номиналу (с учётом козыря, без других мастей)`, sort2: `По номиналу (без учёта козырей и других мастей)`,
+    tmr: `Игрок {0} отсутствует. Автодействие и замена ботом через {1} с.`, tmrStart: `Игрок {0} вышел или потерял связь. Ждём {1} секунд, затем его заменит бот.`, subBot: `{0} не вернулся: место временно ведёт бот.`, rtnM: `{0} вернулся и снова управляет своим ходом.` },
+  de: { sortL: `Sortierung: {0}`, sort0: `Nach Farbe (Trümpfe unten)`, sort1: `Nach Wert (mit Trumpf, ohne andere Farben)`, sort2: `Nach Wert (ohne Trumpf und Farben)`,
+    tmr: `Spieler {0} ist abwesend. Automatische Aktion und Botübernahme in {1} s.`, tmrStart: `Spieler {0} hat den Raum verlassen oder die Verbindung verloren. Wir warten {1} Sekunden, dann übernimmt ein Bot.`, subBot: `{0} ist nicht zurückgekehrt: ein Bot spielt den Platz vorübergehend.`, rtnM: `{0} ist zurück und steuert den Zug wieder selbst.` }
+};
+const RT = {
+  uk: `Очікування гравця. Поки гравець перебуває в кімнаті й має зв'язок, часу на хід немає і таймер не показується. Таймер на 60 секунд вмикається лише тоді, коли гравець вийшов із кімнати або втратив зв'язок і настала його дія (атака, підкидання чи захист). Залишок часу видно на екрані, диктор його не промовляє щосекунди. Якщо за 60 секунд гравець не повернувся, хост виконує автодію: захисник забирає карти, а атакувальник завершує атаку «Бито», якщо все побито. Після цього слот до кінця роздачі веде бот обраної складності. Якщо гравець повертається за тим самим кодом, таймер скидається, і він знову керує своїм ходом.`,
+  en: `Waiting for a player. While a player is in the room and connected there is no time limit and no timer. A 60-second timer starts only when a player has left the room or lost connection and it is now their action (attack, adding cards or defence). The remaining time is shown on screen and is not read out every second. If the player has not returned within 60 seconds, the host performs an automatic action: the defender takes the cards, and the attacker ends the attack with Done if everything is beaten. After that a bot of the room's difficulty plays the seat until the end of the deal. If the player returns with the same code, the timer is reset and they control their turn again.`,
+  ru: `Ожидание игрока. Пока игрок находится в комнате и имеет связь, времени на ход нет и таймер не показывается. Таймер на 60 секунд включается только тогда, когда игрок вышел из комнаты или потерял связь и настало его действие (атака, подкидывание или защита). Остаток времени виден на экране, диктор его не произносит каждую секунду. Если за 60 секунд игрок не вернулся, хост выполняет автодействие: защитник берёт карты, а атакующий завершает атаку «Бито», если всё побито. После этого место до конца раздачи ведёт бот выбранной сложности. Если игрок возвращается по тому же коду, таймер сбрасывается, и он снова управляет своим ходом.`,
+  de: `Warten auf Spieler. Solange ein Spieler im Raum ist und Verbindung hat, gibt es keine Zeitbegrenzung und keinen Timer. Ein 60-Sekunden-Timer startet nur, wenn ein Spieler den Raum verlassen oder die Verbindung verloren hat und seine Aktion (Angriff, Zulegen oder Verteidigung) an der Reihe ist. Die Restzeit wird auf dem Bildschirm angezeigt und nicht jede Sekunde vorgelesen. Ist der Spieler nach 60 Sekunden nicht zurück, führt der Host eine automatische Aktion aus: der Verteidiger nimmt die Karten auf, der Angreifer beendet den Angriff mit «Fertig», wenn alles geschlagen ist. Danach spielt ein Bot der Raum-Schwierigkeit den Platz bis zum Ende der Runde. Kehrt der Spieler mit demselben Code zurück, wird der Timer zurückgesetzt und er steuert seinen Zug wieder selbst.`
+};
+const RSORT = {
+  uk: `Сортування руки. Кнопка сортування під час гри по колу перемикає три режими: 1) за мастю, козирі внизу; 2) за номіналом: спершу некозирні карти за зростанням, потім козирні; 3) лише за номіналом, без козирів і мастей. Вибір зберігається; сортування діє лише на вашому екрані (також в онлайн-кімнаті) і не змінює стан кімнати. Диктор не озвучує карти в руці.`,
+  en: `Hand sorting. The sort button, available during the game, cycles through three modes: 1) by suit, trumps at the end; 2) by rank: non-trump cards first in ascending order, then trumps; 3) by rank only, ignoring trumps and suits. Your choice is saved; sorting affects only your own screen (also in online rooms) and does not change the room state. The narrator does not read out the cards in your hand.`,
+  ru: `Сортировка руки. Кнопка сортировки во время игры по кругу переключает три режима: 1) по масти, козыри внизу; 2) по номиналу: сначала некозырные карты по возрастанию, затем козырные; 3) только по номиналу, без козырей и мастей. Выбор сохраняется; сортировка действует только на вашем экране (также в онлайн-комнате) и не меняет состояние комнаты. Диктор не озвучивает карты в руке.`,
+  de: `Handsortierung. Die Sortier-Taste im Spiel wechselt reihum zwischen drei Modi: 1) nach Farbe, Trümpfe am Ende; 2) nach Wert: zuerst Nicht-Trümpfe aufsteigend, dann Trümpfe; 3) nur nach Wert, ohne Trümpfe und Farben. Die Auswahl wird gespeichert; die Sortierung wirkt nur auf Ihrem Bildschirm (auch in Online-Räumen) und ändert den Raumzustand nicht. Der Sprecher liest die Handkarten nicht vor.`
+};
+const X4 = {
+  uk: { stats: `Статистика`, stT: `Статистика в «Дураку»`, stBots: `Гра з ботами`, stOnline: `Онлайн-кімнати`, stM: `Показник`, stPlayed: `Партій`, stWins: `Перемог`, stLosses: `Поразок`, stDraws: `Нічиїх`, stStreak: `Поточна серія перемог`, stBest: `Найкраща серія`, stGems: `Зароблено алмазів`, stNet: `Підсумок за ставками`,
+    stSay: `{0}: партій {1}, перемог {2}, поразок {3}, нічиїх {4}, поточна серія {5}, найкраща {6}, алмазів від ботів {7}, підсумок за ставками {8}.`,
+    lMode: `Тип гри`, modeThrow: `Підкидний`, modeXfer: `Перевідний`, xferB: `Перевести`, xfer: `{0} переводить: {1}. Тепер відбивається {2}.`, pickX: `Оберіть карту на столі, яку хочете побити, або натисніть «Перевести».`, prm: `Параметри столу: {0}, {1}, колода {2}, {3}.`,
+    phrAria: `Швидкі фрази`, chat: `Чат`, chatT: `Чат кімнати`, chatLbl: `Повідомлення (до 200 символів)`, send: `Надіслати`, chatUnread: `Непрочитаних: {0}`, chatErr: `Не вдалося надіслати повідомлення.`,
+    p1: `От халепа!`, p2: `Ой, лишенько!`, p3: `Гарний хід!`, p4: `Думаю...`, p5: `Ну тримайся!`, p6: `А ось і козир!`, p7: `Беру, нічим крити`, p8: `Бито!`, p9: `Не пощастило!`, p10: `Дякую за гру!` },
+  en: { stats: `Statistics`, stT: `Durak statistics`, stBots: `Games with bots`, stOnline: `Online rooms`, stM: `Measure`, stPlayed: `Games played`, stWins: `Wins`, stLosses: `Losses`, stDraws: `Draws`, stStreak: `Current win streak`, stBest: `Best streak`, stGems: `Diamonds earned`, stNet: `Net result of bets`,
+    stSay: `{0}: games {1}, wins {2}, losses {3}, draws {4}, current streak {5}, best {6}, diamonds from bots {7}, net bets {8}.`,
+    lMode: `Game type`, modeThrow: `Throw-in`, modeXfer: `Transferable`, xferB: `Transfer`, xfer: `{0} transfers: {1}. Now {2} defends.`, pickX: `Choose the table card to beat or press “Transfer”.`, prm: `Table settings: {0}, {1}, deck {2}, {3}.`,
+    phrAria: `Quick phrases`, chat: `Chat`, chatT: `Room chat`, chatLbl: `Message (up to 200 characters)`, send: `Send`, chatUnread: `Unread: {0}`, chatErr: `Could not send the message.`,
+    p1: `Oh, what a mess!`, p2: `Oh dear me!`, p3: `Nice move!`, p4: `Thinking...`, p5: `Brace yourself!`, p6: `And here is a trump!`, p7: `I take, nothing to beat with`, p8: `Done!`, p9: `Bad luck!`, p10: `Thanks for the game!` },
+  ru: { stats: `Статистика`, stT: `Статистика в «Дураке»`, stBots: `Игра с ботами`, stOnline: `Онлайн-комнаты`, stM: `Показатель`, stPlayed: `Партий`, stWins: `Побед`, stLosses: `Поражений`, stDraws: `Ничьих`, stStreak: `Текущая серия побед`, stBest: `Лучшая серия`, stGems: `Заработано алмазов`, stNet: `Итог по ставкам`,
+    stSay: `{0}: партий {1}, побед {2}, поражений {3}, ничьих {4}, текущая серия {5}, лучшая {6}, алмазов от ботов {7}, итог по ставкам {8}.`,
+    lMode: `Тип игры`, modeThrow: `Подкидной`, modeXfer: `Переводной`, xferB: `Перевести`, xfer: `{0} переводит: {1}. Теперь отбивается {2}.`, pickX: `Выберите карту на столе, которую хотите побить, или нажмите «Перевести».`, prm: `Параметры стола: {0}, {1}, колода {2}, {3}.`,
+    phrAria: `Быстрые фразы`, chat: `Чат`, chatT: `Чат комнаты`, chatLbl: `Сообщение (до 200 символов)`, send: `Отправить`, chatUnread: `Непрочитанных: {0}`, chatErr: `Не удалось отправить сообщение.`,
+    p1: `Вот незадача!`, p2: `Ой, беда!`, p3: `Хороший ход!`, p4: `Думаю...`, p5: `Ну держись!`, p6: `А вот и козырь!`, p7: `Беру, нечем крыть`, p8: `Бито!`, p9: `Не повезло!`, p10: `Спасибо за игру!` },
+  de: { stats: `Statistik`, stT: `Durak-Statistik`, stBots: `Spiele gegen Bots`, stOnline: `Online-Räume`, stM: `Wert`, stPlayed: `Partien`, stWins: `Siege`, stLosses: `Niederlagen`, stDraws: `Unentschieden`, stStreak: `Aktuelle Siegesserie`, stBest: `Beste Serie`, stGems: `Verdiente Diamanten`, stNet: `Einsatzergebnis`,
+    stSay: `{0}: Partien {1}, Siege {2}, Niederlagen {3}, Unentschieden {4}, aktuelle Serie {5}, beste {6}, Diamanten von Bots {7}, Einsatzergebnis {8}.`,
+    lMode: `Spielart`, modeThrow: `Mit Zulegen`, modeXfer: `Mit Weitergeben`, xferB: `Weitergeben`, xfer: `{0} gibt weiter: {1}. Jetzt verteidigt {2}.`, pickX: `Wählen Sie die Tischkarte zum Schlagen oder drücken Sie «Weitergeben».`, prm: `Tischparameter: {0}, {1}, Kartenspiel {2}, {3}.`,
+    phrAria: `Schnelle Sätze`, chat: `Chat`, chatT: `Raumchat`, chatLbl: `Nachricht (bis 200 Zeichen)`, send: `Senden`, chatUnread: `Ungelesen: {0}`, chatErr: `Die Nachricht konnte nicht gesendet werden.`,
+    p1: `So ein Pech!`, p2: `Oh je, oh je!`, p3: `Guter Zug!`, p4: `Ich überlege...`, p5: `Na, halt dich fest!`, p6: `Und da ist der Trumpf!`, p7: `Ich nehme, kann nicht schlagen`, p8: `Fertig!`, p9: `Pech gehabt!`, p10: `Danke fürs Spiel!` }
+};
+const RM = {
+  uk: `Тип гри. «Підкидний»: захисник лише б'є карти або забирає їх. «Перевідний»: поки захисник не побив жодної карти, він може перевести атаку на наступного гравця, додавши карту того самого номіналу; новий захисник мусить мати не менше карт, ніж їх стане на столі, і так далі по колу. У командних форматах перевід недоступний, якщо наступний гравець — партнер атакувальника. Тип гри обирається в меню (проти ботів і при створенні онлайн-кімнати) і зберігається в кімнаті.`,
+  en: `Game type. “Throw-in”: the defender only beats cards or takes them. “Transferable”: until the defender has beaten any card, they may pass the attack to the next player by adding a card of the same rank; the new defender must hold at least as many cards as will lie on the table, and so on around the table. In team formats a transfer is unavailable when the next player is the attacker's partner. The game type is chosen in the menu (against bots and when creating an online room) and is stored in the room.`,
+  ru: `Тип игры. «Подкидной»: защитник только бьёт карты или берёт их. «Переводной»: пока защитник не побил ни одной карты, он может перевести атаку на следующего игрока, добавив карту того же номинала; новый защитник должен иметь не меньше карт, чем их станет на столе, и так далее по кругу. В командных форматах перевод недоступен, если следующий игрок — партнёр атакующего. Тип игры выбирается в меню (против ботов и при создании онлайн-комнаты) и сохраняется в комнате.`,
+  de: `Spielart. «Mit Zulegen»: Der Verteidiger schlägt die Karten nur oder nimmt sie auf. «Mit Weitergeben»: Solange der Verteidiger noch keine Karte geschlagen hat, darf er den Angriff an den nächsten Spieler weitergeben, indem er eine Karte gleichen Werts dazulegt; der neue Verteidiger muss mindestens so viele Karten halten, wie dann auf dem Tisch liegen, und so weiter reihum. In Teamformaten ist das Weitergeben nicht möglich, wenn der nächste Spieler der Partner des Angreifers ist. Die Spielart wird im Menü gewählt (gegen Bots und beim Erstellen eines Online-Raums) und im Raum gespeichert.`
+};
+const RP = {
+  uk: `Швидкі фрази, чат і звуки. Панель із 10 швидких фраз показує бабл над гравцем і озвучує репліку з емоційною інтонацією; боти відповідають за контекстом, а їхній голос трохи відрізняється. В онлайн-кімнаті є текстовий чат (до 200 символів) із лічильником непрочитаних: нові повідомлення супроводжуються м'яким сигналом і озвучуються без смайлів. Звукові ефекти (карта, бій, «бито», взяття, перемога, поразка) синтезуються й вимикаються в налаштуваннях сайту. Диктор називає карти словами, наприклад «дама піки». Кнопка «Статистика» показує партії, перемоги, поразки, нічиї, серії та алмази.`,
+  en: `Quick phrases, chat and sounds. The panel of 10 quick phrases shows a bubble above the player and speaks the line with an emotional intonation; bots answer in context and their voice differs slightly. An online room has a text chat (up to 200 characters) with an unread counter: new messages come with a soft signal and are read out without emoticons. Sound effects (card, beat, done, take, win, loss) are synthesized and follow the site's sound setting. The narrator names cards in words, for example “queen of spades”. The Statistics button shows games, wins, losses, draws, streaks and diamonds.`,
+  ru: `Быстрые фразы, чат и звуки. Панель из 10 быстрых фраз показывает бабл над игроком и озвучивает реплику с эмоциональной интонацией; боты отвечают по контексту, а их голос немного отличается. В онлайн-комнате есть текстовый чат (до 200 символов) со счётчиком непрочитанных: новые сообщения сопровождаются мягким сигналом и озвучиваются без смайлов. Звуковые эффекты (карта, бой, «бито», взятие, победа, поражение) синтезируются и отключаются в настройках сайта. Диктор называет карты словами, например «дама пик». Кнопка «Статистика» показывает партии, победы, поражения, ничьи, серии и алмазы.`,
+  de: `Schnelle Sätze, Chat und Töne. Die Leiste mit 10 schnellen Sätzen zeigt eine Sprechblase über dem Spieler und spricht die Zeile mit emotionaler Betonung; Bots antworten passend zum Spielverlauf, und ihre Stimme klingt leicht anders. Ein Online-Raum hat einen Textchat (bis 200 Zeichen) mit Zähler für ungelesene Nachrichten: Neue Nachrichten kommen mit einem sanften Signal und werden ohne Emoticons vorgelesen. Soundeffekte (Karte, Schlagen, Fertig, Aufnehmen, Sieg, Niederlage) werden synthetisiert und folgen der Toneinstellung der Seite. Der Sprecher nennt Karten in Worten, zum Beispiel «Pik Dame». Die Taste «Statistik» zeigt Partien, Siege, Niederlagen, Unentschieden, Serien und Diamanten.`
+};
+LANGS.forEach(l => { Object.assign(X[l], X2[l], X3[l], X4[l]); X[l].rulesArr.push(RX[l], RT[l], RSORT[l], RM[l], RP[l]); });
+
+CC.addI18n(X);
+const m = (k, ...a) => CC.t(k, ...a);
+const SUITS = [['h', '♥', 'red'], ['d', '♦', 'red'], ['c', '♣', 'black'], ['s', '♠', 'black']];
+const rl = c => CC.rankLabel(c);
+const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+// ---------- чиста озвучка карт: лише слова, без символів мастей і емодзі ----------
+const RN = {
+  uk: { 2: 'два', 3: 'три', 4: 'чотири', 5: "п'ять", 6: 'шість', 7: 'сім', 8: 'вісім', 9: "дев'ять", 10: 'десять', 11: 'валет', 12: 'дама', 13: 'король', 14: 'туз' },
+  en: { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'jack', 12: 'queen', 13: 'king', 14: 'ace' },
+  ru: { 2: 'два', 3: 'три', 4: 'четыре', 5: 'пять', 6: 'шесть', 7: 'семь', 8: 'восемь', 9: 'девять', 10: 'десять', 11: 'валет', 12: 'дама', 13: 'король', 14: 'туз' },
+  de: { 2: 'zwei', 3: 'drei', 4: 'vier', 5: 'fünf', 6: 'sechs', 7: 'sieben', 8: 'acht', 9: 'neun', 10: 'zehn', 11: 'Bube', 12: 'Dame', 13: 'König', 14: 'Ass' }
+};
+const SN = { uk: { h: 'чирви', d: 'бубни', c: 'трефи', s: 'піки' }, en: { h: 'hearts', d: 'diamonds', c: 'clubs', s: 'spades' }, ru: { h: 'червей', d: 'бубен', c: 'треф', s: 'пик' }, de: { h: 'Herz', d: 'Karo', c: 'Kreuz', s: 'Pik' } };
+const fc = c => { const l = CC.getLang(), r = RN[l][c.v], s = SN[l][c.suit]; return l === 'en' ? `${r} of ${s}` : (l === 'de' ? `${s} ${r}` : `${r} ${s}`); };
+const clean = t => String(t).replace(/[\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0F\u200D]/gu, ' ').replace(/\s{2,}/g, ' ').trim();
+const say = (t, q) => CC.say(clean(t), q);
+
+// ---------- стан гри ----------
+const TIERS = { easy: [[1, 25], [2, 12.5], [3, 0.8]], medium: [[1, 100], [2, 50], [3, 25], [4, 0.8]], hard: [[2, 100], [3, 50], [4, 15], [10, 0.2]] };
+const STREAK = [[5, 100], [10, 0.5]];
+const rollTier = t => { let b = 0; t.forEach(([a, c]) => { if (Math.random() * 100 < c && a > b) b = a; }); return b; };
+let G = null, cur = null, selI = null, botT = null;
+let series = { seriesActive: false, lastWinnerId: null, lastWinnerTeam: null, lastLoserId: null };
+const resetSeries = () => { series = { seriesActive: false, lastWinnerId: null, lastWinnerTeam: null, lastLoserId: null }; };
+const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const str = c => (G && c.suit === G.tSuit ? 100 : 0) + c.v;
+const beats = (a, c) => c.suit === a.suit ? c.v > a.v : (c.suit === G.tSuit && a.suit !== G.tSuit);
+const sortH = h => h.sort((a, z) => (a.suit === G.tSuit) - (z.suit === G.tSuit) || a.suit.localeCompare(z.suit) || a.v - z.v);
+const teamL = p => (cur.fmt === 'ffa' ? '' : ' (' + m('tm', p.team ? 'B' : 'A') + ')');
+
+function start(re) {
+  const c = ROOM ? { fmt: RS.meta.fmt, bots: RS.meta.k - 1, deck: RS.meta.deck, lv: RS.meta.lv, mode: RS.meta.mode || 'throw' } : cfgNow();
+  if (!re) resetSeries();
+  const k = c.fmt === 'ffa' ? c.bots + 1 : (c.fmt === '2x2' ? 4 : 6);
+  let n = c.deck, up = false; while (k * 6 >= n) { n = n === 24 ? 36 : 52; up = true; }
+  cur = c; clearTimeout(botT); stopTimer(false);
+  const min = n === 24 ? 9 : (n === 36 ? 6 : 2), deck = [];
+  SUITS.forEach(([id, sym, col]) => { for (let v = min; v <= 14; v++) deck.push({ id: id + v, suit: id, sym, col, v }); });
+  shuf(deck);
+  G = { p: [], deck, all: deck.slice(), gid: Date.now() + '-' + Math.random(), seen: new Set(), table: [], fin: [], notes: [], n, over: false, taking: false, passed: new Set(), tSuit: '', trump: null, atk: 0, def: 0, act: 0, lim: 6, lastTook: false };
+  const sd = ROOM ? RS.seats : null;
+  for (let i = 0; i < k; i++) G.p.push({ id: i, name: sd ? sd[i].nick : (i ? m('bot', i) : m('you')), uid: sd ? (sd[i].uid || null) : null, team: c.fmt === 'ffa' ? i : i % 2, bot: sd ? !!sd[i].bot : i > 0, hand: [], out: false });
+  ME = ROOM ? Math.max(0, G.p.findIndex(p => p.uid === UID)) : 0; lastAct = {};
+  G.p.forEach(p => { p.hand = deck.splice(-6); });
+  G.trump = deck.pop(); deck.unshift(G.trump); G.tSuit = G.trump.suit;
+  G.p.forEach(p => sortH(p.hand));
+  let first, forced = null, why;
+  if (re && series.seriesActive && series.lastWinnerId != null && G.p[series.lastWinnerId]) {
+    first = series.lastWinnerId; forced = series.lastLoserId;
+  } else {
+    const tp = G.p.map(p => ({ id: p.id, c: p.hand.filter(x => x.suit === G.tSuit).sort((a, z) => a.v - z.v)[0] })).filter(x => x.c).sort((a, z) => a.c.v - z.c.v);
+    if (tp.length) { first = tp[0].id; why = ['f1', G.p[first].name]; } else { first = Math.floor(Math.random() * k); why = ['f2', G.p[first].name]; }
+  }
+  setRoles(first, forced);
+  if (!why) why = ['f3', G.p[first].name, G.p[G.def].name];
+  $('setup').hidden = true; $('game').hidden = false; $('end').hidden = true; $('b-again').hidden = false;
+  const msg = [m('hi'), up ? m('deckUp', n) : '', m('trump', fc(G.trump)), m(...why)].filter(Boolean).join(' ');
+  render(msg); CC.greet('Дурак');
+  say([up ? m('deckUp', n) : '', m('trump', fc(G.trump)), m(...why)].filter(Boolean).join(' '), true);
+  pub(msg, true); $('h-setup').blur(); botTimer();
+}
+function setRoles(a, forced) {
+  const n = G.p.length; let d = -1;
+  if (forced != null && G.p[forced] && !G.p[forced].out && G.p[forced].team !== G.p[a].team) d = forced;
+  for (let k = 1; k <= n && d < 0; k++) { const i = (a + k) % n; if (!G.p[i].out && G.p[i].team !== G.p[a].team) d = i; }
+  G.atk = a; G.def = d < 0 ? a : d; G.act = a; G.lim = Math.min(6, G.p[G.def].hand.length); G.taking = false; G.passed = new Set();
+}
+const nextActive = f => { for (let k = 1; k <= G.p.length; k++) { const i = (f + k) % G.p.length; if (!G.p[i].out) return i; } return f; };
+function markOut() {
+  if (G.deck.length) return;
+  G.p.forEach(p => { if (!p.out && !p.hand.length) { p.out = true; G.fin.push(p.id); G.notes.push(m('out', p.name)); } });
+}
+function thrOrder(start) {
+  const n = G.p.length, d = G.p[G.def];
+  for (let k = 0; k < n; k++) { const i = (start + k) % n, p = G.p[i]; if (i !== G.def && p.team !== d.team && !p.out && p.hand.length && !G.passed.has(i)) return i; }
+  return -1;
+}
+const canThrow = c => G.table.length < G.lim && (!G.table.length || G.table.some(x => x.a.v === c.v || (x.d && x.d.v === c.v)));
+function refill() {
+  const n = G.p.length, order = [];
+  for (let k = 0; k < n; k++) { const i = (G.atk + k) % n; if (i !== G.def) order.push(i); }
+  order.push(G.def);
+  order.forEach(i => { const p = G.p[i]; while (p.hand.length < 6 && G.deck.length) p.hand.push(G.deck.pop()); sortH(p.hand); });
+}
+function step(msg, showNext) {
+  const notes = G.notes.splice(0).join(' ');
+  let t = [msg, notes].filter(Boolean).join(' ');
+  if (endCheck(t)) return;
+  if (showNext !== false) t += ' ' + m('next', G.p[G.act].name);
+  render(t); say(t); pub(t); botTimer();
+}
+function endRound(bito, msg) {
+  const d = G.p[G.def], dn = d.name; reactEnd(bito, d);
+  G.table.forEach(x => { G.seen.add(x.a.id); if (x.d) G.seen.add(x.d.id); });
+  if (!bito) { G.table.forEach(x => { d.hand.push(x.a); if (x.d) d.hand.push(x.d); G.seen.delete(x.a.id); if (x.d) G.seen.delete(x.d.id); }); sortH(d.hand); }
+  G.table = []; G.taking = false; G.passed = new Set(); G.rounds = (G.rounds || 0) + 1; refill(); markOut();
+  let a = bito ? G.def : nextActive(G.def);
+  if (G.p[a].out) a = nextActive(G.def);
+  setRoles(a);
+  step([msg, bito ? m('bitoM') : m('took', dn)].filter(Boolean).join(' '));
+}
+function act(seat, a) {
+  if (!G || G.over || seat !== G.act) return;
+  const p = G.p[seat];
+  if (a.a === 'T' && seat !== G.def) {
+    const c = p.hand[a.i]; if (!c || !canThrow(c)) return;
+    const first = !G.table.length;
+    p.hand.splice(a.i, 1); G.table.push({ a: c, d: null, by: seat }); G.passed.clear(); markOut();
+    if (G.taking) {
+      const nx = p.hand.length ? seat : thrOrder((seat + 1) % G.p.length);
+      if (G.table.length >= G.lim || nx < 0) return endRound(false, m('thr', p.name, fc(c)));
+      G.act = nx; return step(m('thr', p.name, fc(c)));
+    }
+    G.act = G.def;
+    return step(first ? m('atk', p.name, fc(c), G.p[G.def].name) : m('thr', p.name, fc(c)), false);
+  }
+  if (a.a === 'D' && seat === G.def) {
+    const c = p.hand[a.i], sl = G.table[a.s];
+    if (!c || !sl || sl.d || !beats(sl.a, c)) return;
+    p.hand.splice(a.i, 1); sl.d = c; markOut(); reactBeat(seat, sl.a, c);
+    const msg = m('def', p.name, fc(sl.a), fc(c));
+    if (G.table.some(x => !x.d)) { G.act = G.def; return step(msg, false); }
+    if (!p.hand.length || G.table.length >= G.lim) return endRound(true, msg);
+    G.passed.clear(); const nx = thrOrder(G.atk);
+    if (nx < 0) return endRound(true, msg);
+    G.act = nx; return step(msg);
+  }
+  if (a.a === 'P' && seat === G.def) {
+    const c = p.hand[a.i]; if (!c) return;
+    const nd = xferTo(seat, c); if (nd < 0) return;
+    p.hand.splice(a.i, 1); G.table.push({ a: c, d: null, by: seat }); G.atk = seat; G.def = nd; G.act = nd; G.lim = Math.min(6, G.p[nd].hand.length); G.passed.clear(); markOut();
+    if (p.bot) botSay(seat, 5, 0.5);
+    return step(m('xfer', p.name, fc(c), G.p[nd].name), false);
+  }
+  if (a.a === 'B' && seat !== G.def) {
+    if (!G.table.length || (!G.taking && G.table.some(x => !x.d))) return;
+    G.passed.add(seat);
+    const nx = thrOrder((seat + 1) % G.p.length);
+    if (nx < 0) return endRound(!G.taking, m('pass', p.name));
+    G.act = nx; return step(m('pass', p.name));
+  }
+  if (a.a === 'K' && seat === G.def) {
+    if (!G.table.length || G.taking || !G.table.some(x => !x.d)) return;
+    G.taking = true; G.passed.clear();
+    const nx = thrOrder(G.atk);
+    if (nx < 0 || G.table.length >= G.lim) return endRound(false, m('takes', p.name));
+    G.act = nx; return step(m('takes', p.name), false);
+  }
+}
+function endCheck(msg) {
+  markOut();
+  if (G.table.length) return false;
+  const alive = [...new Set(G.p.filter(p => !p.out).map(p => p.team))];
+  const stall = (G.rounds || 0) > 150;
+  if (alive.length >= 2 && !stall) return false;
+  G.over = true; clearTimeout(botT);
+  const ffa = cur.fmt === 'ffa', me = G.p[ME];
+  let res, wt = null;
+  if (!alive.length || alive.length >= 2) res = 'draw';
+  else if (ffa) res = me.out ? 'win' : 'lose';
+  else { wt = 1 - alive[0]; res = me.team === wt ? 'win' : 'lose'; }
+  if (alive.length === 1) {
+    const ws = G.fin.filter(id => ffa || G.p[id].team === wt);
+    series.lastWinnerId = ws.length ? ws[0] : null; series.lastWinnerTeam = ffa ? null : wt;
+    series.lastLoserId = ffa ? alive[0] : null; series.seriesActive = series.lastWinnerId != null;
+  } else resetSeries();
+  G.result = { alive, wt: wt === null ? -1 : wt, draw: res === 'draw' ? 1 : 0 }; reactOver(res);
+  stopTimer(false); if (overDone !== G.gid) { overDone = G.gid; endSound(res); }
+  const t = [msg, G.notes.splice(0).join(' '), m(res)].filter(Boolean).join(' ');
+  render(t); say(t); $('end').hidden = !!ROOM && !HOST; if (!$('end').hidden) $('b-again').focus();
+  if (ROOM) { R.set(rref('phase'), 'over'); R.set(rref('series'), series); settleOnline(); }
+  pub(t);
+  reward(res).then(r => { if (r) { render(t + ' ' + r); say(r, true); } });
+  return true;
+}
+async function reward(res) {
+  const mode = ROOM ? 'online' : 'bots';
+  if (!CC || !CC.user) { addResult(mode, res, 0, 0); return m('login'); }
+  let g = 0, txt = '';
+  try {
+    const r = await CC.recordGame(res);
+    if (!ROOM && res === 'win') {
+      g = rollTier(TIERS[cur.lv]); if (g) await CC.addGems(g);
+      txt = g ? m('rw', g) : m('rw0');
+      const st = r && r.snapshot && r.snapshot.val() ? r.snapshot.val().streak : 0;
+      if (st > 0 && st % 5 === 0) { const b = rollTier(STREAK); await CC.addGems(b); g += b; txt += ' ' + m('sb', st, b); }
+    }
+  } catch (e) {}
+  addResult(mode, res, g, 0);
+  return txt;
+}
+
+// ---------- боти ----------
+const botCtl = p => !!(p.bot || p.sub);
+function botTimer() { clearTimeout(botT); if (ROOM && HOST) checkTimer(); if ((!ROOM || HOST) && G && !G.over && botCtl(G.p[G.act])) botT = setTimeout(botMove, 850); }
+function beaters(b, c) { return G.all.filter(x => !G.seen.has(x.id) && !b.hand.some(h => h.id === x.id) && beats(c, x)).length; }
+function botMove() {
+  if (!G || G.over) return;
+  const s = G.act, b = G.p[s]; if (!botCtl(b)) return;
+  const lv = cur.lv, hand = b.hand.map((c, i) => ({ c, i }));
+  if (s === G.def) {
+    const open = G.table.map((x, i) => ({ x, i })).filter(o => !o.x.d), used = new Set(), plan = [];
+    const need = lv === 'easy' ? open.slice(0, 1) : open.slice().sort((a, z) => str(z.x.a) - str(a.x.a));
+    for (const o of need) {
+      const f = hand.filter(h => !used.has(h.i) && beats(o.x.a, h.c)).sort((a, z) => str(a.c) - str(z.c))[0];
+      if (!f) { plan.length = 0; break; }
+      used.add(f.i); plan.push({ s: o.i, i: f.i, c: f.c });
+    }
+    const tu = plan.filter(q => q.c.suit === G.tSuit && G.table[q.s].a.suit !== G.tSuit);
+    const waste = (lv === 'medium' && G.deck.length > 6 && tu.length && G.table.length <= 2) || (lv === 'hard' && G.deck.length > 3 && tu.some(q => q.c.v >= 12) && G.table.length <= 2);
+    if (cur.mode === 'transfer' && !G.taking) {
+      const xs = hand.filter(h => xferTo(s, h.c) >= 0 && (h.c.suit !== G.tSuit || (lv === 'hard' && !plan.length))).sort((a, z) => str(a.c) - str(z.c));
+      if (xs.length) { const pr = lv === 'easy' ? 0.12 : (lv === 'medium' ? (plan.length ? 0.35 : 0.85) : (plan.length ? 0.55 : 1)); if (Math.random() < pr) return act(s, { a: 'P', i: xs[0].i }); }
+    }
+    if (!plan.length || waste) return act(s, { a: 'K' });
+    return act(s, { a: 'D', i: plan[0].i, s: plan[0].s });
+  }
+  const opts = hand.filter(h => canThrow(h.c)).sort((a, z) => str(a.c) - str(z.c));
+  const cnt = v => b.hand.filter(c => c.v === v).length, nt = opts.filter(h => h.c.suit !== G.tSuit);
+  if (!G.table.length) {
+    let pick = opts[0];
+    if (lv !== 'easy') pick = nt.find(h => cnt(h.c.v) >= 2) || nt[0] || opts[0];
+    if (lv === 'hard' && G.deck.length <= 6) pick = opts.slice().sort((a, z) => beaters(b, a.c) - beaters(b, z.c) || str(a.c) - str(z.c))[0];
+    return act(s, { a: 'T', i: pick.i });
+  }
+  const partner = G.p[G.atk].team === b.team && G.atk !== s;
+  let pick = null;
+  if (lv === 'easy') pick = Math.random() < 0.2 ? opts[0] : null;
+  else if (lv === 'medium') pick = Math.random() < (partner ? 1 : 0.6) ? nt[0] : null;
+  else pick = nt[0] || ((G.deck.length === 0 || G.p[G.def].hand.length <= 2) ? opts[0] : null);
+  if (pick) act(s, { a: 'T', i: pick.i }); else act(s, { a: 'B' });
+}
+
+// ---------- відображення ----------
+// ---------- SVG-карти: кремовий папір, кутові індекси, класичні пипки та ілюстровані фігурні карти ----------
+const SUIT_SYMS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="sy-h" viewBox="0 0 100 100"><path d="M50 92C12 62 2 38 18 20C32 6 46 14 50 28C54 14 68 6 82 20C98 38 88 62 50 92Z"/></symbol>
+<symbol id="sy-d" viewBox="0 0 100 100"><path d="M50 3L89 50L50 97L11 50Z"/></symbol>
+<symbol id="sy-c" viewBox="0 0 100 100"><circle cx="50" cy="27" r="22"/><circle cx="26" cy="60" r="22"/><circle cx="74" cy="60" r="22"/><path d="M50 48L36 96H64Z"/></symbol>
+<symbol id="sy-s" viewBox="0 0 100 100"><path d="M50 4C10 44 4 70 28 76C39 78 47 73 49 66C48 80 43 90 35 97H65C57 90 52 80 51 66C53 73 61 78 72 76C96 70 90 44 50 4Z"/></symbol>
+</defs></svg>`;
+const INK = '#1b2a5e', RED = '#cf2a2a', YEL = '#e5b82a', BLU = '#1e4aa0', SKIN = '#f3d8bd', CREAM = '#fbf8f1';
+const sym = (s, x, y, w, col) => `<use href="#sy-${s}" x="${x - w / 2}" y="${y - w / 2}" width="${w}" height="${w}" fill="${col}"/>`;
+const PIPS = {
+  2: [[50, 30], [50, 110]], 3: [[50, 30], [50, 70], [50, 110]], 4: [[31, 30], [69, 30], [31, 110], [69, 110]],
+  5: [[31, 30], [69, 30], [50, 70], [31, 110], [69, 110]], 6: [[31, 30], [69, 30], [31, 70], [69, 70], [31, 110], [69, 110]],
+  7: [[31, 30], [69, 30], [50, 50], [31, 70], [69, 70], [31, 110], [69, 110]], 8: [[31, 30], [69, 30], [50, 50], [31, 70], [69, 70], [50, 90], [31, 110], [69, 110]],
+  9: [[31, 30], [69, 30], [31, 56.7], [69, 56.7], [50, 70], [31, 83.3], [69, 83.3], [31, 110], [69, 110]],
+  10: [[31, 30], [69, 30], [50, 43], [31, 56.7], [69, 56.7], [31, 83.3], [69, 83.3], [50, 97], [31, 110], [69, 110]]
+};
+// Верхня половина фігурної карти (область x 22..78, y 23..70); нижня половина — те саме, повернуте на 180°.
+function faceHalf(v, suit, col) {
+  const hair = `<path d="M41 37Q37 47 41 54Q45 49 44 40ZM59 37Q63 47 59 54Q55 49 56 40Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/>`;
+  const head = `<ellipse cx="50" cy="40" rx="7.5" ry="9" fill="${SKIN}" stroke="${INK}" stroke-width=".7"/><path d="M45.5 38.5h3M51.5 38.5h3M50 39.5v4M47.5 46h5" stroke="${INK}" stroke-width=".8" fill="none"/>`;
+  const mark = sym(suit, 28.5, 30, 11, col);
+  if (v === 11) { // Валет
+    return `<path d="M24 70Q26 52 40 51H60Q74 52 76 70Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/>
+<path d="M40 51L61 70H52L36 54Z" fill="${BLU}"/><path d="M45 58l6 6M41 56l8 8" stroke="${YEL}" stroke-width="1.6" fill="none"/>
+<path d="M24 70Q23 57 33 53L37 58Q30 62 31 70ZM76 70Q77 57 67 53L63 58Q70 62 69 70Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/>
+<path d="M44 49H56L58 53H42Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/>${hair}${head}
+<path d="M39 32L41 23H59L61 32Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/><rect x="39" y="30" width="22" height="3" fill="#1b1b1b"/><path d="M43 25h4v3h-4zM53 25h4v3h-4z" fill="${CREAM}"/>
+<path d="M73 70V30" stroke="${YEL}" stroke-width="2.4"/><path d="M73 30Q65 29 63 24Q69 24 73 26Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/>${mark}`;
+  }
+  if (v === 12) { // Дама
+    return `<path d="M26 70Q28 52 40 51H60Q72 52 74 70Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/>
+<path d="M30 62Q36 56 41 60Q47 56 50 60Q54 56 59 60Q64 56 70 62V66Q64 61 59 65Q54 61 50 65Q47 61 41 65Q36 61 30 66Z" fill="${BLU}"/>
+<path d="M27 70Q27 58 34 54L38 60Q33 64 33 70ZM73 70Q73 58 66 54L62 60Q67 64 67 70Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/>
+<path d="M44 50H56L55 54H45Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/><circle cx="46" cy="51" r="1" fill="${CREAM}"/><circle cx="50" cy="52" r="1.2" fill="${YEL}" stroke="${INK}" stroke-width=".3"/><circle cx="54" cy="51" r="1" fill="${CREAM}"/>
+<path d="M39 30Q35 52 31 64L40 58Q42 44 42 34ZM61 30Q65 52 69 64L60 58Q58 44 58 34Z" fill="#bcd0ee" stroke="${INK}" stroke-width=".6"/>
+<path d="M40 35Q38 45 41 52Q44 47 43 39ZM60 35Q62 45 59 52Q56 47 57 39Z" fill="#6b3d1f" stroke="${INK}" stroke-width=".4"/>${head}
+<path d="M40 31L40 24L44 28L50 22L56 28L60 24L60 31Z" fill="${YEL}" stroke="${INK}" stroke-width=".7"/><rect x="40" y="29.5" width="20" height="2.6" fill="#1b1b1b"/>
+<path d="M30 70Q31 58 35 50" stroke="#3f7d2f" stroke-width="1.2" fill="none"/><circle cx="35" cy="48" r="3.2" fill="${RED}" stroke="${INK}" stroke-width=".4"/>${mark}`;
+  }
+  // Король
+  return `<path d="M26 70Q28 52 40 51H60Q72 52 74 70Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/>
+<path d="M30 70Q36 58 44 52L50 53Q40 60 38 70ZM70 70Q64 58 56 52L50 53Q60 60 62 70Z" fill="${CREAM}" stroke="${INK}" stroke-width=".6"/>
+<path d="M34 66l2-1M40 62l2-1M60 62l-2-1M66 66l-2-1" stroke="${BLU}" stroke-width="1.2"/>
+<path d="M26 70Q26 57 36 53L40 59Q32 63 33 70ZM74 70Q74 57 64 53L60 59Q68 63 67 70Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/><path d="M28 64h6M66 64h6" stroke="${INK}" stroke-width=".6"/>
+<path d="M44 52H56V70H44Z" fill="${RED}"/><path d="M45 56h10M45 60h10M45 64h10" stroke="${YEL}" stroke-width="1.1"/>
+${hair}${head}<path d="M43 44Q50 58 57 44L57 48Q50 59 43 48Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/>
+<path d="M38 32L38 23L43 28L50 21L57 28L62 23L62 32Z" fill="${YEL}" stroke="${INK}" stroke-width=".7"/><rect x="38" y="30" width="24" height="3" fill="#1b1b1b"/><circle cx="43" cy="28" r="1.1" fill="${RED}"/><circle cx="50" cy="23.5" r="1.3" fill="${RED}"/><circle cx="57" cy="28" r="1.1" fill="${RED}"/>
+<path d="M72 24V48" stroke="#aeb4bd" stroke-width="2.2"/><path d="M68 46H76" stroke="${YEL}" stroke-width="2.4"/><circle cx="72" cy="50" r="2" fill="${YEL}" stroke="${INK}" stroke-width=".4"/>${mark}`;
+}
+const rankIdx = (c, lbl, col) => {
+  const f = lbl.length > 1 ? 15 : 19;
+  return `<text x="10" y="21" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-weight="700" font-size="${f}" fill="${col}">${esc(lbl)}</text>${sym(c.suit, 10, 33, 11, col)}`;
+};
+function cardSvg(c) {
+  const col = c.col === 'red' ? '#d4202a' : '#16181d', lbl = rl(c);
+  let body = '';
+  if (c.v >= 11 && c.v <= 13) {
+    body = `<rect x="19.5" y="20.5" width="61" height="99" fill="none" stroke="${BLU}" stroke-width="1.1"/><rect x="22" y="23" width="56" height="94" fill="none" stroke="${BLU}" stroke-width=".5"/>
+<g>${faceHalf(c.v, c.suit, col)}</g><g transform="rotate(180 50 70)">${faceHalf(c.v, c.suit, col)}</g>`;
+  } else if (c.v === 14) {
+    body = sym(c.suit, 50, 70, c.suit === 's' ? 54 : 48, col);
+  } else {
+    body = (PIPS[c.v] || []).map(([x, y]) => (y > 70 ? `<g transform="rotate(180 ${x} ${y})">${sym(c.suit, x, y, 21, col)}</g>` : sym(c.suit, x, y, 21, col))).join('');
+  }
+  return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><rect x="1" y="1" width="98" height="138" rx="9" fill="${CREAM}" stroke="#a79f8e" stroke-width="1.2"/>${body}${rankIdx(c, lbl, col)}<g transform="rotate(180 50 70)">${rankIdx(c, lbl, col)}</g></svg>`;
+}
+const cardHtml = c => cardSvg(c);
+document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
+function render(msg) {
+  soundDiff(); sortLabel(); $('status').textContent = msg;
+  if (G.act !== ME || G.over) selI = null;
+  const fmtN = ({ ffa: m('ffa'), '2x2': m('t22'), '3x3': m('t33') })[cur.fmt];
+  $('i-mode').textContent = [fmtN, m(cur.lv), m(cur.mode === 'transfer' ? 'modeXfer' : 'modeThrow')].join(' · ');
+  $('i-deck').textContent = m('dk', G.deck.length); $('i-trump').textContent = m('tp', fc(G.trump));
+  $('opps').innerHTML = G.p.filter(p => p.id !== ME).map(p => `<div class="opp${p.id === G.act && !G.over ? ' turn' : ''}" data-seat="${p.id}"><b>${esc(p.name)}</b><small>${teamL(p)}</small><br>${p.out ? m('ro') : m('cn', p.hand.length)}<br><small>${p.out ? '' : (p.id === G.def ? m('rd') : (p.id === G.atk ? m('ra') : ''))}</small></div>`).join('');
+  $('me-tag').innerHTML = `<b>${esc(G.p[ME].name)}</b>`;
+  const t = $('g-tbl'); t.innerHTML = ''; t.setAttribute('aria-label', m('tbl'));
+  const me = G.p[ME], myDef = G.def === ME && G.act === ME && !G.over, open = G.table.filter(x => !x.d).length;
+  G.table.forEach((x, i) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `<div class="card">${cardHtml(x.a)}</div>` + (x.d ? `<div class="card d">${cardHtml(x.d)}</div>` : '');
+    b.setAttribute('aria-label', `${fc(x.a)}${teamL(G.p[x.by])}, ` + (x.d ? m('bb', fc(x.d)) : m('nb')));
+    const targ = myDef && !x.d && selI !== null;
+    if (targ) b.onclick = () => tapSlot(i); else b.setAttribute('aria-disabled', 'true');
+    t.appendChild(b);
+  });
+  const h = $('g-hand'), keep = document.activeElement && document.activeElement.parentNode === h ? Array.prototype.indexOf.call(h.children, document.activeElement) : -1;
+  h.innerHTML = ''; h.setAttribute('aria-label', m('hand'));
+  sortView(me.hand).forEach(({ c, i }, pos) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = `hbtn${selI === i ? ' sel' : ''}`; b.innerHTML = cardHtml(c);
+    b.setAttribute('aria-label', fc(c) + (c.suit === G.tSuit ? ', ' + m('tr') : '')); b.setAttribute('aria-pressed', String(selI === i));
+    if (G.over || G.act !== ME) b.setAttribute('aria-disabled', 'true');
+    b.tabIndex = pos === Math.min(Math.max(keep, 0), me.hand.length - 1) ? 0 : -1; b.onclick = () => tapCard(i); h.appendChild(b);
+  });
+  if (keep >= 0 && h.children.length) h.children[Math.min(keep, h.children.length - 1)].focus();
+  $('g-acts').setAttribute('aria-label', m('acts'));
+  $('b-take').hidden = !(myDef && open && !G.taking);
+  $('b-bito').hidden = !(G.act === ME && !G.over && G.def !== ME && G.table.length && (G.taking || !open));
+  $('b-xfer').hidden = !(myDef && selI !== null && me.hand[selI] && xferTo(ME, me.hand[selI]) >= 0);
+  drawBubbles();
+}
+// Переведення: захисник додає карту того ж номіналу, поки жодну карту не побито; повертає номер нового захисника або -1.
+function xferTo(seat, c) {
+  if (!cur || cur.mode !== 'transfer' || seat !== G.def || G.taking || !G.table.length || G.table.some(x => x.d) || c.v !== G.table[0].a.v) return -1;
+  const nd = nextActive(G.def); if (nd === G.def) return -1;
+  const t = G.p[nd]; if (t.out || t.hand.length < G.table.length + 1) return -1;
+  if (cur.fmt !== 'ffa') { const teams = new Set(G.table.map(x => G.p[x.by].team)); teams.add(G.p[seat].team); if (teams.has(t.team)) return -1; }
+  return nd;
+}
+function tapCard(i) {
+  if (!G || G.over) return;
+  if (G.act !== ME) { say(m('nturn')); return; }
+  if (G.def === ME) {
+    const c = G.p[ME].hand[i], op = G.table.map((x, k) => ({ x, k })).filter(o => !o.x.d), ok = op.filter(o => beats(o.x.a, c)), xf = xferTo(ME, c) >= 0;
+    if (xf && !ok.length) return doAct({ a: 'P', i });
+    if (!ok.length) { say(m('pick')); return; }
+    if (xf) { selI = i; render($('status').textContent); say(m('pickX')); return; }
+    if (op.length === 1 || ok.length === 1) return doAct({ a: 'D', i, s: ok[0].k });
+    selI = i; render($('status').textContent); say(m('pick')); return;
+  }
+  doAct({ a: 'T', i });
+}
+
+function tapSlot(s) { const i = selI; selI = null; if (i !== null) doAct({ a: 'D', i, s }); }
+$('b-bito').onclick = () => doAct({ a: 'B' });
+$('b-take').onclick = () => doAct({ a: 'K' });
+
+// ---------- автосортування руки (лише локально, стан кімнати не змінюється) ----------
+const SORT_KEY = 'durak_sort';
+let sortMode = 0;
+try { sortMode = Math.min(2, Math.max(0, parseInt(localStorage.getItem(SORT_KEY), 10) || 0)); } catch (e) {}
+const suitIx = c => SUITS.findIndex(x => x[0] === c.suit);
+function sortView(hand) {
+  const t = c => (G && c.suit === G.tSuit ? 1 : 0);
+  const cmp = [
+    (a, z) => t(a.c) - t(z.c) || suitIx(a.c) - suitIx(z.c) || a.c.v - z.c.v,
+    (a, z) => t(a.c) - t(z.c) || a.c.v - z.c.v,
+    (a, z) => a.c.v - z.c.v][sortMode];
+  return hand.map((c, i) => ({ c, i })).sort((a, z) => cmp(a, z) || a.i - z.i);
+}
+function sortLabel() { $('b-sort').textContent = m('sortL', m('sort' + sortMode)); }
+$('b-sort').onclick = () => {
+  sortMode = (sortMode + 1) % 3;
+  try { localStorage.setItem(SORT_KEY, String(sortMode)); } catch (e) {}
+  if (G) render($('status').textContent); else sortLabel();
+  say(m('sort' + sortMode));
+};
+
+// ---------- таймер очікування 60 с: лише для гравця, який вийшов або втратив зв'язок ----------
+const WAIT = 60000;
+let tm = null, tmTick = null;
+const seatConn = i => { const x = (RS.seats || {})[i]; return !x || x.connected !== false; };
+function showTimer() {
+  const el = $('timer');
+  if (!tm || !G || G.over) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false; el.textContent = m('tmr', G.p[tm.seat] ? G.p[tm.seat].name : '', Math.max(0, Math.ceil((tm.until - Date.now()) / 1000)));
+}
+function stopTimer(pubIt) {
+  const had = !!tm; tm = null; clearInterval(tmTick); tmTick = null; showTimer();
+  if (had && pubIt && ROOM && HOST && G) R.update(rref('state'), { timer: null });
+}
+function runTick() {
+  if (tmTick) return;
+  tmTick = setInterval(() => { showTimer(); if (ROOM && HOST && tm && Date.now() >= tm.until) expire(); }, 1000);
+}
+function checkTimer() {
+  if (!ROOM || !HOST || !G || G.over) { if (tm) stopTimer(false); return; }
+  const p = G.p[G.act], away = !!(p && p.uid && !p.bot && !p.sub && !seatConn(p.id));
+  if (!away) { if (tm) stopTimer(true); return; }
+  const key = [G.gid, G.rounds || 0, G.act, G.table.length, G.table.filter(x => x.d).length, G.taking ? 1 : 0].join(':');
+  if (tm && tm.key === key) return;
+  tm = { seat: p.id, key, until: Date.now() + WAIT };
+  say(m('tmrStart', p.name, 60), true); showTimer(); runTick();
+  R.update(rref('state'), { timer: { seat: tm.seat, left: WAIT, id: key } });
+}
+function expire() {
+  const t = tm; stopTimer(false);
+  if (!t || !G || G.over) return;
+  const p = G.p[t.seat]; if (!p || G.act !== p.id || seatConn(p.id)) return;
+  p.sub = true; G.notes.push(m('subBot', p.name));
+  const open = G.table.some(x => !x.d);
+  if (p.id === G.def) { if (open && !G.taking) return act(p.id, { a: 'K' }); }
+  else if (G.table.length && (G.taking || !open)) return act(p.id, { a: 'B' });
+  botMove();
+}
+function syncPresence() {
+  if (!HOST || !G || G.over) return;
+  G.p.forEach(p => { if (p.uid && p.sub && seatConn(p.id)) { p.sub = false; say(m('rtnM', p.name), true); } });
+  botTimer();
+}
+
+// ---------- звуки завершення партії (Web Audio API, без файлів) ----------
+let AC = null;
+function actx() { try { if (!AC) { const A = window.AudioContext || window.webkitAudioContext; if (A) AC = new A(); } return AC; } catch (e) { return null; } }
+function unlockAudio() { try { const a = actx(); if (a && a.state === 'suspended') a.resume().catch(() => {}); } catch (e) {} }
+['pointerdown', 'click', 'keydown', 'touchstart', 'touchend'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+function tone(a, out, f0, t, d, o) {
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f0, t);
+  if (o.f1) osc.frequency.exponentialRampToValueAtTime(o.f1, t + d);
+  if (o.vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = 5.5; lg.gain.value = o.vib; l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + d + 0.05); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol || 0.4, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  osc.connect(g); g.connect(out); osc.start(t); osc.stop(t + d + 0.05);
+}
+function endSound(res) {
+  try {
+    if (!sfxOn()) return; const a = actx(); if (!a) return;
+    if (a.state === 'suspended') a.resume().catch(() => {});
+    const out = a.createGain(); out.gain.value = 0.18; out.connect(a.destination);
+    const t = a.currentTime + 0.05;
+    if (res === 'win') [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(a, out, f, t + i * 0.11, 1.2 - i * 0.06, { type: 'triangle', vol: 0.35 }));
+    else if (res === 'lose') [349.23, 329.63, 311.13, 261.63].forEach((f, i) => tone(a, out, f, t + i * 0.5, i === 3 ? 1.3 : 0.55, { type: 'triangle', vol: 0.45, vib: 5, f1: f * (i === 3 ? 0.93 : 0.97) }));
+    else [523.25, 392].forEach((f, i) => tone(a, out, f, t + i * 0.22, 0.2, { type: 'sine', vol: 0.4 }));
+  } catch (e) {}
+}
+
+// ---------- звукові ефекти (Web Audio API, без файлів; враховують налаштування sfx із ClubCore.settings()) ----------
+const sfxOn = () => { try { return CC.settings().sfx !== false; } catch (e) { return true; } };
+function noiseBurst(a, out, t, d, f, q, vol) {
+  const n = Math.floor(a.sampleRate * d), buf = a.createBuffer(1, n, a.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = a.createBufferSource(), flt = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; flt.type = 'bandpass'; flt.frequency.value = f; flt.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(flt); flt.connect(g); g.connect(out); src.start(t);
+}
+function sfx(kind) {
+  try {
+    if (!sfxOn()) return;
+    const a = actx(); if (!a) return; if (a.state === 'suspended') a.resume().catch(() => {});
+    const out = a.createGain(); out.gain.value = 0.3; out.connect(a.destination); const t = a.currentTime + 0.01;
+    if (kind === 'play') { noiseBurst(a, out, t, 0.09, 1800, 0.9, 0.9); tone(a, out, 170, t, 0.08, { vol: 0.5, f1: 90 }); }
+    else if (kind === 'beat') { noiseBurst(a, out, t, 0.06, 2600, 1.2, 0.7); tone(a, out, 620, t + 0.03, 0.09, { type: 'triangle', vol: 0.3 }); tone(a, out, 930, t + 0.09, 0.12, { type: 'triangle', vol: 0.3 }); }
+    else if (kind === 'bito') { tone(a, out, 640, t, 0.28, { vol: 0.3, f1: 300 }); noiseBurst(a, out, t, 0.2, 1200, 0.6, 0.35); }
+    else if (kind === 'take') [0, 1, 2, 3, 4].forEach(i => { noiseBurst(a, out, t + i * 0.07, 0.07, 1500 - i * 150, 0.9, 0.7); tone(a, out, 200 - i * 12, t + i * 0.07, 0.06, { vol: 0.35 }); });
+    else if (kind === 'chat') { tone(a, out, 880, t, 0.3, { vol: 0.22 }); tone(a, out, 1320, t + 0.09, 0.34, { vol: 0.18 }); }
+  } catch (e) {}
+}
+// Звук визначається за зміною стану столу: працює однаково для локальної гри, хоста й клієнта кімнати.
+let snd = { gid: '', n: 0, d: 0 };
+function soundDiff() {
+  if (!G) return;
+  const n = G.table.length, d = G.table.filter(x => x.d).length;
+  if (snd.gid === G.gid) {
+    if (n > snd.n) sfx('play'); else if (d > snd.d) sfx('beat'); else if (n === 0 && snd.n > 0) sfx(G.lastTook ? 'take' : 'bito');
+  }
+  snd = { gid: G.gid, n, d };
+}
+
+// ---------- налаштування, мова, правила, гарячі клавіші ----------
+function applyLang() {
+  lang = CC.getLang(); CC.applyI18n(document); $('o-lng').value = lang; sortLabel(); showTimer();
+  Array.from(document.querySelectorAll('[data-aria]')).forEach(el => el.setAttribute('aria-label', m(el.dataset.aria)));
+  buildPhrases(); renderChat(); updateChatBtn(); if (!$('stats-modal').hidden) renderStats();
+  $('w-bots').hidden = $('o-fmt').value !== 'ffa';
+  if (G) render($('status').textContent);
+  if (ROOM) uiRoom();
+}
+$('o-lng').onchange = e => CC.setLang(e.target.value);
+CC.on('lang', applyLang);
+$('o-fmt').addEventListener('change', () => { $('w-bots').hidden = $('o-fmt').value !== 'ffa'; });
+['o-fmt', 'o-bots', 'o-deck', 'o-lv', 'o-mode'].forEach(id => $(id).addEventListener('change', resetSeries));
+$('b-start').onclick = () => start(false);
+$('b-again').onclick = () => { if (ROOM) toBetting(false); else start(true); };
+$('b-menu').onclick = () => {
+  if (ROOM) { leaveRoom(); return; }
+  clearTimeout(botT); resetSeries(); G = null; selI = null; $('game').hidden = true; $('setup').hidden = false; $('h-setup').focus();
+};
+
+// ---------- правила, стіл, гарячі клавіші: поведінку надає ClubCore.registerGameShortcuts ----------
+function getRulesText() { return X[CC.getLang()].rulesArr.join('\n'); }
+function getTableSummary() {
+  if (!G || !G.table.length) return m('empty');
+  return G.table.map(x => `${fc(x.a)}${teamL(G.p[x.by])}, ` + (x.d ? m('bb', fc(x.d)) : m('nb'))).join('. ') + '.';
+}
+CC.registerGameShortcuts({ getRulesText, getTableSummary, rulesPanelId: 'rules-panel', repeatBtnId: 'btn-repeat', rulesBtnId: 'btn-rules', tableBtnId: 'btn-table', closeRulesBtnId: 'btn-close-rules' });
+
+// ---------- навігація стрілками: ←/→ по колу, ↑/↓ між зонами ----------
+const lastI = {};
+document.addEventListener('keydown', e => {
+  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+  const ae = document.activeElement, zs = ['g-hand', 'g-acts', 'g-tbl'].map($), zi = zs.findIndex(z => z && z.contains(ae)); if (zi < 0) return;
+  const items = z => Array.from(z.querySelectorAll('button')).filter(x => x.offsetParent !== null);
+  const go = (z, i) => { const it = items(z); it.forEach(x => { x.tabIndex = -1; }); it[i].tabIndex = 0; it[i].focus(); lastI[z.id] = i; };
+  e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const it = items(zs[zi]); if (!it.length) return;
+    go(zs[zi], (it.indexOf(ae) + (e.key === 'ArrowRight' ? 1 : it.length - 1)) % it.length);
+  } else {
+    const st = e.key === 'ArrowDown' ? 1 : 2;
+    for (let k = 1; k <= 2; k++) { const z = zs[(zi + st * k) % 3], it = items(z); if (it.length) { go(z, Math.min(lastI[z.id] || 0, it.length - 1)); return; } }
+  }
+});
+
+// ---------- онлайн-кімнати rooms/durak/{code} ----------
+const R = CC.rtdb;
+let ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, paying = false, refunding = false, claimed = false, prevBets = {}, lastVer = null, MYHAND = [], overDone = null, presIdx = null;
+const rref = p => R.ref(R.db, 'rooms/durak/' + ROOM + (p ? '/' + p : ''));
+const L = (p, f) => unsub.push(R.onValue(rref(p), snap => f(snap.val())));
+const nick = () => (CC.profile && CC.profile.nickname) || 'Player';
+const cfgNow = () => ({ fmt: $('o-fmt').value, bots: +$('o-bots').value, deck: +$('o-deck').value, lv: $('o-lv').value, mode: $('o-mode').value });
+const balance = () => Math.min(1000, (CC.profile && CC.profile.gems) || 0);
+const humans = () => Object.values(RS.seats || {}).filter(x => x.uid);
+
+async function createRoom() {
+  if (!CC.user) { say(m('login')); return; }
+  UID = CC.user.uid;
+  const c = cfgNow(), k = c.fmt === 'ffa' ? c.bots + 1 : (c.fmt === '2x2' ? 4 : 6);
+  let n = c.deck, up = false; while (k * 6 >= n) { n = n === 24 ? 36 : 52; up = true; }
+  try {
+    const code = await CC.generateRoomCode('durak');
+    await R.set(R.ref(R.db, 'rooms/durak/' + code), { host: UID, phase: 'lobby', meta: { fmt: c.fmt, k, deck: n, lv: c.lv, mode: c.mode }, seats: { 0: { uid: UID, nick: nick(), connected: true } }, created: Date.now() });
+    enterRoom(code, true);
+    if (up) say(m('deckUp', n), true);
+  } catch (e) { say(m('noRoom')); }
+}
+async function joinRoom() {
+  const code = $('o-code').value.trim();
+  if (!CC.isValidRoomCode(code)) { say(m('codeBad')); return; }
+  if (!CC.user) { say(m('login')); return; }
+  UID = CC.user.uid;
+  try {
+    const r = (await R.get(R.ref(R.db, 'rooms/durak/' + code))).val();
+    const mine = !!r && Object.values(r.seats || {}).some(x => x && x.uid === UID);
+    if (!r || (r.phase !== 'lobby' && (!mine || r.host === UID))) { say(m('noRoom')); return; }
+    let ok = false;
+    await R.runTransaction(R.ref(R.db, 'rooms/durak/' + code + '/seats'), s => {
+      s = s || {}; ok = false;
+      if (Object.values(s).some(x => x.uid === UID)) { ok = true; return s; }
+      for (let i = 0; i < r.meta.k; i++) if (!s[i]) { s[i] = { uid: UID, nick: nick(), connected: true }; ok = true; break; }
+      return s;
+    });
+    if (!ok) { say(m('noRoom')); return; }
+    enterRoom(code, r.host === UID && r.phase === 'lobby');
+  } catch (e) { say(m('noRoom')); }
+}
+function enterRoom(code, host) {
+  ROOM = code; HOST = host; RS = {}; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; resetSeries();
+  $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true;
+  CHAT = []; chatSeen = {}; chatFirst = true; unread = 0; updateChatBtn();
+  L('chat', onChat);
+  L('phase', v => { RS.phase = v; onPhase(); });
+  L('meta', v => { RS.meta = v; uiRoom(); });
+  L('seats', v => {
+    const prev = RS.seats; RS.seats = v || {};
+    if (prev) Object.values(RS.seats).forEach(x => { if (x.uid && !Object.values(prev).some(y => y.uid === x.uid)) say(m('joined', x.nick)); });
+    uiRoom(); setupPresence(); syncPresence();
+  });
+  L('bets', v => { RS.bets = v || {}; uiBets(); });
+  L('state', v => { RS.state = v; if (!HOST && v) applyPublic(); });
+  L('hands/' + UID, v => { MYHAND = v || []; if (!HOST && RS.state) applyPublic(); });
+  L('shares', v => { RS.shares = v || {}; claim(); });
+  if (HOST) L('actions', v => onActions(v || {}));
+  $('h-room').focus();
+}
+function leaveLocal() {
+  disarmPresence(); stopTimer(false);
+  unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
+  ROOM = null; HOST = false; RS = {}; G = null; ME = 0; MYHAND = []; resetSeries();
+  CHAT = []; unread = 0; $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); updateChatBtn();
+  $('room').hidden = true; $('game').hidden = true; $('setup').hidden = false; $('h-setup').focus();
+}
+async function leaveRoom() {
+  try {
+    if (HOST) await R.set(rref(), null);
+    else if (RS.phase === 'lobby') await R.runTransaction(rref('seats'), s => { if (s) Object.keys(s).forEach(k => { if (s[k] && s[k].uid === UID) delete s[k]; }); return s; });
+    else if (presIdx != null) await R.set(R.ref(R.db, `rooms/durak/${ROOM}/seats/${presIdx}/connected`), false);
+  } catch (e) {}
+  leaveLocal();
+}
+const presRef = () => R.ref(R.db, `rooms/durak/${ROOM}/seats/${presIdx}/connected`);
+function armPresence() {
+  if (!ROOM || presIdx == null) return;
+  const r = presRef();
+  onDisconnect(r).set(false).then(() => R.set(r, true)).catch(() => {});
+}
+function setupPresence() {
+  if (presIdx != null) return;
+  const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID);
+  if (idx == null) return;
+  presIdx = idx;
+  unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
+}
+function disarmPresence() {
+  if (ROOM && presIdx != null) { try { onDisconnect(presRef()).cancel(); } catch (e) {} }
+  presIdx = null;
+}
+function onPhase() {
+  const ph = RS.phase;
+  if (ph == null) { if (RS.seen) leaveLocal(); return; }
+  RS.seen = true;
+  if (ph === 'betting') { startedG = false; paying = false; refunding = false; claimed = false; overDone = null; prevBets = {}; G = null; $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
+  if (ph === 'paying') payMine();
+  if (ph === 'aborted') abortMine();
+  if (ph === 'play') {
+    $('room').hidden = true;
+    if (HOST && !startedG) { startedG = true; start(series.seriesActive); }
+  }
+  uiRoom();
+}
+function uiRoom() {
+  if (!ROOM || !RS.meta) return;
+  const seats = RS.seats || {}, k = RS.meta.k, ph = RS.phase;
+  $('room-code').textContent = m('roomCode', ROOM, k) + ' ' + m('prm', ({ ffa: m('ffa'), '2x2': m('t22'), '3x3': m('t33') })[RS.meta.fmt], m(RS.meta.lv), RS.meta.deck, m(RS.meta.mode === 'transfer' ? 'modeXfer' : 'modeThrow'));
+  const ul = $('seats'); ul.innerHTML = '';
+  for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? x.nick + (x.bot ? ' (bot)' : '') : m('free')); ul.appendChild(li); }
+  $('host-ctl').hidden = !(HOST && ph === 'lobby');
+  $('betbox').hidden = !(ph === 'betting' || ph === 'paying');
+  $('room-msg').textContent = (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
+  $('l-bet').textContent = m('bet', balance());
+  uiBets();
+}
+function uiBets() {
+  if (!ROOM || !RS.meta) return;
+  const seats = RS.seats || {}, bets = RS.bets || {}, ul = $('bets'); ul.innerHTML = '';
+  let pot = 0;
+  humans().forEach(x => {
+    const b = bets[x.uid] || {}; if (b.confirmed) pot += b.amount | 0;
+    const li = document.createElement('li'); li.textContent = m('betNote', x.nick, b.amount | 0, b.confirmed ? m('conf') : m('notConf')); ul.appendChild(li);
+  });
+  $('pot').textContent = m('pot', pot);
+  if (RS.phase === 'betting') {
+    Object.keys(bets).forEach(u => {
+      const p = prevBets[u], b = bets[u];
+      if (!p || p.amount !== b.amount || p.confirmed !== b.confirmed) say(m('betNote', b.nickname, b.amount | 0, b.confirmed ? m('conf') : m('notConf')) + ' ' + m('pot', pot));
+    });
+    prevBets = JSON.parse(JSON.stringify(bets));
+    if (HOST && humans().length && humans().every(x => bets[x.uid] && bets[x.uid].confirmed)) R.set(rref('phase'), 'paying');
+  }
+  if (HOST && RS.phase === 'paying' && humans().length) {
+    if (humans().some(x => bets[x.uid] && bets[x.uid].failed)) R.set(rref('phase'), 'aborted');
+    else if (humans().every(x => bets[x.uid] && bets[x.uid].paid)) R.set(rref('phase'), 'play');
+  }
+}
+async function writeBet(confirmed) {
+  const a = Math.floor(+$('i-bet').value), bal = balance();
+  if (RS.phase !== 'betting') return;
+  if (!(a >= 1 && a <= bal)) { say(m('betBad', bal)); return; }
+  const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k].uid === UID); if (idx == null) return;
+  await R.set(rref('bets/' + UID), { nickname: nick(), team: RS.meta.fmt === 'ffa' ? +idx : +idx % 2, amount: a, confirmed });
+}
+async function payMine() {
+  const b = (RS.bets || {})[UID];
+  if (!b || !b.confirmed || b.paid || paying) return;
+  paying = true;
+  const ok = await CC.spendGems(b.amount | 0);
+  await R.update(rref('bets/' + UID), ok ? { paid: true } : { failed: true });
+}
+async function abortMine() {
+  const b = (RS.bets || {})[UID]; say(m('abort'));
+  if (!b || !b.paid || b.refunded || refunding) return;
+  refunding = true;
+  await R.update(rref('bets/' + UID), { refunded: true }); await CC.addGems(b.amount | 0);
+}
+async function fillBots() {
+  if (!HOST || RS.phase !== 'lobby') return;
+  await R.runTransaction(rref('seats'), s => { s = s || {}; for (let i = 0; i < RS.meta.k; i++) if (!s[i]) s[i] = { bot: true, nick: m('bot', i) }; return s; });
+}
+function toBetting(check) {
+  if (!HOST) { say(m('wait')); return; }
+  if (check && Object.keys(RS.seats || {}).length < RS.meta.k) { say(m('needSeats')); return; }
+  R.update(rref(), { phase: 'betting', bets: null, shares: null, claimed: null, payoutDone: null, state: null, hands: null, actions: null });
+}
+function pub(msg, isStart) {
+  if (!ROOM || !HOST || !G) return;
+  const hands = {}; G.p.forEach(p => { if (p.uid) hands[p.uid] = p.hand; });
+  R.update(rref(), { hands, state: {
+    names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), fin: G.fin,
+    trump: G.trump, deckN: G.deck.length, table: G.table.map(x => ({ a: x.a, d: x.d || null, by: x.by })), atk: G.atk, def: G.def, act: G.act,
+    taking: G.taking ? 1 : 0, tk: G.lastTook ? 1 : 0, over: G.over ? 1 : 0, result: G.result || null, msg, start: isStart ? 1 : 0, ver: Date.now() + Math.random(), gid: G.gid,
+    timer: tm ? { seat: tm.seat, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } });
+}
+function doAct(a) {
+  if (ROOM && !HOST) R.set(rref('actions/' + UID), { a: a.a, i: a.i == null ? -1 : a.i, s: a.s == null ? -1 : a.s, n: Date.now() + Math.random() });
+  else act(ME, a);
+}
+function onActions(all) {
+  if (!G || G.over) return;
+  Object.keys(all).forEach(u => {
+    const a = all[u]; if (!a || lastAct[u] === a.n) return;
+    lastAct[u] = a.n; const seat = G.p.findIndex(p => p.uid === u);
+    if (seat >= 0) act(seat, { a: a.a, i: a.i, s: a.s });
+  });
+}
+function applyPublic() {
+  const st = RS.state; if (HOST || !st || !RS.meta) return;
+  const me = Object.keys(RS.seats || {}).find(k => RS.seats[k].uid === UID); ME = me == null ? 0 : +me;
+  cur = { fmt: RS.meta.fmt, lv: RS.meta.lv, mode: RS.meta.mode || 'throw' };
+  G = { p: st.names.map((nm, i) => ({ id: i, name: nm, team: cur.fmt === 'ffa' ? i : i % 2, bot: !!st.bots[i], out: !!st.out[i], hand: i === ME ? MYHAND : new Array(st.cnt[i]).fill(0) })),
+    deck: new Array(st.deckN || 0).fill(0), trump: st.trump, tSuit: st.trump.suit, table: (st.table || []).map(x => ({ a: x.a, d: x.d || null, by: x.by })),
+    atk: st.atk, def: st.def, act: st.act, taking: !!st.taking, lastTook: !!st.tk, over: !!st.over, fin: st.fin || [], notes: [], result: st.result || null, gid: st.gid };
+  $('setup').hidden = true; $('room').hidden = true; $('game').hidden = false;
+  render(st.msg);
+  if (st.ver !== lastVer) { lastVer = st.ver; if (st.start) CC.greet('Дурак'); say(st.msg, !!st.start); }
+  const tt = st.timer;
+  if (tt && !G.over) {
+    if (!tm || tm.key !== tt.id) { tm = { seat: tt.seat, key: tt.id, until: Date.now() + tt.left }; runTick(); if (G.p[tt.seat]) say(m('tmrStart', G.p[tt.seat].name, 60), true); }
+    showTimer();
+  } else if (tm) stopTimer(false);
+  if (G.over && G.result && overDone !== st.gid) {
+    overDone = st.gid;
+    const me2 = G.p[ME], r = G.result, res = r.draw ? 'draw' : (cur.fmt === 'ffa' ? (me2.out ? 'win' : 'lose') : (me2.team === r.wt ? 'win' : 'lose'));
+    $('end').hidden = false; $('b-again').hidden = true; endSound(res); reward(res);
+  }
+}
+async function settleOnline() {
+  const bets = RS.bets || {}, paid = G.p.filter(p => p.uid && bets[p.uid] && bets[p.uid].paid);
+  if (!paid.length) return;
+  const pot = paid.reduce((t, p) => t + (bets[p.uid].amount | 0), 0), r = G.result, ffa = cur.fmt === 'ffa';
+  let shares = {};
+  const winners = r.draw ? [] : G.fin.filter(id => G.p[id].uid && bets[G.p[id].uid] && bets[G.p[id].uid].paid && (ffa || G.p[id].team === r.wt)).map(id => G.p[id].uid);
+  if (winners.length) shares = CC.splitPotByFinishOrder(pot, ffa ? [winners[0]] : winners);
+  else paid.forEach(p => { shares[p.uid] = bets[p.uid].amount | 0; });
+  const t = await R.runTransaction(rref('payoutDone'), v => v ? undefined : true);
+  if (t.committed) await R.set(rref('shares'), shares);
+}
+async function claim() {
+  const sh = RS.shares || {}, b = (RS.bets || {})[UID];
+  if (claimed || !b || !b.paid || !Object.keys(sh).length) return;
+  claimed = true;
+  const amt = sh[UID] | 0; addNet(amt - (b.amount | 0));
+  if (!amt) { say(m('payLose'), true); return; }
+  const t = await R.runTransaction(rref('claimed/' + UID), v => v ? undefined : true);
+  if (!t.committed) return;
+  await CC.addGems(amt);
+  say((RS.state && RS.state.result && RS.state.result.draw) ? m('payBack', amt) : m('payWin', amt), true);
+}
+$('b-create').onclick = createRoom; $('b-join').onclick = joinRoom; $('b-leave').onclick = leaveRoom;
+$('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
+$('b-bet').onclick = () => writeBet(true); $('i-bet').onchange = () => writeBet(false);
+if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid) { statsUid = uid; loadStats(); } if (ROOM) uiRoom(); });
+// ---------- швидкі фрази: бабли, емоційна озвучка, відповіді ботів ----------
+const PH = [[0.85, 0.92], [1.25, 1.08], [1.15, 1.05], [0.9, 0.82], [1.18, 1.12], [1.22, 1.0], [0.8, 0.88], [1.05, 1.1], [0.92, 0.95], [1.12, 1.0]].map(([p, r], i) => ({ id: i + 1, p, r }));
+const phText = id => m('p' + id);
+const VL = { uk: 'uk-UA', en: 'en-US', ru: 'ru-RU', de: 'de-DE' };
+function speakEmo(text, pitch, rate, botSeat) {
+  try {
+    const s = CC.settings(); if (s.voice === 'off' || !('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(clean(text)), shift = botSeat >= 0 ? (botSeat % 2 ? 0.22 : -0.18) : 0;
+    u.lang = VL[CC.getLang()]; u.pitch = Math.max(0.1, Math.min(2, pitch + shift)); u.rate = rate; u.volume = Math.max(0, Math.min(1, (s.vol == null ? 80 : s.vol) / 100));
+    const vi = CC.voiceInfo(), v = vi && vi.name ? speechSynthesis.getVoices().find(x => x.name === vi.name) : null; if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const BUB = {};
+function drawBubbles() {
+  Array.from(document.querySelectorAll('.bub')).forEach(x => x.remove());
+  Object.keys(BUB).forEach(k => {
+    if (BUB[k].until < Date.now()) { delete BUB[k]; return; }
+    const host = +k === ME ? $('me-tag') : document.querySelector(`#opps [data-seat="${k}"]`); if (!host) return;
+    const b = document.createElement('div'); b.className = 'bub'; b.setAttribute('aria-hidden', 'true'); b.textContent = BUB[k].text; host.appendChild(b);
+  });
+}
+function bubble(seat, text) { BUB[seat] = { text, until: Date.now() + 3200 }; drawBubbles(); setTimeout(drawBubbles, 3300); }
+function showPhrase(seat, id, bot) { const P = PH[id - 1]; if (!P) return; bubble(seat, phText(id)); speakEmo(phText(id), P.p, P.r, bot ? seat : -1); }
+let lastPhr = 0, lastBotPhr = 0;
+function sendPhrase(id) {
+  if (!G || Date.now() - lastPhr < 1500) return; lastPhr = Date.now();
+  if (ROOM) postChat({ q: id, seat: ME }); else { showPhrase(ME, id, false); botReply(ME, id); }
+}
+function botSay(seat, id, prob) {
+  if (!G || seat == null || seat < 0 || !G.p[seat] || !G.p[seat].bot || G.p[seat].out || Math.random() > (prob == null ? 1 : prob)) return;
+  if (ROOM) { if (HOST) postChat({ q: id, seat, bot: 1, nickname: G.p[seat].name }); } else setTimeout(() => showPhrase(seat, id, true), 500);
+}
+const REPLY = { 1: [9, 3], 2: [9, 4], 3: [10, 5], 4: [3, 8], 5: [1, 2], 6: [3, 5], 7: [9, 8], 8: [3, 10], 9: [10, 3], 10: [10] };
+const randBot = () => { const c = G ? G.p.filter(p => p.bot && !p.out) : []; return c.length ? c[Math.floor(Math.random() * c.length)].id : -1; };
+function botReply(from, id) {
+  if (!G || (ROOM && !HOST) || Date.now() - lastBotPhr < 2500 || Math.random() > 0.8) return;
+  const bots = G.p.filter(p => p.bot && !p.out && p.id !== from); if (!bots.length) return;
+  const bot = bots[Math.floor(Math.random() * bots.length)], r = REPLY[id], rid = r[Math.floor(Math.random() * r.length)];
+  lastBotPhr = Date.now() + 1500; setTimeout(() => botSay(bot.id, rid, 1), 900 + Math.random() * 900);
+}
+// Контекстні реакції ботів на події партії (викликаються лише на хості або в локальній грі).
+function reactBeat(seat, att, c) {
+  const p = G.p[seat];
+  if (p.bot && c.suit === G.tSuit && att.suit !== G.tSuit) botSay(seat, 6, 0.25);
+  else if (!p.bot && c.suit === G.tSuit && att.suit !== G.tSuit) botSay(randBot(), 3, 0.25);
+}
+function reactEnd(bito, d) {
+  const n = G.table.length + G.table.filter(x => x.d).length; G.lastTook = !bito;
+  if (!bito) { if (d.bot) botSay(d.id, 7, 0.6); else if (n >= 5) botSay(randBot(), Math.random() < 0.5 ? 1 : 2, 0.7); }
+  else botSay(G.p[G.atk] && G.p[G.atk].bot ? G.atk : -1, 8, 0.2);
+}
+function reactOver(res) { botSay(randBot(), res === 'win' ? 9 : 10, 0.8); }
+function buildPhrases() {
+  ['phr', 'chat-phr'].forEach(id => {
+    const box = $(id); box.innerHTML = '';
+    PH.forEach(P => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = phText(P.id); b.onclick = () => sendPhrase(P.id); box.appendChild(b); });
+  });
+}
+
+// ---------- текстовий чат кімнати rooms/durak/{code}/chat ----------
+let CHAT = [], chatSeen = {}, chatFirst = true, unread = 0;
+function postChat(o) {
+  if (!ROOM) return Promise.resolve();
+  const text = String(o.text || (o.q ? phText(o.q) : '')).slice(0, 200); if (!text) return Promise.resolve();
+  const rec = { uid: o.bot ? '' : UID, nickname: o.nickname || nick(), text, ts: Date.now(), seat: o.seat == null ? ME : o.seat };
+  if (o.q) rec.q = o.q; if (o.bot) rec.bot = 1;
+  return R.set(rref('chat/' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)), rec).catch(() => say(m('chatErr')));
+}
+function updateChatBtn() {
+  const b = $('btn-chat'); b.hidden = !ROOM;
+  const n = $('chat-n'); n.hidden = !unread; n.textContent = String(unread);
+  b.setAttribute('aria-label', m('chat') + (unread ? ', ' + m('chatUnread', unread) : ''));
+}
+function renderChat() {
+  const log = $('chat-log'); log.innerHTML = '';
+  CHAT.slice(-40).forEach(x => { const li = document.createElement('li'); li.textContent = `${x.nickname}: ${x.q ? phText(x.q) : x.text}`; log.appendChild(li); });
+  log.scrollTop = log.scrollHeight;
+}
+function onChat(v) {
+  v = v || {}; const keys = Object.keys(v).sort(); CHAT = keys.slice(-60).map(k => v[k]); renderChat();
+  keys.forEach(k => { if (chatSeen[k]) return; chatSeen[k] = 1; if (!chatFirst) handleMsg(v[k]); });
+  chatFirst = false;
+}
+function handleMsg(x) {
+  const mine = x.uid && x.uid === UID;
+  if (!mine && $('chat-panel').hidden) { unread++; updateChatBtn(); }
+  if (x.q) { if (PH[x.q - 1]) { showPhrase(+x.seat, x.q, !!x.bot); if (HOST && !x.bot) botReply(+x.seat, x.q); } return; }
+  if (mine) return;
+  sfx('chat'); say(`${x.nickname}. ${x.text}`, true);
+}
+function openChat() { $('chat-panel').hidden = false; $('btn-chat').setAttribute('aria-expanded', 'true'); unread = 0; updateChatBtn(); renderChat(); $('chat-in').focus(); }
+function closeChat() { if ($('chat-panel').hidden) return; $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); $('btn-chat').focus(); }
+$('btn-chat').onclick = () => { if ($('chat-panel').hidden) openChat(); else closeChat(); };
+$('chat-x').onclick = closeChat;
+$('chat-form').onsubmit = async e => { e.preventDefault(); const v = $('chat-in').value.trim(); $('chat-in').value = ''; if (v) await postChat({ text: v }); $('chat-in').focus(); };
+
+// ---------- статистика гравця в «Дураку» (локально й у users/{uid}/durakStats) ----------
+const EMPTY = () => ({ played: 0, wins: 0, losses: 0, draws: 0, streak: 0, best: 0, gems: 0, net: 0 });
+let ST = { bots: EMPTY(), online: EMPTY() }, statsUid = null, statsBack = null;
+const SK = () => 'durak_stats_' + ((CC.user && CC.user.uid) || 'guest');
+function loadStats() {
+  let v = null;
+  if (CC.user && CC.profile && CC.profile.durakStats) v = CC.profile.durakStats;
+  else { try { v = JSON.parse(localStorage.getItem(SK())); } catch (e) {} }
+  ST = { bots: Object.assign(EMPTY(), v && v.bots), online: Object.assign(EMPTY(), v && v.online) };
+}
+async function saveStats() {
+  try { localStorage.setItem(SK(), JSON.stringify(ST)); } catch (e) {}
+  if (CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/durakStats'), ST); } catch (e) {} }
+}
+function addResult(mode, res, gems, net) {
+  const s = ST[mode]; s.played++;
+  if (res === 'win') { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); } else { s.streak = 0; if (res === 'draw') s.draws++; else s.losses++; }
+  s.gems += gems | 0; s.net += net | 0; saveStats();
+}
+const addNet = n => { ST.online.net += n | 0; saveStats(); };
+const statLine = (name, s) => m('stSay', name, s.played, s.wins, s.losses, s.draws, s.streak, s.best, s.gems, s.net);
+function renderStats() {
+  const rows = [['stPlayed', 'played'], ['stWins', 'wins'], ['stLosses', 'losses'], ['stDraws', 'draws'], ['stStreak', 'streak'], ['stBest', 'best'], ['stGems', 'gems'], ['stNet', 'net']];
+  const t = document.createElement('table'), mk = (tag, txt, sc) => { const e = document.createElement(tag); e.textContent = txt; if (sc) e.scope = sc; return e; };
+  const hr = document.createElement('tr'); hr.append(mk('th', m('stM'), 'col'), mk('th', m('stBots'), 'col'), mk('th', m('stOnline'), 'col')); t.appendChild(hr);
+  rows.forEach(([k, f]) => { const r = document.createElement('tr'); r.append(mk('th', m(k), 'row'), mk('td', ST.bots[f]), mk('td', ST.online[f])); t.appendChild(r); });
+  $('stats-body').innerHTML = ''; $('stats-body').appendChild(t);
+}
+function openStats() {
+  statsBack = document.activeElement; renderStats(); $('stats-modal').hidden = false; $('stats-h').focus();
+  say(statLine(m('stBots'), ST.bots) + ' ' + statLine(m('stOnline'), ST.online));
+}
+function closeStats() { $('stats-modal').hidden = true; if (statsBack && statsBack.focus) statsBack.focus(); }
+$('btn-stats').onclick = () => { if ($('stats-modal').hidden) openStats(); else closeStats(); };
+$('stats-x').onclick = closeStats;
+$('stats-modal').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); $('stats-x').focus(); } });
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Escape') return;
+  if (!$('stats-modal').hidden) { e.preventDefault(); closeStats(); } else if (!$('chat-panel').hidden) { e.preventDefault(); closeChat(); }
+});
+$('b-xfer').onclick = () => { if (selI === null) return; const i = selI; selI = null; doAct({ a: 'P', i }); };
+statsUid = CC.user ? CC.user.uid : 'guest'; loadStats();
+
+applyLang();
+</script>
+</body>
+</html>
