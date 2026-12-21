@@ -1,0 +1,663 @@
+// club-core.js — спільний модуль клубу (index.html і games/*.html). Експортує window.ClubCore.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider,
+  signInWithPopup, sendPasswordResetEmail, RecaptchaVerifier, signInWithPhoneNumber, EmailAuthProvider, linkWithCredential, deleteUser
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getDatabase, ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB4mHG46ikX622-bHlQBv6JWB6yTC3D7qQ",
+  authDomain: "game-club-dev.firebaseapp.com",
+  databaseURL: "https://game-club-dev-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "game-club-dev",
+  storageBucket: "game-club-dev.firebasestorage.app",
+  messagingSenderId: "221162671687",
+  appId: "1:221162671687:web:0dcaacb8e5862f69acab62"
+};
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getDatabase(app);
+auth.languageCode = 'uk';
+
+const C = { user: null, profile: null, DAILY: [5, 10, 10, 15, 20, 30, 50], PROMO_LIMIT: 3 };
+const H = {};
+C.on = (e, f) => { (H[e] = H[e] || []).push(f); };
+const emit = (e, d) => (H[e] || []).forEach(f => { try { f(d); } catch (x) { console.error(x); } });
+
+// ---------- допоміжне ----------
+const DOMAIN = '@card-club.app';
+const hex = s => Array.from(new TextEncoder().encode(s)).map(b => b.toString(16).padStart(2, '0')).join('');
+const nickEmail = n => 'n' + hex(n.toLowerCase()) + DOMAIN;
+const phoneEmail = p => 'p' + p.replace(/\D/g, '') + DOMAIN;
+const cleanNick = v => { const n = String(v || '').replace(/\s+/g, ' ').trim(); return /^[\p{L}\p{N}_\- ]{2,12}$/u.test(n) ? n : ''; };
+function normPhone(v) {
+  let p = String(v || '').replace(/[\s()\-]/g, '');
+  if (/^0\d{9}$/.test(p)) p = '+38' + p; else if (/^380\d{9}$/.test(p)) p = '+' + p;
+  return /^\+\d{10,15}$/.test(p) ? p : '';
+}
+const idType = v => { const s = String(v || '').trim(); return s.includes('@') ? 'email' : (/^\+?[\d\s()\-]{9,}$/.test(s) ? 'phone' : 'nick'); };
+function today(off = 0) {
+  const d = new Date(); d.setDate(d.getDate() + off);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+C.today = today;
+const LI = { uk: 0, en: 1, ru: 2, de: 3 };
+const CM = {
+  smsOff: ['Вхід за телефоном зараз недоступний: у консолі Firebase не увімкнено SMS-провайдера. Скористайтеся нікнеймом, поштою або Google.', 'Phone sign-in is unavailable right now: the SMS provider is not enabled in the Firebase console. Use a nickname, email or Google.', 'Вход по телефону сейчас недоступен: в консоли Firebase не включён SMS-провайдер. Воспользуйтесь никнеймом, почтой или Google.', 'Die Anmeldung per Telefon ist derzeit nicht verfügbar: In der Firebase-Konsole ist kein SMS-Anbieter aktiviert. Nutzen Sie Spitzname, E-Mail oder Google.'],
+  eInUse: ['Такий акаунт уже існує.', 'This account already exists.', 'Такой аккаунт уже существует.', 'Dieses Konto existiert bereits.'],
+  eBadCred: ['Невірний логін або пароль.', 'Wrong login or password.', 'Неверный логин или пароль.', 'Falscher Login oder falsches Passwort.'],
+  eWeakPw: ['Пароль занадто простий: потрібно щонайменше 6 символів.', 'The password is too weak: at least 6 characters are required.', 'Пароль слишком простой: нужно не менее 6 символов.', 'Das Passwort ist zu schwach: mindestens 6 Zeichen erforderlich.'],
+  eEmail: ['Некоректна електронна пошта.', 'Invalid email address.', 'Некорректный адрес электронной почты.', 'Ungültige E-Mail-Adresse.'],
+  eMany: ['Забагато спроб. Зачекайте і спробуйте знову.', 'Too many attempts. Please wait and try again.', 'Слишком много попыток. Подождите и попробуйте снова.', 'Zu viele Versuche. Bitte warten und erneut versuchen.'],
+  eNet: ['Немає звʼязку з мережею.', 'No network connection.', 'Нет связи с сетью.', 'Keine Netzwerkverbindung.'],
+  ePopup: ['Вікно входу Google закрито.', 'The Google sign-in window was closed.', 'Окно входа Google закрыто.', 'Das Google-Anmeldefenster wurde geschlossen.'],
+  ePhone: ['Некоректний номер телефону.', 'Invalid phone number.', 'Некорректный номер телефона.', 'Ungültige Telefonnummer.'],
+  eCode: ['Невірний код із SMS.', 'Wrong SMS code.', 'Неверный код из SMS.', 'Falscher SMS-Code.'],
+  eExpired: ['Код із SMS прострочений. Запросіть новий.', 'The SMS code has expired. Request a new one.', 'Код из SMS просрочен. Запросите новый.', 'Der SMS-Code ist abgelaufen. Fordern Sie einen neuen an.'],
+  eExists: ['Акаунт із цією поштою вже існує з іншим способом входу.', 'An account with this email already exists with a different sign-in method.', 'Аккаунт с этой почтой уже существует с другим способом входа.', 'Ein Konto mit dieser E-Mail existiert bereits mit einer anderen Anmeldemethode.'],
+  ePerm: ['Немає доступу до бази. Перевірте правила Realtime Database.', 'No access to the database. Check the Realtime Database rules.', 'Нет доступа к базе. Проверьте правила Realtime Database.', 'Kein Zugriff auf die Datenbank. Prüfen Sie die Realtime-Database-Regeln.'],
+  eGeneric: ['Помилка: {0}', 'Error: {0}', 'Ошибка: {0}', 'Fehler: {0}'],
+  loginEmpty: ['Введіть логін і пароль.', 'Enter your login and password.', 'Введите логин и пароль.', 'Geben Sie Login und Passwort ein.'],
+  nickRule: ['Нікнейм має містити від 2 до 12 символів: літери, цифри, пробіл, підкреслення або дефіс.', 'The nickname must be 2 to 12 characters: letters, digits, space, underscore or hyphen.', 'Никнейм должен содержать от 2 до 12 символов: буквы, цифры, пробел, подчёркивание или дефис.', 'Der Spitzname muss 2 bis 12 Zeichen haben: Buchstaben, Ziffern, Leerzeichen, Unterstrich oder Bindestrich.'],
+  nickTaken: ['Цей нікнейм уже зайнятий.', 'This nickname is already taken.', 'Этот никнейм уже занят.', 'Dieser Spitzname ist bereits vergeben.'],
+  nickSaved: ['Нікнейм збережено: {0}', 'Nickname saved: {0}', 'Никнейм сохранён: {0}', 'Spitzname gespeichert: {0}'],
+  needLogin: ['Спочатку увійдіть в акаунт.', 'Sign in first.', 'Сначала войдите в аккаунт.', 'Melden Sie sich zuerst an.'],
+  pwShort: ['Пароль має містити щонайменше 6 символів.', 'The password must have at least 6 characters.', 'Пароль должен содержать не менее 6 символов.', 'Das Passwort muss mindestens 6 Zeichen haben.'],
+  phoneBad: ['Некоректний номер телефону. Приклад: +380501234567.', 'Invalid phone number. Example: +380501234567.', 'Некорректный номер телефона. Пример: +380501234567.', 'Ungültige Telefonnummer. Beispiel: +380501234567.'],
+  codeSent: ['Код надіслано на номер {0}. Введіть код із SMS.', 'The code was sent to {0}. Enter the code from the SMS.', 'Код отправлен на номер {0}. Введите код из SMS.', 'Der Code wurde an {0} gesendet. Geben Sie den Code aus der SMS ein.'],
+  needReq: ['Спочатку запросіть код: натисніть «Зареєструватися».', 'Request a code first: press “Register”.', 'Сначала запросите код: нажмите «Зарегистрироваться».', 'Fordern Sie zuerst einen Code an: Drücken Sie «Registrieren».'],
+  phoneOk: ['Телефон підтверджено. Акаунт готовий.', 'Phone confirmed. Your account is ready.', 'Телефон подтверждён. Аккаунт готов.', 'Telefon bestätigt. Ihr Konto ist bereit.'],
+  loginOk: ['Вхід виконано.', 'Signed in.', 'Вход выполнен.', 'Angemeldet.'],
+  regOk: ['Акаунт створено. Вам нараховано 50 алмазів.', 'Account created. You received 50 diamonds.', 'Аккаунт создан. Вам начислено 50 алмазов.', 'Konto erstellt. Sie haben 50 Diamanten erhalten.'],
+  logoutOk: ['Ви вийшли з акаунта.', 'You signed out.', 'Вы вышли из аккаунта.', 'Sie haben sich abgemeldet.'],
+  dailyOk: ['Щоденна нагорода: день {0}, плюс {1} алмазів.', 'Daily reward: day {0}, plus {1} diamonds.', 'Ежедневная награда: день {0}, плюс {1} алмазов.', 'Tägliche Belohnung: Tag {0}, plus {1} Diamanten.'],
+  dailyDone: ['Сьогоднішню нагороду вже отримано. Приходьте завтра!', 'Today’s reward has already been claimed. Come back tomorrow!', 'Сегодняшняя награда уже получена. Приходите завтра!', 'Die heutige Belohnung wurde schon abgeholt. Kommen Sie morgen wieder!'],
+  promoEmpty: ['Введіть промокод.', 'Enter a promo code.', 'Введите промокод.', 'Geben Sie einen Promocode ein.'],
+  promoLimit: ['Ліміт промокодів на сьогодні (3) вичерпано. Спробуйте завтра.', 'Today’s promo code limit (3) is used up. Try again tomorrow.', 'Лимит промокодов на сегодня (3) исчерпан. Попробуйте завтра.', 'Das Tageslimit für Promocodes (3) ist erreicht. Versuchen Sie es morgen.'],
+  promoNone: ['Такого промокоду не існує.', 'This promo code does not exist.', 'Такого промокода не существует.', 'Diesen Promocode gibt es nicht.'],
+  promoUsed: ['Ви вже активували цей промокод.', 'You have already activated this promo code.', 'Вы уже активировали этот промокод.', 'Sie haben diesen Promocode bereits aktiviert.'],
+  promoOver: ['Цей промокод уже вичерпано.', 'This promo code has run out.', 'Этот промокод уже исчерпан.', 'Dieser Promocode ist aufgebraucht.'],
+  promoOk: ['Промокод активовано! Плюс {0} алмазів.', 'Promo code activated! Plus {0} diamonds.', 'Промокод активирован! Плюс {0} алмазов.', 'Promocode aktiviert! Plus {0} Diamanten.'],
+  vM: ['Чоловічий голос диктора.', 'Male narrator voice.', 'Мужской голос диктора.', 'Männliche Sprecherstimme.'],
+  vF: ['Жіночий голос диктора.', 'Female narrator voice.', 'Женский голос диктора.', 'Weibliche Sprecherstimme.'],
+  vTest: ['Це перевірка голосу диктора.', 'This is a narrator voice test.', 'Это проверка голоса диктора.', 'Das ist ein Test der Sprecherstimme.']
+};
+const T = (k, ...a) => { const r = CM[k]; return r ? r[LI[C.getLang()] || 0].replace(/\{(\d)\}/g, (_, i) => a[i]) : String(k); };
+const SMS_OFF = ['auth/operation-not-allowed', 'auth/billing-not-enabled', 'auth/missing-client-identifier', 'auth/invalid-app-credential', 'auth/captcha-check-failed', 'auth/app-not-authorized'];
+function errMsg(e) {
+  const c = (e && e.code) || '';
+  if (SMS_OFF.includes(c)) return T('smsOff');
+  const m = {
+    'auth/email-already-in-use': 'eInUse', 'auth/invalid-credential': 'eBadCred', 'auth/wrong-password': 'eBadCred', 'auth/user-not-found': 'eBadCred',
+    'auth/invalid-login-credentials': 'eBadCred', 'auth/weak-password': 'eWeakPw', 'auth/invalid-email': 'eEmail', 'auth/too-many-requests': 'eMany',
+    'auth/network-request-failed': 'eNet', 'auth/popup-closed-by-user': 'ePopup', 'auth/invalid-phone-number': 'ePhone', 'auth/invalid-verification-code': 'eCode',
+    'auth/code-expired': 'eExpired', 'auth/account-exists-with-different-credential': 'eExists'
+  };
+  if (m[c]) return T(m[c]);
+  return String(e && e.message).includes('PERMISSION_DENIED') || c === 'PERMISSION_DENIED' ? T('ePerm') : T('eGeneric', c || (e && e.message) || '?');
+}
+// Повідомлення: рядок або масив [ключ, ...параметри] (локалізується на uk, en, ru, de).
+const ok = (m, extra) => { const message = Array.isArray(m) ? T(...m) : m; C.say(message); return Object.assign({ ok: true, message, code: Array.isArray(m) ? m[0] : '' }, extra); };
+const fail = m => { const message = Array.isArray(m) ? T(...m) : m; C.say(message); return { ok: false, message, code: Array.isArray(m) ? m[0] : '' }; };
+
+// ---------- спільні налаштування, колір столу, диктор ----------
+let S = { voice: 'f', color: '', theme: 'system', vol: 80, sfx: true, music: true, musicVol: 60 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('club_settings') || '{}')); } catch (e) {}
+function saveSettings() {
+  try { localStorage.setItem('club_settings', JSON.stringify(S)); } catch (e) {}
+  if (auth.currentUser) update(ref(db, 'users/' + auth.currentUser.uid + '/settings'), { voice: S.voice, color: S.color, theme: S.theme, vol: S.vol, sfx: S.sfx, music: S.music, musicVol: S.musicVol }).catch(() => {});
+}
+const THEME_KEYS = ['--bg', '--bg-d', '--border', '--mut', '--panel', '--box', '--sec'];
+// Колір столу завжди пишеться в --table-felt; палітру сторінки (--bg тощо) він перекриває лише в іграх, але не на головній (html[data-page]).
+function applyColor(hexColor) {
+  const root = document.documentElement.style, valid = /^#[0-9a-f]{6}$/i.test(hexColor || '');
+  if (valid) root.setProperty('--table-felt', hexColor); else root.removeProperty('--table-felt');
+  if (document.documentElement.dataset.page) return;
+  if (!valid) { THEME_KEYS.forEach(k => root.removeProperty(k)); return; }
+  const n = parseInt(hexColor.slice(1), 16);
+  let c = [n >> 16, (n >> 8) & 255, n & 255];
+  const lum = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+  if (lum > 0.45) c = c.map(v => Math.round(v * 0.45 / lum));
+  const mix = (k, t) => c.map(v => Math.round(v * k + t * (1 - k))).join(',');
+  root.setProperty('--bg', `rgb(${c.join(',')})`); root.setProperty('--bg-d', `rgb(${mix(0.45, 0)})`);
+  root.setProperty('--border', `rgb(${mix(0.45, 255)})`); root.setProperty('--mut', `rgb(${mix(0.25, 255)})`);
+  root.setProperty('--panel', `rgba(${mix(0.8, 0)},0.95)`); root.setProperty('--box', `rgba(${mix(0.4, 0)},0.8)`);
+  root.setProperty('--sec', `rgb(${mix(0.75, 0)})`);
+}
+C.COLORS = [['Зелений', '#064e3b'], ['Синій', '#0c4a6e'], ['Бордовий', '#7f1d1d'], ['Фіолетовий', '#4c1d95'], ['Сірий', '#1f2937'], ['Коричневий', '#78350f']];
+C.settings = () => Object.assign({}, S);
+C.setVoice = v => { S.voice = ['f', 'm', 'off'].includes(v) ? v : 'f'; saveSettings(); if (S.voice === 'off') { vQ = []; if ('speechSynthesis' in window) speechSynthesis.cancel(); } else C.say(T(S.voice === 'm' ? 'vM' : 'vF')); };
+C.setTableColor = c => { S.color = c || ''; applyColor(S.color); saveSettings(); };
+C.setSetting = (k, v) => {
+  if (k === 'vol' || k === 'musicVol') S[k] = Math.max(0, Math.min(100, Math.round(+v) || 0));
+  else if (k === 'sfx' || k === 'music') S[k] = !!v; else return false;
+  saveSettings(); return true;
+};
+// Інформація про голос, який реально буде використано (із доступних голосів speechSynthesis), і перевірка голосу.
+C.voiceInfo = () => {
+  if (!('speechSynthesis' in window)) return { supported: false, count: 0, name: '' };
+  const all = speechSynthesis.getVoices(), p = pickVoice(S.voice === 'm' ? 'm' : 'f');
+  return { supported: true, total: all.length, count: all.filter(v => v.lang.toLowerCase().startsWith(C.getLang())).length, name: p.v ? p.v.name : '', shifted: p.shift };
+};
+C.testVoice = () => { if (S.voice === 'off') return false; C.say(T('vTest')); return true; };
+
+let live = null, vQ = [], vBusy = false, greetUntil = 0, srT = null;
+function ensureLive() {
+  if (live) return live;
+  live = document.createElement('div'); live.id = 'club-live';
+  live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+  live.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;';
+  document.body.appendChild(live); return live;
+}
+function pickVoice(g) {
+  const all = speechSynthesis.getVoices(), uk = all.filter(v => v.lang.toLowerCase().startsWith(C.getLang())), ru = [];
+  const pool = uk.length ? uk : (ru.length ? ru : all);
+  const F = /female|woman|жіноч|lesya|леся|olena|polina|поліна|katya|anna|maria|milena|irina|svetlana|zira|hazel|susan|samantha|victoria|google українська/i;
+  const M = /\bmale\b|\bman\b|чолов|ostap|остап|pavel|dmitri|maxim|ivan|yuri|david|mark|james|george/i;
+  const hit = pool.find(v => g === 'f' ? F.test(v.name) : (!F.test(v.name) && M.test(v.name)));
+  return { v: hit || pool[0] || null, shift: !hit };
+}
+function vNext() {
+  const t = vQ.shift(); if (!t) { vBusy = false; return; }
+  vBusy = true;
+  try {
+    const g = S.voice === 'm' ? 'm' : 'f', p = pickVoice(g), u = new SpeechSynthesisUtterance(t);
+    u.lang = VOICE_LANG[C.getLang()]; u.rate = 1.05; u.volume = Math.max(0, Math.min(1, (S.vol == null ? 80 : S.vol) / 100));
+    if (p.v) { u.voice = p.v; u.lang = p.v.lang; }
+    if (p.shift) u.pitch = g === 'f' ? 1.25 : 0.7;
+    u.onend = u.onerror = vNext; speechSynthesis.speak(u);
+  } catch (e) { vBusy = false; }
+}
+// Повідомлення читається скрінрідером через aria-live="polite" із паузою 400 мс, а диктор (TTS) починає ще пізніше.
+C.say = (t, queued) => {
+  if (!t) return;
+  if (!queued) C.lastPhrase = t;
+  const el = ensureLive();
+  if (!queued) { el.textContent = ''; clearTimeout(srT); srT = setTimeout(() => { el.textContent = t; }, 400); }
+  if (S.voice === 'off' || !('speechSynthesis' in window)) return;
+  if (!queued && Date.now() > greetUntil) { vQ = []; speechSynthesis.cancel(); vBusy = false; }
+  vQ.push(t);
+  if (!vBusy) { vBusy = true; setTimeout(vNext, 900); }
+};
+const GREET = { uk: 'Раді вас вітати у грі {0}! Хочу побажати удачі!', en: 'Welcome to the game {0}! Good luck!', ru: 'Рады приветствовать вас в игре {0}! Желаю удачи!', de: 'Willkommen im Spiel {0}! Viel Glück!' };
+C.greet = game => { if (S.voice === 'off') return; C.say(GREET[C.getLang()].replace('{0}', game)); greetUntil = Date.now() + 9000; };
+
+// ---------- профіль у Realtime Database: users/{uid} ----------
+let pendingNick = '', unwatch = null;
+function guestGems() {
+  try {
+    if (localStorage.getItem('club_guest_done')) return 0;
+    const p = JSON.parse(localStorage.getItem('d10_profile') || 'null');
+    return p && p.gems > 0 ? Math.floor(p.gems) : 0;
+  } catch (e) { return 0; }
+}
+async function ensureProfile(user) {
+  const guest = guestGems(), r = ref(db, 'users/' + user.uid);
+  const contact = user.email && !user.email.endsWith(DOMAIN) ? user.email : (user.phoneNumber || '');
+  await runTransaction(r, cur => {
+    if (cur) {
+      if (!cur.guestMigrated && guest > 0) { cur.gems = (cur.gems || 0) + guest; cur.guestMigrated = true; }
+      return cur;
+    }
+    return {
+      nickname: pendingNick || '', contact, gems: 50 + guest, welcomeBonusClaimed: true, guestMigrated: guest > 0,
+      games: 0, wins: 0, draws: 0, losses: 0, streak: 0, createdAt: Date.now(),
+      dailyStreak: { day: 0, last: '' }, dailyPromos: { date: '', count: 0 }, settings: { voice: S.voice, color: S.color, theme: S.theme }
+    };
+  });
+  if (guest > 0) { try { localStorage.setItem('club_guest_done', '1'); } catch (e) {} }
+}
+function watch(uid) {
+  if (unwatch) unwatch();
+  unwatch = onValue(ref(db, 'users/' + uid), s => {
+    C.profile = s.val();
+    const st = C.profile && C.profile.settings;
+    if (st) {
+      S.voice = st.voice || S.voice; if (typeof st.color === 'string') { S.color = st.color; applyColor(S.color); }
+      if (typeof st.theme === 'string') S.theme = st.theme;
+      ['vol', 'musicVol'].forEach(k => { if (typeof st[k] === 'number') S[k] = st[k]; }); ['sfx', 'music'].forEach(k => { if (typeof st[k] === 'boolean') S[k] = st[k]; });
+      try { localStorage.setItem('club_settings', JSON.stringify(S)); } catch (e) {}
+    }
+    syncOwned(); applyTheme();
+    emit('profile', C.profile);
+  }, e => C.say(errMsg(e)));
+}
+async function ensurePromos() {
+  try { const a = await get(ref(db, 'promocodes')), b = a.exists() ? a : await get(ref(db, 'promos')); if (!b.exists()) await set(ref(db, 'promocodes/START100'), { gems: 100, limit: 0, used: 0 }); } catch (e) {}
+}
+async function claimNickname(uid, nick) {
+  const n = cleanNick(nick);
+  if (!n) return fail(['nickRule']);
+  let taken = false;
+  try {
+    const r = await runTransaction(ref(db, 'nicknames/' + hex(n.toLowerCase())), cur => { taken = !!cur && cur !== uid; return taken ? undefined : uid; });
+    if (!r.committed) return fail(['nickTaken']);
+    await update(ref(db, 'users/' + uid), { nickname: n });
+    return ok(['nickSaved', n]);
+  } catch (e) { return fail(errMsg(e)); }
+}
+C.setNickname = nick => auth.currentUser ? claimNickname(auth.currentUser.uid, nick) : Promise.resolve(fail(['needLogin']));
+
+// ---------- авторизація ----------
+let verifier = null, confirmation = null, pending = null;
+function resetVerifier() { try { if (verifier) verifier.clear(); } catch (e) {} verifier = null; const c = document.getElementById('recaptcha-container'); if (c) c.innerHTML = ''; }
+
+C.login = async (id, password) => {
+  const t = idType(id); let email;
+  if (!String(id || '').trim() || !password) return fail(['loginEmpty']);
+  if (t === 'email') email = id.trim().toLowerCase();
+  else if (t === 'phone') { const p = normPhone(id); if (!p) return fail(['ePhone']); email = phoneEmail(p); }
+  else { const n = cleanNick(id); if (!n) return fail(['eBadCred']); email = nickEmail(n); }
+  try { await signInWithEmailAndPassword(auth, email, password); return ok(['loginOk']); } catch (e) { return fail(errMsg(e)); }
+};
+C.register = async ({ nickname, contact, password }) => {
+  const nick = cleanNick(nickname), c = String(contact || '').trim();
+  if (!nick) return fail(['nickRule']);
+  if (!password || password.length < 6) return fail(['pwShort']);
+  const t = c ? idType(c) : 'nick';
+  if (t === 'phone') return phoneStart(nick, c, password);
+  const email = t === 'email' ? c.toLowerCase() : nickEmail(nick);
+  try {
+    pendingNick = nick;
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    await ensureProfile(cred.user);
+    const r = await claimNickname(cred.user.uid, nick);
+    if (!r.ok) { await set(ref(db, 'users/' + cred.user.uid), null).catch(() => {}); await deleteUser(cred.user).catch(() => {}); return r; }
+    return ok(['regOk']);
+  } catch (e) { return fail(e.code === 'auth/email-already-in-use' && t === 'nick' ? ['nickTaken'] : errMsg(e)); }
+  finally { pendingNick = ''; }
+};
+async function phoneStart(nick, phone, password) {
+  const ph = normPhone(phone);
+  if (!ph) return fail(['phoneBad']);
+  try {
+    if (!verifier) verifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+    confirmation = await signInWithPhoneNumber(auth, ph, verifier);
+    pending = { nick, ph, password };
+    return ok(['codeSent', ph], { needCode: true });
+  } catch (e) { resetVerifier(); return fail(errMsg(e)); }
+}
+C.phoneConfirm = async code => {
+  if (!confirmation || !pending) return fail(['needReq']);
+  try {
+    pendingNick = pending.nick;
+    const u = (await confirmation.confirm(String(code || '').trim())).user;
+    await ensureProfile(u);
+    try { await linkWithCredential(u, EmailAuthProvider.credential(phoneEmail(pending.ph), pending.password)); }
+    catch (e) { if (!/already|credential/.test(e.code || '')) throw e; }
+    const has = (await get(ref(db, 'users/' + u.uid + '/nickname'))).val();
+    if (!has) { const r = await claimNickname(u.uid, pending.nick); if (!r.ok) return r; }
+    confirmation = null; pending = null; resetVerifier();
+    return ok(['phoneOk']);
+  } catch (e) { return fail(errMsg(e)); }
+  finally { pendingNick = ''; }
+};
+// Вхід через Google: лише signInWithPopup (без signInWithRedirect).
+C.signInGoogle = async () => {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); return ok(['loginOk']); } catch (e) { return fail(e && e.code === 'auth/popup-blocked' ? gm('googlePopup') : errMsg(e)); }
+};
+// ---------- вхід через Google та відновлення пароля (результат без озвучення: каже сторінка через ClubCore.say) ----------
+const G4 = {
+  uk: { googleOk: 'Вхід через Google виконано.', googlePopup: 'Браузер заблокував спливаюче вікно. Дозвольте спливаючі вікна для сайту й спробуйте ще раз.', googleClosed: 'Вікно входу Google закрито.', googleExists: 'Акаунт із цією поштою вже існує з іншим способом входу.', googleFail: 'Не вдалося увійти через Google. Спробуйте ще раз.',
+    network: 'Немає звʼязку з мережею.', tooMany: 'Забагато спроб. Зачекайте і спробуйте знову.', resetEmpty: 'Вкажіть електронну пошту.', invalidEmail: 'Некоректна електронна пошта.',
+    resetSent: 'Якщо акаунт із такою поштою існує, автоматичне посилання для відновлення пароля вже надіслано. Перевірте також папку «Спам».', resetFail: 'Не вдалося надіслати лист. Спробуйте пізніше.' },
+  en: { googleOk: 'Signed in with Google.', googlePopup: 'The browser blocked the pop-up window. Allow pop-ups for this site and try again.', googleClosed: 'The Google sign-in window was closed.', googleExists: 'An account with this email already exists with a different sign-in method.', googleFail: 'Could not sign in with Google. Please try again.',
+    network: 'No network connection.', tooMany: 'Too many attempts. Please wait and try again.', resetEmpty: 'Enter your email address.', invalidEmail: 'Invalid email address.',
+    resetSent: 'If an account with this email exists, an automatic password reset link has already been sent. Please also check your Spam folder.', resetFail: 'Could not send the email. Please try again later.' },
+  ru: { googleOk: 'Вход через Google выполнен.', googlePopup: 'Браузер заблокировал всплывающее окно. Разрешите всплывающие окна для сайта и попробуйте ещё раз.', googleClosed: 'Окно входа Google закрыто.', googleExists: 'Аккаунт с этой почтой уже существует с другим способом входа.', googleFail: 'Не удалось войти через Google. Попробуйте ещё раз.',
+    network: 'Нет связи с сетью.', tooMany: 'Слишком много попыток. Подождите и попробуйте снова.', resetEmpty: 'Укажите адрес электронной почты.', invalidEmail: 'Некорректный адрес электронной почты.',
+    resetSent: 'Если аккаунт с такой почтой существует, автоматическая ссылка для восстановления пароля уже отправлена. Проверьте также папку «Спам».', resetFail: 'Не удалось отправить письмо. Попробуйте позже.' },
+  de: { googleOk: 'Mit Google angemeldet.', googlePopup: 'Der Browser hat das Pop-up-Fenster blockiert. Erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.', googleClosed: 'Das Google-Anmeldefenster wurde geschlossen.', googleExists: 'Ein Konto mit dieser E-Mail existiert bereits mit einer anderen Anmeldemethode.', googleFail: 'Anmeldung mit Google fehlgeschlagen. Bitte erneut versuchen.',
+    network: 'Keine Netzwerkverbindung.', tooMany: 'Zu viele Versuche. Bitte warten und erneut versuchen.', resetEmpty: 'Geben Sie Ihre E-Mail-Adresse ein.', invalidEmail: 'Ungültige E-Mail-Adresse.',
+    resetSent: 'Falls ein Konto mit dieser E-Mail existiert, wurde der automatische Link zum Zurücksetzen des Passworts bereits gesendet. Prüfen Sie auch den Spam-Ordner.', resetFail: 'Die E-Mail konnte nicht gesendet werden. Bitte später erneut versuchen.' }
+};
+const gm = k => (G4[C.getLang()] || G4.uk)[k];
+const gres = (okFlag, code, extra) => Object.assign({ ok: okFlag, code, message: gm(code) }, extra);
+function googleErr(e) {
+  const c = (e && e.code) || '';
+  if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return gres(false, 'googleClosed');
+  if (c === 'auth/popup-blocked') return gres(false, 'googlePopup');
+  if (c === 'auth/network-request-failed') return gres(false, 'network');
+  if (c === 'auth/too-many-requests') return gres(false, 'tooMany');
+  if (c === 'auth/account-exists-with-different-credential') return gres(false, 'googleExists');
+  return gres(false, 'googleFail');
+}
+// Початковий нікнейм із displayName (унікальність через nicknames/{hex}); якщо зайнятий, додається двозначне число.
+async function applyGoogleNick(user) {
+  if (!user || !user.providerData.some(p => p.providerId === 'google.com')) return;
+  if ((await get(ref(db, 'users/' + user.uid + '/nickname'))).val()) return;
+  const base = cleanNick(String(user.displayName || '').replace(/[^\p{L}\p{N}_\- ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim());
+  if (!base) return;
+  for (let i = 0; i < 6; i++) {
+    const cand = i === 0 ? base : cleanNick(base.slice(0, 10).trim() + (10 + Math.floor(Math.random() * 90)));
+    if (!cand) continue;
+    const r = await runTransaction(ref(db, 'nicknames/' + hex(cand.toLowerCase())), cur => (cur && cur !== user.uid) ? undefined : user.uid);
+    if (r.committed) { await update(ref(db, 'users/' + user.uid), { nickname: cand }); return; }
+  }
+}
+C.signInWithGoogle = async () => {
+  try {
+    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    try { await ensureProfile(cred.user); await applyGoogleNick(cred.user); } catch (e) {}
+    return gres(true, 'googleOk');
+  } catch (e) { return googleErr(e); }
+};
+C.resetPassword = async email => {
+  const addr = String(email || '').trim();
+  if (!addr) return gres(false, 'resetEmpty');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) return gres(false, 'invalidEmail');
+  auth.languageCode = C.getLang();
+  try { await sendPasswordResetEmail(auth, addr); return gres(true, 'resetSent'); }
+  catch (e) {
+    const c = (e && e.code) || '';
+    if (c === 'auth/user-not-found') return gres(true, 'resetSent');
+    if (c === 'auth/invalid-email') return gres(false, 'invalidEmail');
+    if (c === 'auth/network-request-failed') return gres(false, 'network');
+    if (c === 'auth/too-many-requests') return gres(false, 'tooMany');
+    return gres(false, 'resetFail');
+  }
+};
+C.logout = async () => { try { await signOut(auth); return ok(['logoutOk']); } catch (e) { return fail(errMsg(e)); } };
+
+onAuthStateChanged(auth, async user => {
+  C.user = user; themeAuthChanged(user);
+  if (user) {
+    try { await ensureProfile(user); await applyGoogleNick(user); } catch (e) { C.say(errMsg(e)); }
+    watch(user.uid); ensurePromos();
+  } else { if (unwatch) unwatch(); unwatch = null; C.profile = null; }
+  emit('auth', user);
+});
+
+// ---------- щоденна нагорода (7 днів поспіль) ----------
+C.dailyState = p => {
+  const d = (p && p.dailyStreak) || { day: 0, last: '' };
+  if (d.last === today()) return { done: true, day: d.day };
+  return { done: false, day: (d.last === today(-1) && d.day >= 1 && d.day < 7) ? d.day + 1 : 1 };
+};
+C.claimDaily = async () => {
+  if (!auth.currentUser) return fail(['needLogin']);
+  let res = null;
+  try {
+    await runTransaction(ref(db, 'users/' + auth.currentUser.uid), cur => {
+      res = null; if (!cur) return cur;
+      const st = C.dailyState(cur); if (st.done) return cur;
+      const g = C.DAILY[st.day - 1];
+      cur.gems = (cur.gems || 0) + g; cur.dailyStreak = { day: st.day, last: today() };
+      res = { day: st.day, gems: g }; return cur;
+    });
+  } catch (e) { return fail(errMsg(e)); }
+  return res ? ok(['dailyOk', res.day, res.gems], { reward: res }) : fail(['dailyDone']);
+};
+
+// ---------- промокоди: promocodes/{CODE} (старі коди з promos/{CODE} теж працюють), 3 спроби на день у users/{uid}/promoAttempts ----------
+C.promoCount = () => {
+  const p = C.profile || {};
+  return Math.max(p.promoAttempts && p.promoAttempts.date === today() ? p.promoAttempts.count : 0, p.dailyPromos && p.dailyPromos.date === today() ? p.dailyPromos.count : 0);
+};
+C.activatePromo = async raw => {
+  const uid = auth.currentUser && auth.currentUser.uid;
+  if (!uid) return fail(['needLogin']);
+  const code = String(raw || '').trim().toUpperCase().replace(/[.#$\[\]\/\s]/g, '');
+  if (!code) return fail(['promoEmpty']);
+  let allowed = false;
+  try {
+    await runTransaction(ref(db, `users/${uid}/promoAttempts`), cur => {
+      const d = cur && cur.date === today() ? cur : { date: today(), count: 0 };
+      allowed = d.count < C.PROMO_LIMIT; return allowed ? { date: d.date, count: d.count + 1 } : undefined;
+    });
+    if (!allowed) return fail(['promoLimit']);
+    let base = 'promocodes', p = (await get(ref(db, 'promocodes/' + code))).val();
+    if (!p) { base = 'promos'; p = (await get(ref(db, 'promos/' + code))).val(); }
+    if (!p) return fail(['promoNone']);
+    const mine = ref(db, `users/${uid}/promoUsed/${code}`);
+    if (!(await runTransaction(mine, v => v ? undefined : true)).committed) return fail(['promoUsed']);
+    const g = await runTransaction(ref(db, base + '/' + code), v => {
+      if (!v) return v; if (v.limit > 0 && (v.used || 0) >= v.limit) return undefined;
+      v.used = (v.used || 0) + 1; return v;
+    });
+    if (!g.committed) { await set(mine, null); return fail(['promoOver']); }
+    await C.addGems(p.gems | 0);
+    return ok(['promoOk', p.gems | 0]);
+  } catch (e) { return fail(errMsg(e)); }
+};
+
+// ---------- алмази та статистика для ігор ----------
+C.addGems = n => auth.currentUser ? runTransaction(ref(db, `users/${auth.currentUser.uid}/gems`), g => (g || 0) + (n | 0)) : Promise.reject(new Error('no-auth'));
+C.spendGems = async n => {
+  if (!auth.currentUser || !(n > 0)) return false;
+  let done = false;
+  await runTransaction(ref(db, `users/${auth.currentUser.uid}/gems`), g => { done = (g || 0) >= n; return done ? g - n : undefined; });
+  return done;
+};
+C.recordGame = result => {
+  if (!auth.currentUser) return Promise.resolve();
+  return runTransaction(ref(db, 'users/' + auth.currentUser.uid), cur => {
+    if (!cur) return cur;
+    cur.games = (cur.games || 0) + 1;
+    if (result === 'win') { cur.wins = (cur.wins || 0) + 1; cur.streak = (cur.streak || 0) + 1; }
+    else { cur.streak = 0; if (result === 'draw') cur.draws = (cur.draws || 0) + 1; else cur.losses = (cur.losses || 0) + 1; }
+    return cur;
+  });
+};
+
+// ---------- мова та переклади (uk, en, ru, de) ----------
+const LANGS = ['uk', 'en', 'ru', 'de'], VOICE_LANG = { uk: 'uk-UA', en: 'en-US', ru: 'ru-RU', de: 'de-DE' };
+let lang = 'uk';
+try { const sv = localStorage.getItem('club_lang'), br = String(navigator.language || 'uk').slice(0, 2); lang = LANGS.includes(sv) ? sv : (LANGS.includes(br) ? br : 'uk'); } catch (e) {}
+const DICT = {};
+C.getLang = () => lang;
+C.setLang = l => { if (!LANGS.includes(l)) return; lang = l; try { localStorage.setItem('club_lang', l); } catch (e) {} emit('lang', l); };
+C.addI18n = d => { LANGS.forEach(l => { DICT[l] = Object.assign(DICT[l] || {}, d[l] || {}); }); };
+C.raw = k => (DICT[lang] && DICT[lang][k] != null) ? DICT[lang][k] : (DICT.uk ? DICT.uk[k] : undefined);
+C.t = (k, ...a) => String(C.raw(k) != null ? C.raw(k) : k).replace(/\{(\d)\}/g, (_, i) => a[i]);
+C.applyI18n = (root = document) => { document.documentElement.lang = lang; root.querySelectorAll('[data-k]').forEach(e => { e.textContent = C.t(e.dataset.k); }); };
+const RN = {
+  uk: ['Двійка', 'Трійка', 'Четвірка', "П'ятірка", 'Шістка', 'Сімка', 'Вісімка', "Дев'ятка", 'Десятка', 'Валет', 'Дама', 'Король', 'Туз'],
+  en: ['Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Jack', 'Queen', 'King', 'Ace'],
+  ru: ['Двойка', 'Тройка', 'Четвёрка', 'Пятёрка', 'Шестёрка', 'Семёрка', 'Восьмёрка', 'Девятка', 'Десятка', 'Валет', 'Дама', 'Король', 'Туз'],
+  de: ['Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn', 'Bube', 'Dame', 'König', 'Ass']
+};
+const SN = { uk: ['черви', 'бубни', 'трефи', 'піки'], en: ['hearts', 'diamonds', 'clubs', 'spades'], ru: ['черви', 'бубны', 'трефы', 'пики'], de: ['Herz', 'Karo', 'Kreuz', 'Pik'] };
+const LET = { uk: ['В', 'Д', 'К', 'Т'], en: ['J', 'Q', 'K', 'A'], ru: ['В', 'Д', 'К', 'Т'], de: ['B', 'D', 'K', 'A'] };
+C.formatCard = (c, l = lang) => {
+  const r = RN[l][c.v - 2], sn = SN[l][['h', 'd', 'c', 's'].indexOf(c.suit)];
+  return l === 'en' ? `${r} of ${sn}` : (l === 'de' ? `${sn}-${r}` : `${r} ${sn}`);
+};
+C.rankLabel = (c, l = lang) => c.v <= 10 ? String(c.v) : LET[l][c.v - 11];
+
+// ---------- кімнати Realtime Database ----------
+C.rtdb = { db, ref, get, set, update, onValue, runTransaction };
+C.isValidRoomCode = code => /^\d{6}$/.test(String(code || ''));
+C.generateRoomCode = async (game = 'durak') => {
+  for (let i = 0; i < 25; i++) {
+    const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+    if (!(await get(ref(db, `rooms/${game}/${code}`))).exists()) return code;
+  }
+  return String(Date.now()).slice(-6);
+};
+// Банк ділиться за порядком виходу: ваги N…1, share = floor(pot * вага / сума ваг), залишок округлення — першому.
+C.splitPotByFinishOrder = (pot, uids) => {
+  const n = uids.length, out = {};
+  if (!n) return out;
+  const w = uids.map((_, i) => n - i), sum = w.reduce((a, b) => a + b, 0);
+  let used = 0;
+  uids.forEach((u, i) => { out[u] = Math.floor(pot * w[i] / sum); used += out[u]; });
+  out[uids[0]] += pot - used;
+  return out;
+};
+
+// ---------- гарячі клавіші та блок правил ----------
+C.repeat = () => { if (C.lastPhrase) C.say(C.lastPhrase); };
+C.registerGameShortcuts = o => {
+  const $ = id => document.getElementById(id), panel = $(o.rulesPanelId), rb = $(o.rulesBtnId), cb = $(o.closeRulesBtnId);
+  const setOpen = open => {
+    if (open) {
+      const t = o.getRulesText(), body = panel.querySelector('[data-rules-body]');
+      body.innerHTML = '';
+      String(Array.isArray(t) ? t.join('\n') : t).split('\n').filter(Boolean).forEach(x => { const p = document.createElement('p'); p.textContent = x; body.appendChild(p); });
+    }
+    panel.hidden = !open; rb.setAttribute('aria-expanded', String(open));
+    if (open) (panel.querySelector('[tabindex="-1"]') || cb).focus(); else rb.focus();
+  };
+  rb.addEventListener('click', () => setOpen(panel.hidden));
+  cb.addEventListener('click', () => setOpen(false));
+  $(o.repeatBtnId).addEventListener('click', () => C.repeat());
+  $(o.tableBtnId).addEventListener('click', () => C.say(o.getTableSummary()));
+  document.addEventListener('keydown', e => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+    if (e.code === 'Escape' && !panel.hidden) { e.preventDefault(); setOpen(false); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'KeyH') { e.preventDefault(); setOpen(panel.hidden); }
+    else if (e.code === 'KeyR') { e.preventDefault(); C.repeat(); }
+    else if (e.code === 'KeyT') { e.preventDefault(); C.say(o.getTableSummary()); }
+  });
+};
+
+
+// ---------- рівень, звання, короткий ID ----------
+C.levelInfo = p => {
+  p = p || {}; const xp = (p.games | 0) * 10 + (p.wins | 0) * 15; let L = 1;
+  while (xp >= 50 * (L + 1) * L) L++;
+  return { level: L, xp, cur: xp - 50 * L * (L - 1), need: 100 * L, rank: L >= 10 ? 'master' : (L >= 5 ? 'player' : 'novice') };
+};
+C.shortId = uid => String(uid || '').slice(0, 6).toUpperCase();
+
+// ---------- аватар: стиснення через canvas до 150×150 (WebP/JPEG, до ~25 КБ), users/{uid}/avatar + localStorage ----------
+C.compressAvatar = file => new Promise((res, rej) => {
+  if (!file || !/^image\//.test(file.type)) { rej(new Error('type')); return; }
+  const fr = new FileReader();
+  fr.onerror = () => rej(new Error('read'));
+  fr.onload = () => {
+    const img = new Image();
+    img.onerror = () => rej(new Error('image'));
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 150;
+      const x = cv.getContext('2d'), side = Math.min(img.width, img.height);
+      x.fillStyle = '#fff'; x.fillRect(0, 0, 150, 150);
+      x.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 150, 150);
+      let best = '';
+      for (const type of ['image/webp', 'image/jpeg']) {
+        for (let q = 0.92; q >= 0.4; q -= 0.1) {
+          const d = cv.toDataURL(type, q);
+          if (!d.startsWith('data:' + type)) break;
+          if (!best || d.length < best.length) best = d;
+          if (d.length * 0.75 <= 25000) { res(d); return; }
+        }
+      }
+      best ? res(best) : rej(new Error('encode'));
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+});
+const avKey = uid => 'club_avatar_' + uid;
+C.getAvatar = () => {
+  const u = auth.currentUser; if (!u) return '';
+  if (C.profile && C.profile.avatar) return C.profile.avatar;
+  try { return localStorage.getItem(avKey(u.uid)) || ''; } catch (e) { return ''; }
+};
+C.setAvatar = async dataUrl => {
+  const u = auth.currentUser; if (!u) return { ok: false, code: 'needLogin' };
+  if (!/^data:image\/(webp|jpeg|png);base64,/.test(dataUrl || '') || dataUrl.length > 60000) return { ok: false, code: 'badImage' };
+  try { localStorage.setItem(avKey(u.uid), dataUrl); } catch (e) {}
+  try { await update(ref(db, 'users/' + u.uid), { avatar: dataUrl }); } catch (e) { return { ok: false, code: 'saveFail', local: true }; }
+  emit('avatar', dataUrl); return { ok: true };
+};
+C.removeAvatar = async () => {
+  const u = auth.currentUser; if (!u) return { ok: false, code: 'needLogin' };
+  try { localStorage.removeItem(avKey(u.uid)); } catch (e) {}
+  try { await update(ref(db, 'users/' + u.uid), { avatar: null }); } catch (e) { return { ok: false, code: 'saveFail' }; }
+  emit('avatar', ''); return { ok: true };
+};
+
+// ---------- система тем: data-theme на <html>, купівля стилів, примірка ----------
+C.PALETTES = {
+  light: { bg: '#e6f0f6', bgd: '#f7fafc', border: '#b8cbd9', mut: '#4b5f73', panel: 'rgba(255,255,255,.97)', box: 'rgba(232,242,248,.95)', sec: '#dbe8f1', acc: '#14b8a6', txt: '#0f172a', dng: '#dc2626', btn: 'linear-gradient(135deg,#0d9488,#6d28d9)', btnTxt: '#ffffff', cardBd: '#c3d4e0', glow: 'rgba(13,148,136,.22)', nav: 'rgba(255,255,255,.93)', page: 'linear-gradient(160deg,#eaf3f8,#f4effd)', ok: '#15803d', link: '#0f766e' },
+  dark: { bg: '#0b1d1f', bgd: '#050f10', border: '#1f7a73', mut: '#9fd8d0', panel: 'rgba(10,32,34,.95)', box: 'rgba(4,16,18,.8)', sec: '#0f5f59', acc: '#34d399', txt: '#f1f5f9', dng: '#ef4444', btn: 'linear-gradient(135deg,#2dd4bf,#10b981)', btnTxt: '#04201c', cardBd: '#1c5c58', glow: 'rgba(45,212,191,.35)', nav: 'rgba(6,20,22,.93)', page: 'radial-gradient(circle at 20% 0%,#0f2f31,#06100f 60%)', ok: '#34d399', link: '#5eead4' },
+  sea: { bg: '#0a2a43', bgd: '#061a2c', border: '#c9a24b', mut: '#9ddbe8', panel: 'rgba(10,45,70,.95)', box: 'rgba(5,28,46,.8)', sec: '#0e5a75', acc: '#22d3ee', txt: '#eaf6fb', dng: '#f87171', btn: 'linear-gradient(135deg,#22d3ee,#0ea5b7)', btnTxt: '#032530', cardBd: '#c9a24b', glow: 'rgba(34,211,238,.35)', nav: 'rgba(6,26,44,.95)', page: 'linear-gradient(170deg,#0b3552,#061a2c)', ok: '#34d399', link: '#67e8f9' },
+  megapolis: { bg: '#08122b', bgd: '#040a1c', border: '#1b6fe0', mut: '#8fb8ff', panel: 'rgba(9,22,54,.95)', box: 'rgba(4,12,32,.82)', sec: '#12307a', acc: '#00e5ff', txt: '#e8f1ff', dng: '#ff4d6d', btn: 'linear-gradient(135deg,#00e5ff,#2979ff)', btnTxt: '#021027', cardBd: '#1b4fb3', glow: 'rgba(0,229,255,.4)', nav: 'rgba(4,10,28,.95)', page: 'radial-gradient(circle at 80% 0%,#12307a,#040a1c 55%)', ok: '#34d399', link: '#5ceaff' },
+  neon: { bg: '#1a0b33', bgd: '#0f051f', border: '#c026d3', mut: '#e0b4ff', panel: 'rgba(36,14,66,.95)', box: 'rgba(20,8,40,.82)', sec: '#5b1d9b', acc: '#f472b6', txt: '#fdf2ff', dng: '#fb7185', btn: 'linear-gradient(135deg,#ec4899,#a855f7)', btnTxt: '#ffffff', cardBd: '#9d2fc2', glow: 'rgba(236,72,153,.4)', nav: 'rgba(15,5,31,.95)', page: 'radial-gradient(circle at 10% 0%,#3b0f6b,#0f051f 60%)', ok: '#34d399', link: '#f0abfc' },
+  'vip-gold': { bg: '#14120c', bgd: '#0b0a06', border: '#c89d3c', mut: '#d9c48a', panel: 'rgba(28,24,14,.96)', box: 'rgba(18,15,8,.85)', sec: '#3a3017', acc: '#d4af37', txt: '#f6efd9', dng: '#ef4444', btn: 'linear-gradient(135deg,#d4af37,#a67c1e)', btnTxt: '#1a1405', cardBd: '#c89d3c', glow: 'rgba(212,175,55,.4)', nav: 'rgba(11,10,6,.96)', page: 'radial-gradient(circle at 70% 0%,#2a2210,#0b0a06 60%)', ok: '#e6c65c', link: '#e6c65c' }
+};
+C.THEMES = [
+  { id: 'system', free: true, price: 0, n: { uk: 'Як на телефоні / Авто', en: 'Like my phone / Auto', ru: 'Как на телефоне / Авто', de: 'Wie am Handy / Auto' } },
+  { id: 'light', free: true, price: 0, n: { uk: 'Світла', en: 'Light', ru: 'Светлая', de: 'Hell' } },
+  { id: 'dark', free: true, price: 0, n: { uk: 'Темна класична', en: 'Classic dark', ru: 'Тёмная классическая', de: 'Klassisch dunkel' } },
+  { id: 'sea', free: false, price: 50, n: { uk: 'Морський бриз', en: 'Sea breeze', ru: 'Морской бриз', de: 'Meeresbrise' } },
+  { id: 'megapolis', free: false, price: 80, n: { uk: 'Мегаполіс', en: 'Megapolis', ru: 'Мегаполис', de: 'Megapolis' } },
+  { id: 'neon', free: false, price: 120, n: { uk: 'Неон / Сутінки', en: 'Neon / Twilight', ru: 'Неон / Сумерки', de: 'Neon / Dämmerung' } },
+  { id: 'vip-gold', free: false, price: 150, n: { uk: 'VIP Золото', en: 'VIP Gold', ru: 'VIP Золото', de: 'VIP Gold' } }
+];
+const themeOf = id => C.THEMES.find(t => t.id === id);
+C.themeName = (id, l = C.getLang()) => { const t = themeOf(id); return t ? (t.n[l] || t.n.uk) : id; };
+let authReady = false, previewId = '', previewT = null;
+const OWN_KEY = 'club_owned_themes', UID_KEY = 'club_last_uid';
+const ownCache = () => { try { return JSON.parse(localStorage.getItem(OWN_KEY) || '{}'); } catch (e) { return {}; } };
+function ownMap() {
+  let uid = ''; try { uid = authReady ? (auth.currentUser ? auth.currentUser.uid : '') : (localStorage.getItem(UID_KEY) || ''); } catch (e) {}
+  if (!uid) return {};
+  return Object.assign({}, ownCache()[uid] || {}, (authReady && C.profile && C.profile.ownedThemes) || {});
+}
+function syncOwned() {
+  const u = auth.currentUser, srv = C.profile && C.profile.ownedThemes; if (!u || !srv) return;
+  const c = ownCache(); c[u.uid] = Object.assign(c[u.uid] || {}, srv);
+  try { localStorage.setItem(OWN_KEY, JSON.stringify(c)); } catch (e) {}
+}
+C.isThemeOwned = id => { const t = themeOf(id); return !!t && (t.free || !!ownMap()[id]); };
+C.ownedThemes = () => C.THEMES.filter(t => !t.free && ownMap()[t.id]).map(t => t.id);
+C.getTheme = () => C.isThemeOwned(S.theme) ? S.theme : 'system';
+C.getPreview = () => previewId;
+const prefersDark = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+C.resolveTheme = id => id === 'system' ? (prefersDark() ? 'dark' : 'light') : id;
+function applyTheme() {
+  const pref = previewId || C.getTheme(), res = C.resolveTheme(pref), r = document.documentElement;
+  r.setAttribute('data-theme', res); r.setAttribute('data-theme-pref', pref); r.style.colorScheme = res === 'light' ? 'light' : 'dark';
+  emit('theme', { pref, resolved: res, preview: !!previewId });
+}
+C.setTheme = id => {
+  const t = themeOf(id); if (!t) return { ok: false, code: 'unknown' };
+  if (!C.isThemeOwned(id)) return { ok: false, code: 'locked' };
+  S.theme = id; clearTimeout(previewT); if (previewId) { previewId = ''; emit('preview', { id: '', reason: 'apply' }); }
+  saveSettings(); applyTheme(); return { ok: true, code: 'applied', id };
+};
+C.previewTheme = id => {
+  if (!themeOf(id)) return { ok: false, code: 'unknown' };
+  clearTimeout(previewT); previewId = id; applyTheme();
+  const guest = !auth.currentUser;
+  if (guest) previewT = setTimeout(() => C.endPreview('timeout'), 10000);
+  emit('preview', { id, guest, ms: guest ? 10000 : 0 }); return { ok: true, code: 'preview', guest };
+};
+C.endPreview = reason => {
+  if (!previewId) return; clearTimeout(previewT); previewId = ''; applyTheme(); emit('preview', { id: '', reason: reason || 'end' });
+};
+C.buyTheme = async id => {
+  const t = themeOf(id); if (!t || t.free) return { ok: false, code: 'unknown' };
+  const u = auth.currentUser; if (!u) return { ok: false, code: 'login' };
+  if (C.isThemeOwned(id)) return Object.assign(C.setTheme(id), { code: 'owned' });
+  let paid = false;
+  try { paid = await C.spendGems(t.price); } catch (e) { return { ok: false, code: 'error' }; }
+  if (!paid) return { ok: false, code: 'gems', price: t.price };
+  try { await update(ref(db, `users/${u.uid}/ownedThemes`), { [id]: true }); }
+  catch (e) { try { await C.addGems(t.price); } catch (e2) {} return { ok: false, code: 'error' }; }
+  const c = ownCache(); c[u.uid] = Object.assign(c[u.uid] || {}, { [id]: true });
+  try { localStorage.setItem(OWN_KEY, JSON.stringify(c)); } catch (e) {}
+  const r = C.setTheme(id); return Object.assign(r, { code: 'bought', price: t.price });
+};
+function themeAuthChanged(user) {
+  authReady = true;
+  try { if (user) localStorage.setItem(UID_KEY, user.uid); else localStorage.removeItem(UID_KEY); } catch (e) {}
+  applyTheme();
+}
+function initTheme() {
+  const names = { bg: '--bg', bgd: '--bg-d', border: '--border', mut: '--mut', panel: '--panel', box: '--box', sec: '--sec', acc: '--acc', txt: '--txt', dng: '--dng', btn: '--btn', btnTxt: '--btn-txt', cardBd: '--card-bd', glow: '--glow', nav: '--nav', page: '--page', ok: '--ok', link: '--link' };
+  const st = document.createElement('style'); st.id = 'club-themes';
+  st.textContent = Object.entries(C.PALETTES).map(([id, p]) => `:root[data-theme="${id}"]{${Object.entries(names).map(([k, v]) => `${v}:${p[k]}`).join(';')}}`).join('\n');
+  document.head.appendChild(st);
+  if (window.matchMedia) {
+    const mq = matchMedia('(prefers-color-scheme: dark)'), on = () => { if ((previewId || C.getTheme()) === 'system') applyTheme(); };
+    if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
+  }
+  applyTheme();
+}
+
+applyColor(S.color); initTheme();
+C.auth = auth; C.db = db;
+window.ClubCore = C;
