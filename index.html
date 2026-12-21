@@ -124,6 +124,11 @@
   .fnav,.flang { display:flex; gap:4px; flex-wrap:wrap; align-items:center; } .fnav button,.flang button { background:transparent; color:var(--mut); border:1px solid transparent; border-radius:8px; min-height:40px; padding:4px 10px; cursor:pointer; }
   .fnav button[aria-current=page],.flang button[aria-pressed=true] { color:var(--acc); border-color:var(--acc); font-weight:700; } .fnav button:hover,.flang button:hover { background:var(--box); }
   @media (max-width:900px) { .home,.gwrap,.swrap { grid-template-columns:1fr; } .stats { grid-template-columns:repeat(2,1fr); } .days { grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); } .tab[aria-current=page]::after { bottom:0; } kbd.kb { display:none; } .gtools input[type=search] { width:100%; } }
+  @media (max-width:900px) {
+    .tabs { flex:0 0 100%; flex-wrap:nowrap; justify-content:space-evenly; gap:2px; overflow-x:auto; }
+    .tab { flex:none; padding-inline:4px; letter-spacing:normal; white-space:nowrap; }
+    .tab:focus-visible { outline-offset:-5px; }
+  }
   @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
 </style>
 </head>
