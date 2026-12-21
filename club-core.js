@@ -18,13 +18,11 @@ if (isLocal) {
   document.body.prepend(notice);
 }
 
-// Isolated Durak test server. Never use production or the shared emulator as fallback.
-const durakLab = location.origin === 'http://127.0.0.1:18080';
 const firebaseConfig = isLocal ? {
   apiKey: 'demo-game-club',
   authDomain: 'demo-game-club.firebaseapp.com',
   projectId: 'demo-game-club',
-  databaseURL: 'http://127.0.0.1:' + (durakLab ? 19042 : 9000) + '?ns=demo-game-club-default-rtdb'
+  databaseURL: 'http://127.0.0.1:9000?ns=demo-game-club-default-rtdb'
 } : {
   apiKey: "AIzaSyCiZ5a69IJl7x-joISiPQhHT2ugalF4tE0",
   authDomain: "card-club-81276.firebaseapp.com",
@@ -36,9 +34,9 @@ const firebaseConfig = isLocal ? {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-if (isLocal) connectAuthEmulator(auth, durakLab ? 'http://127.0.0.1:19099' : 'http://127.0.0.1:9099');
+if (isLocal) connectAuthEmulator(auth, 'http://127.0.0.1:9099');
 const db = getDatabase(app);
-if (isLocal) connectDatabaseEmulator(db, '127.0.0.1', durakLab ? 19042 : 9000);
+if (isLocal) connectDatabaseEmulator(db, '127.0.0.1', 9000);
 auth.languageCode = 'uk';
 
 const C = { user: null, profile: null, DAILY: [5, 10, 10, 15, 20, 30, 50], PROMO_LIMIT: 3 };
@@ -398,11 +396,6 @@ C.logout = async () => { try { await signOut(auth); return ok(['logoutOk']); } c
 onAuthStateChanged(auth, async user => {
   C.user = user; themeAuthChanged(user);
   if (user) {
-    if (durakLab) {
-      try { await C.durakCommand({ op: 'profile' }); } catch (e) { C.say(errMsg(e)); }
-      if (auth.currentUser?.uid !== user.uid) return;
-      watch(user.uid); emit('auth', user); return;
-    }
     try { await ensureProfile(user); await applyGoogleNick(user); } catch (e) { C.say(errMsg(e)); }
     watch(user.uid); ensurePromos();
   } else { if (unwatch) unwatch(); unwatch = null; C.profile = null; }
@@ -703,13 +696,4 @@ function initTheme() {
 
 applyColor(S.color); initTheme();
 C.auth = auth; C.db = db;
-if (durakLab) C.durakCommand = async input => {
-  const token = await auth.currentUser.getIdToken();
-  const response = await fetch('/command', {
-    method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(input)
-  });
-  if (!response.ok) throw Error('Local referee: ' + response.status);
-  return response.json();
-};
 window.ClubCore = C;

@@ -69,7 +69,6 @@
     <div class="row"><button type="button" id="btn-close-rules" data-k="close"></button></div>
   </section>
 
-  <div id="receipts" role="status" aria-atomic="true"></div>
   <div id="room-notice" role="status"></div>
   <section id="setup" aria-labelledby="h-setup">
     <h1 id="h-setup" tabindex="-1">Дурак</h1>
@@ -291,12 +290,6 @@ const RP = {
 };
 const roomMessages = {
   ru: {
-    cancel_lost: 'Партия отменена. Сервер не смог восстановить игру.',
-    cancel_closed: 'Ведущий закрыл комнату до начала партии.',
-    cancel_funds: 'Партия не началась. У одного из игроков недостаточно алмазов.',
-    notCharged: 'Ставка не списана.',
-    credited: 'Ставка возвращена. Зачислено алмазов: {0}.',
-    lockedStake: 'Ставка подтверждена. Изменить её уже нельзя.',
     restoring: 'Восстанавливаем подключение к партии…',
     roomRetry: 'Не удалось подключиться к комнате. Проверьте соединение и повторите попытку.',
     otherTab: 'Игра уже открыта в другой вкладке. Закройте её и обновите эту страницу.',
@@ -308,12 +301,6 @@ const roomMessages = {
     rejoined: 'Вы вернулись в игру.'
   },
   uk: {
-    cancel_lost: 'Партію скасовано. Сервер не зміг відновити гру.',
-    cancel_closed: 'Ведучий закрив кімнату до початку партії.',
-    cancel_funds: 'Партія не почалася. Одному з гравців бракує алмазів.',
-    notCharged: 'Ставку не списано.',
-    credited: 'Ставку повернуто. Зараховано алмазів: {0}.',
-    lockedStake: 'Ставку підтверджено. Змінити її вже не можна.',
     restoring: 'Відновлюємо з’єднання з грою…',
     roomRetry: 'Не вдалося підключитися до кімнати. Перевірте з’єднання та спробуйте ще раз.',
     otherTab: 'Гру вже відкрито в іншій вкладці. Закрийте її та оновіть цю сторінку.',
@@ -325,12 +312,6 @@ const roomMessages = {
     rejoined: 'Ви повернулися до гри.'
   },
   en: {
-    cancel_lost: 'Game cancelled. The server could not recover the game.',
-    cancel_closed: 'The host closed the room before play started.',
-    cancel_funds: 'The game could not start. A player had too few diamonds.',
-    notCharged: 'No stake was charged.',
-    credited: 'Stake refunded. Diamonds credited: {0}.',
-    lockedStake: 'Your stake is confirmed and cannot be changed.',
     restoring: 'Reconnecting to the game…',
     roomRetry: 'Could not connect to the room. Check your connection and try again.',
     otherTab: 'The game is open in another tab. Close it and reload this page.',
@@ -342,12 +323,6 @@ const roomMessages = {
     rejoined: 'You have rejoined the game.'
   },
   de: {
-    cancel_lost: 'Spiel abgebrochen. Der Server konnte das Spiel nicht wiederherstellen.',
-    cancel_closed: 'Der Gastgeber hat den Raum vor Spielbeginn geschlossen.',
-    cancel_funds: 'Das Spiel konnte nicht starten. Ein Spieler hatte zu wenige Diamanten.',
-    notCharged: 'Kein Einsatz wurde abgebucht.',
-    credited: 'Einsatz zurückerstattet. Gutgeschriebene Diamanten: {0}.',
-    lockedStake: 'Ihr Einsatz ist bestätigt und kann nicht mehr geändert werden.',
     restoring: 'Verbindung zum Spiel wird wiederhergestellt…',
     roomRetry: 'Verbindung zum Raum fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
     otherTab: 'Das Spiel ist in einem anderen Tab geöffnet. Schließen Sie diesen und laden Sie die Seite neu.',
@@ -741,7 +716,7 @@ function stopTimer(pubIt) {
 }
 function runTick() {
   if (tmTick) return;
-  tmTick = setInterval(() => { showTimer(); if (ROOM && dealer() && tm && Date.now() >= tm.until) expire(); }, 1000);
+  tmTick = setInterval(() => { showTimer(); if (ROOM && HOST && tm && Date.now() >= tm.until) expire(); }, 1000);
 }
 function checkTimer() {
   if (!ROOM || !HOST || !G || G.over) { if (tm) stopTimer(false); return; }
@@ -830,7 +805,7 @@ function soundDiff() {
 // ---------- налаштування, мова, правила, гарячі клавіші ----------
 function applyLang() {
   const changed = lang !== CC.getLang();
-  lang = CC.getLang(); CC.applyI18n(document); notice(noticeKey); renderReceipts(); $('o-lng').value = lang; sortLabel(); showTimer();
+  lang = CC.getLang(); CC.applyI18n(document); notice(noticeKey); $('o-lng').value = lang; sortLabel(); showTimer();
   Array.from(document.querySelectorAll('[data-aria]')).forEach(el => el.setAttribute('aria-label', m(el.dataset.aria)));
   buildPhrases(); renderChat(); updateChatBtn(); if (!$('stats-modal').hidden) renderStats();
   $('w-bots').hidden = $('o-fmt').value !== 'ffa';
@@ -880,42 +855,6 @@ document.addEventListener('keydown', e => {
 
 // ---------- онлайн-кімнати rooms/durak/{code} ----------
 const R = CC.rtdb;
-const serverGame = !!CC.durakCommand;
-const dealer = () => HOST && !serverGame;
-async function requestMove(op, params = {}) {
-  const session = RS;
-  try { return await CC.durakCommand({ op, code: ROOM, gid: RS.gid, ...params }); }
-  catch (e) { if (session === RS) notice('roomRetry'); }
-}
-
-let receipts = [], stopReceipts;
-function receiptText(r) {
-  if (r.reason) return m('cancel_' + r.reason) + ' ' + (r.refund ? m('credited', r.refund) : m('notCharged'));
-  return r.payout ? m(r.result === 'draw' ? 'payBack' : 'payWin', r.payout) : m('payLose');
-}
-function renderReceipts() {
-  $('receipts').textContent = receipts.map(receiptText).join(' ');
-}
-function watchReceipts(uid) {
-  if (stopReceipts) stopReceipts();
-  receipts = []; renderReceipts();
-  if (!uid) return;
-  const shown = new Set();
-  stopReceipts = R.onValue(R.ref(R.db, 'receipts/' + uid), snap => {
-    if (uid !== signedIn) return;
-    const fresh = Object.entries(snap.val() || {}).filter(([id, r]) => !r.seen && !shown.has(id));
-    if (!fresh.length) return;
-    receipts = fresh.map(([, r]) => r);
-    renderReceipts();
-    // The visible status is already an ARIA live region. Queue only the voice.
-    say($('receipts').textContent, true);
-    for (const [id] of fresh) {
-      shown.add(id);
-      R.set(R.ref(R.db, 'receipts/' + uid + '/' + id + '/seen'), true).catch(() => {});
-    }
-  });
-}
-
 let ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, paying = false, refunding = false, claimed = false, prevBets = {}, lastVer = null, MYHAND = [], overDone = null, presIdx = null;
 const rref = p => R.ref(R.db, 'rooms/durak/' + ROOM + (p ? '/' + p : ''));
 function L(p, f) {
@@ -1032,11 +971,6 @@ function createRoom() {
     const c = cfgNow(), k = c.fmt === 'ffa' ? c.bots + 1 : (c.fmt === '2x2' ? 4 : 6);
     let n = c.deck;
     while (k * 6 >= n) n = n === 24 ? 36 : 52;
-    if (serverGame) {
-      const { code } = await CC.durakCommand({ op: 'create', meta: { fmt: c.fmt, k, deck: n, lv: c.lv, mode: c.mode } });
-      if (n !== c.deck) say(m('deckUp', n), true);
-      return { code, host: true };
-    }
     const code = await CC.generateRoomCode('durak');
     if (CC.auth.currentUser?.uid !== uid || suspended || G) return;
     await R.set(R.ref(R.db, 'rooms/durak/' + code), { host: uid, phase: 'lobby', meta: { fmt: c.fmt, k, deck: n, lv: c.lv, mode: c.mode }, seats: { 0: { uid, nick: nick(), connected: true } }, created: Date.now() });
@@ -1057,7 +991,7 @@ function joinRoom(savedCode) {
     const reject = key => { forgetRoom(code, uid); notice(key); };
     if (!phase || !host || (savedCode && !mine)) return reject('noRoom');
     if (phase === 'over') return reject('gameOver');
-    if (!serverGame && host === uid && phase === 'play') return reject('hostLost');
+    if (host === uid && phase === 'play') return reject('hostLost');
     if (phase === 'play') {
       if (!mine) return reject('noRoom');
       const [gid, over] = await Promise.all([read('state/gid'), read('state/over')]);
@@ -1065,12 +999,7 @@ function joinRoom(savedCode) {
       if (!online) throw new Error('offline');
       if (over) return reject('gameOver');
       if (!gid) throw new Error('pending state');
-      return { code, host: serverGame && host === uid, gid };
-    }
-    if (serverGame && phase === 'aborted') return reject('gameOver');
-    if (serverGame && !savedCode && (phase === 'lobby' || (mine && phase === 'betting'))) {
-      const entry = await CC.durakCommand({ op: 'join', code });
-      return { code, host: entry.host };
+      return { code, host: false, gid };
     }
     if (savedCode) { $('o-code').value = code; notice(''); return; }
     if (phase !== 'lobby' && !(mine && phase === 'betting' && host !== uid)) { notice('noRoom'); return; }
@@ -1096,10 +1025,9 @@ function enterRoom(code, host, resumeGid) {
   rememberRoom();
   $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true;
   CHAT = []; chatSeen = {}; chatFirst = true; unread = 0; updateChatBtn();
-  if (serverGame) L('gid', v => { RS.gid = v; });
   L('chat', onChat);
   L('phase', v => { RS.phase = v; onPhase(); });
-  L('meta', v => { RS.meta = v; uiRoom(); if (!dealer() && RS.state) applyPublic(); });
+  L('meta', v => { RS.meta = v; uiRoom(); if (!HOST && RS.state) applyPublic(); });
   L('seats', v => {
     const prev = RS.seats; RS.seats = v || {};
     if (RS.leaving) return;
@@ -1107,13 +1035,13 @@ function enterRoom(code, host, resumeGid) {
       leaveLocal(); notice('noRoom'); return;
     }
     if (prev) Object.values(RS.seats).forEach(x => { if (x.uid && !Object.values(prev).some(y => y.uid === x.uid)) say(m('joined', x.nick)); });
-    uiRoom(); setupPresence(); if (!serverGame) syncPresence(); if (!dealer() && RS.state) applyPublic();
+    uiRoom(); setupPresence(); syncPresence(); if (!HOST && RS.state) applyPublic();
   });
   L('bets', v => { RS.bets = v || {}; uiBets(); if (RS.shares) claim(); });
-  L('state', v => { RS.state = v; if (!dealer() && v) applyPublic(); });
-  L('hands/' + UID, v => { MYHAND = v || []; RS.handReady = true; if (!dealer() && RS.state) applyPublic(); });
-  if (!serverGame) L('shares', v => { RS.shares = v || {}; claim(); });
-  if (dealer()) L('actions', v => onActions(v || {}));
+  L('state', v => { RS.state = v; if (!HOST && v) applyPublic(); });
+  L('hands/' + UID, v => { MYHAND = v || []; RS.handReady = true; if (!HOST && RS.state) applyPublic(); });
+  L('shares', v => { RS.shares = v || {}; claim(); });
+  if (HOST) L('actions', v => onActions(v || {}));
   if (!resumeGid) $('h-room').focus();
 }
 function leaveLocal(preserve = false) {
@@ -1134,8 +1062,7 @@ function leaveLocal(preserve = false) {
 async function leaveRoom() {
   const session = RS; session.leaving = true;
   try {
-    if (serverGame) await requestMove('leave');
-    else if (HOST) await R.set(rref(), null);
+    if (HOST) await R.set(rref(), null);
     else if (RS.phase === 'lobby') await R.runTransaction(rref('seats'), s => { if (s) Object.keys(s).forEach(k => { if (s[k] && s[k].uid === UID) delete s[k]; }); return s; });
     else if (presIdx != null) await R.set(R.ref(R.db, `rooms/durak/${ROOM}/seats/${presIdx}/connected`), false);
   } catch (e) {}
@@ -1174,16 +1101,13 @@ function onPhase() {
   if (ph === 'over' || ph === 'aborted') forgetRoom(ROOM, UID);
   if (ph !== 'play' && noticeKey !== 'noStorage') notice('');
   if (ph === 'betting') { startedG = false; paying = false; refunding = false; claimed = false; overDone = null; prevBets = {}; G = null; $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
-  if (!serverGame && ph === 'paying') payMine();
-  if (ph === 'aborted') {
-    if (serverGame) { leaveLocal(); return; }
-    abortMine();
-  }
+  if (ph === 'paying') payMine();
+  if (ph === 'aborted') abortMine();
   if (ph === 'play') {
     rememberRoom();
-    if (!dealer() && RS.state) applyPublic();
+    if (!HOST && RS.state) applyPublic();
     $('room').hidden = true;
-    if (dealer() && !startedG) { startedG = true; start(series.seriesActive); }
+    if (HOST && !startedG) { startedG = true; start(series.seriesActive); }
   }
   uiRoom();
 }
@@ -1208,20 +1132,15 @@ function uiBets() {
     const li = document.createElement('li'); li.textContent = m('betNote', x.nick, b.amount | 0, b.confirmed ? m('conf') : m('notConf')); ul.appendChild(li);
   });
   $('pot').textContent = m('pot', pot);
-  if (serverGame) {
-    const locked = !!bets[UID]?.confirmed;
-    $('i-bet').disabled = $('b-bet').disabled = locked;
-    if (locked) $('room-msg').textContent = m('lockedStake');
-  }
   if (RS.phase === 'betting') {
     Object.keys(bets).forEach(u => {
       const p = prevBets[u], b = bets[u];
       if (!p || p.amount !== b.amount || p.confirmed !== b.confirmed) say(m('betNote', b.nickname, b.amount | 0, b.confirmed ? m('conf') : m('notConf')) + ' ' + m('pot', pot));
     });
     prevBets = JSON.parse(JSON.stringify(bets));
-    if (dealer() && humans().length && humans().every(x => bets[x.uid] && bets[x.uid].confirmed)) R.set(rref('phase'), 'paying');
+    if (HOST && humans().length && humans().every(x => bets[x.uid] && bets[x.uid].confirmed)) R.set(rref('phase'), 'paying');
   }
-  if (dealer() && RS.phase === 'paying' && humans().length) {
+  if (HOST && RS.phase === 'paying' && humans().length) {
     if (humans().some(x => bets[x.uid] && bets[x.uid].failed)) R.set(rref('phase'), 'aborted');
     else if (humans().every(x => bets[x.uid] && bets[x.uid].paid)) R.set(rref('phase'), 'play');
   }
@@ -1230,10 +1149,6 @@ async function writeBet(confirmed) {
   const a = Math.floor(+$('i-bet').value), bal = balance();
   if (RS.phase !== 'betting') return;
   if (!(a >= 1 && a <= bal)) { say(m('betBad', bal)); return; }
-  if (serverGame) {
-    if (confirmed) await requestMove('bet', { amount: a });
-    return;
-  }
   const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k].uid === UID); if (idx == null) return;
   await R.set(rref('bets/' + UID), { nickname: nick(), team: RS.meta.fmt === 'ffa' ? +idx : +idx % 2, amount: a, confirmed });
 }
@@ -1253,13 +1168,11 @@ async function abortMine() {
 }
 async function fillBots() {
   if (!HOST || RS.phase !== 'lobby') return;
-  if (serverGame) return requestMove('fill');
   await R.runTransaction(rref('seats'), s => { s = s || {}; for (let i = 0; i < RS.meta.k; i++) if (!s[i]) s[i] = { bot: true, nick: m('bot', i) }; return s; });
 }
 function toBetting(check) {
   if (!HOST) { say(m('wait')); return; }
   if (check && Object.keys(RS.seats || {}).length < RS.meta.k) { say(m('needSeats')); return; }
-  if (serverGame) return requestMove('open');
   R.update(rref(), { phase: 'betting', bets: null, shares: null, claimed: null, payoutDone: null, state: null, hands: null, actions: null });
 }
 function pub(events, isStart) {
@@ -1272,7 +1185,6 @@ function pub(events, isStart) {
     timer: tm ? { seat: tm.seat, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } });
 }
 function doAct(a) {
-  if (serverGame && ROOM) return requestMove('move', { action: a, ver: RS.state.ver, gid: G.gid });
   if (ROOM && !HOST) R.set(rref('actions/' + UID), { a: a.a, i: a.i == null ? -1 : a.i, s: a.s == null ? -1 : a.s, n: Date.now() + Math.random() });
   else act(ME, a);
 }
@@ -1285,7 +1197,7 @@ function onActions(all) {
   });
 }
 function applyPublic() {
-  const st = RS.state; if (dealer() || !st || !RS.meta || !st.names || !st.trump) return;
+  const st = RS.state; if (HOST || !st || !RS.meta || !st.names || !st.trump) return;
   if (RS.resumeGid) {
     if (!RS.handReady || !RS.phase) return;
     if (st.gid !== RS.resumeGid || st.over) { leaveLocal(); notice('gameOver'); return; }
@@ -1310,14 +1222,14 @@ function applyPublic() {
   }
   const tt = st.timer;
   if (tt && !G.over) {
-    if (!tm || tm.key !== tt.id) { tm = { seat: tt.seat, key: tt.id, until: tt.until || Date.now() + tt.left }; runTick(); if (G.p[tt.seat]) say(m('tmrStart', playerName(G.p[tt.seat]), 60), true); }
+    if (!tm || tm.key !== tt.id) { tm = { seat: tt.seat, key: tt.id, until: Date.now() + tt.left }; runTick(); if (G.p[tt.seat]) say(m('tmrStart', playerName(G.p[tt.seat]), 60), true); }
     showTimer();
   } else if (tm) stopTimer(false);
   if (G.over && G.result && overDone !== st.gid) {
     overDone = st.gid;
     const res = myResult();
-    $('end').hidden = false; $('b-again').hidden = !HOST; endSound(res);
-    if (!serverGame) reward(res);
+    $('end').hidden = false; $('b-again').hidden = true; endSound(res);
+    reward(res);
   }
 }
 async function settleOnline() {
@@ -1347,7 +1259,7 @@ async function claim() {
 $('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom(); $('b-leave').onclick = leaveRoom;
 $('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
 $('b-bet').onclick = () => writeBet(true); $('i-bet').onchange = () => writeBet(false);
-if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (serverGame || statsUid !== uid) { statsUid = uid; loadStats(); } if (ROOM) uiRoom(); });
+if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid) { statsUid = uid; loadStats(); } if (ROOM) uiRoom(); });
 // ---------- швидкі фрази: бабли, емоційна озвучка, відповіді ботів ----------
 const PH = [[0.85, 0.92], [1.25, 1.08], [1.15, 1.05], [0.9, 0.82], [1.18, 1.12], [1.22, 1.0], [0.8, 0.88], [1.05, 1.1], [0.92, 0.95], [1.12, 1.0]].map(([p, r], i) => ({ id: i + 1, p, r }));
 const phText = id => m('p' + id);
@@ -1435,7 +1347,7 @@ function onChat(v) {
 function handleMsg(x) {
   const mine = x.uid && x.uid === UID;
   if (!mine && $('chat-panel').hidden) { unread++; updateChatBtn(); }
-  if (x.q) { if (PH[x.q - 1]) { showPhrase(+x.seat, x.q, !!x.bot); if (dealer() && !x.bot) botReply(+x.seat, x.q); } return; }
+  if (x.q) { if (PH[x.q - 1]) { showPhrase(+x.seat, x.q, !!x.bot); if (HOST && !x.bot) botReply(+x.seat, x.q); } return; }
   if (mine) return;
   sfx('chat'); say(`${x.nickname}. ${x.text}`, true);
 }
@@ -1457,7 +1369,7 @@ function loadStats() {
 }
 async function saveStats() {
   try { localStorage.setItem(SK(), JSON.stringify(ST)); } catch (e) {}
-  if (!serverGame && CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/durakStats'), ST); } catch (e) {} }
+  if (CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/durakStats'), ST); } catch (e) {} }
 }
 function addResult(mode, res, gems, net) {
   const s = ST[mode]; s.played++;
@@ -1492,7 +1404,7 @@ applyLang();
 $('back').addEventListener('click', e => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   if ((G && !G.over) || RS.phase === 'play') {
-    const key = !ROOM ? 'exitSolo' : dealer() ? 'exitHost' : 'exitGuest';
+    const key = !ROOM ? 'exitSolo' : HOST ? 'exitHost' : 'exitGuest';
     if (!window.confirm(m(key))) { e.preventDefault(); $('back').focus(); }
   }
 });
@@ -1501,7 +1413,6 @@ $('back').addEventListener('click', e => {
 CC.auth.onAuthStateChanged(user => {
   generation++;
   signedIn = user?.uid || '';
-  if (serverGame) watchReceipts(signedIn);
   if (ROOM && UID !== signedIn) leaveLocal(true);
   if (!signedIn) notice('');
   if (!signedIn) { statsUid = 'guest'; loadStats(); }
@@ -1513,7 +1424,7 @@ R.onValue(R.ref(R.db, '.info/connected'), snap => {
 });
 window.addEventListener('pagehide', () => {
   suspended = true; generation++; clearTimeout(retryTimer);
-  if (ROOM && !dealer() && (RS.phase === 'play' || RS.resumeGid)) leaveLocal(true);
+  if (ROOM && !HOST && (RS.phase === 'play' || RS.resumeGid)) leaveLocal(true);
 });
 window.addEventListener('pageshow', e => {
   if (!e.persisted) return;
