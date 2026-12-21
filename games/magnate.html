@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Магнат — Картковий клуб</title>
+  <script type="module" src="../club-core.js"></script>
+  <style>
+    :root{
+      --bg:#0b1020;--panel:#151d31;--panel2:#1c2640;--text:#f5f7ff;--muted:#aeb8d3;
+      --accent:#78d6ff;--gold:#ffd166;--danger:#ff6b7a;--success:#72d572;--border:#2d3a58;
+      --shadow:0 16px 40px rgba(0,0,0,.28);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+    button,input,select{font:inherit}
+    button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    body.system{color-scheme:dark}
+    body.light{--bg:#eef3f8;--panel:#fff;--panel2:#edf3fa;--text:#172033;--muted:#59647a;--accent:#1769aa;--gold:#9b6a00;--danger:#b72c3d;--success:#277a35;--border:#ccd6e4}
+    body.dark{--bg:#090b12;--panel:#161923;--panel2:#20242f;--text:#f4f5f7;--muted:#b2b6c2;--accent:#74a7ff;--gold:#f1c75b;--danger:#ff7185;--success:#66cf82;--border:#343948}
+    body.sea{--bg:#071f24;--panel:#10343a;--panel2:#19505a;--text:#ecffff;--muted:#a9d5d8;--accent:#67e8f9;--gold:#fcd34d;--danger:#fb7185;--success:#5ee06e;--border:#28717a}
+    body.megapolis{--bg:#121018;--panel:#242131;--panel2:#343044;--text:#fbf9ff;--muted:#c1bdd0;--accent:#a78bfa;--gold:#f59e0b;--danger:#fb7185;--success:#4ade80;--border:#4a465d}
+    body.neon{--bg:#080512;--panel:#17102a;--panel2:#26183d;--text:#fdf5ff;--muted:#cbb8d9;--accent:#ff4fd8;--gold:#ffe66d;--danger:#ff5b78;--success:#54efbd;--border:#663a82}
+    body.vip-gold{--bg:#171006;--panel:#29200d;--panel2:#3a2d10;--text:#fff9e8;--muted:#d9c997;--accent:#ffcf70;--gold:#ffd700;--danger:#ff7a7a;--success:#b8df74;--border:#67572b}
+    .hidden{display:none!important}
+    .app{min-height:100vh}
+    .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 16px;background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
+    .brand{font-weight:900;color:var(--gold);letter-spacing:.08em;text-decoration:none}
+    .topstats{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+    .stat-chip{border:1px solid var(--border);background:var(--panel);border-radius:999px;padding:7px 10px;font-size:.86rem}
+    .menu-wrap,.game-wrap{max-width:1180px;margin:auto;padding:18px}
+    .menu-card,.panel,.dialog{background:var(--panel);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
+    .menu-card{max-width:680px;margin:8vh auto;padding:28px}
+    .menu-card h1{margin:.2em 0;color:var(--gold)}
+    .save-summary{padding:14px;border:1px solid var(--border);border-radius:12px;margin:16px 0;background:var(--panel2)}
+    .button-row{display:flex;flex-wrap:wrap;gap:10px}
+    .btn{border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text);padding:11px 14px;font-weight:750;transition:.15s}
+    .btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+    .btn.primary{background:var(--accent);color:#08111a;border-color:transparent}
+    .btn.gold{background:var(--gold);color:#1a1405;border-color:transparent}
+    .btn.danger{background:var(--danger);color:#fff;border-color:transparent}
+    .btn.small{padding:7px 9px;font-size:.86rem}
+    .field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+    label{display:grid;gap:6px;color:var(--muted);font-weight:700}
+    input,select{width:100%;border:1px solid var(--border);border-radius:9px;padding:10px;background:var(--bg);color:var(--text)}
+    .tabs{display:flex;gap:6px;overflow:auto;padding:10px 0 14px;scrollbar-width:thin}
+    .tab{white-space:nowrap}.tab.active{background:var(--accent);color:#08111a;border-color:transparent}
+    .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.45fr);gap:14px}
+    .panel{padding:16px}
+    .tap-zone{text-align:center;padding:12px}
+    .tap-button{width:min(280px,70vw);aspect-ratio:1;border-radius:50%;border:8px solid color-mix(in srgb,var(--accent) 55%,transparent);background:radial-gradient(circle,var(--panel2),var(--panel));color:var(--text);font-size:1.25rem;font-weight:900;box-shadow:0 12px 35px rgba(0,0,0,.35)}
+    .tap-button:active{transform:scale(.97)}
+    .bars{display:grid;gap:10px}
+    .bar-head{display:flex;justify-content:space-between;gap:8px;font-size:.88rem}
+    .bar-track{height:12px;border-radius:999px;background:var(--panel2);overflow:hidden;border:1px solid var(--border)}
+    .bar-fill{height:100%;width:100%;background:var(--success);transition:width .35s}
+    .bar-fill.emotion{background:var(--accent)}.bar-fill.hunger{background:var(--gold)}.bar-fill.love{background:#f472b6}
+    .action-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}
+    .action-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--panel2)}
+    .action-card h3{margin:.1em 0 .45em;font-size:1rem}.action-card p{color:var(--muted);margin:.3em 0}
+    .notice{border-left:4px solid var(--gold);background:var(--panel2);padding:10px 12px;border-radius:8px;margin:12px 0}
+    .time-panel{display:grid;gap:9px}
+    .clock{font-size:1.55rem;font-weight:900;text-align:center}
+    .weather{font-weight:800;color:var(--accent)}
+    .dialog-overlay{position:fixed;z-index:50;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px}
+    .dialog{max-width:620px;width:100%;padding:22px}
+    .dialog h2{margin-top:0;color:var(--gold)}
+    .progress{height:8px;border-radius:999px;background:var(--panel2);overflow:hidden}.progress span{display:block;height:100%;background:var(--accent);width:0}
+    .casino-boxes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.casino-box{aspect-ratio:1;border-radius:12px;border:2px solid var(--gold);background:var(--panel2);font-size:1.5rem}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .toast{position:fixed;z-index:80;right:18px;bottom:18px;max-width:min(420px,calc(100vw - 36px));padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--accent);box-shadow:var(--shadow)}
+    @media(max-width:800px){.layout{grid-template-columns:1fr}.topbar{align-items:flex-start}.topstats{width:100%;margin:0}.field-grid{grid-template-columns:1fr}.casino-boxes{grid-template-columns:repeat(2,1fr)}}
+  </style>
+</head>
+<body class="system">
+  <div id="app" class="app">
+    <header class="topbar hidden" id="topbar">
+      <a class="brand" href="../index.html#games" aria-label="Повернутися до каталогу Карткового клубу">МАГНАТ</a>
+      <div class="topstats" aria-label="Основні показники">
+        <span class="stat-chip" id="cityChip"></span>
+        <span class="stat-chip" id="moneyChip">$0.00</span>
+        <span class="stat-chip" id="levelChip">Рівень 1</span>
+        <span class="stat-chip" id="gemChip">0 алмазів</span>
+      </div>
+    </header>
+
+    <main id="menu" class="menu-wrap">
+      <section class="menu-card" aria-labelledby="menuTitle">
+        <h1 id="menuTitle">Магнат</h1>
+        <p id="menuSubtitle">Сюжетний бізнес-симулятор і клікер.</p>
+        <div id="saveBox" class="save-summary hidden" aria-live="polite"></div>
+        <div class="button-row">
+          <button id="continueBtn" class="btn primary hidden">Продовжити збережену гру</button>
+          <button id="newBtn" class="btn">Почати нову гру</button>
+        </div>
+        <label style="margin-top:16px">Тема оформлення
+          <select id="themeSelect">
+            <option value="system">Системна</option><option value="light">Світла</option><option value="dark">Темна</option>
+            <option value="sea">Морська</option><option value="megapolis">Мегаполіс</option><option value="neon">Неон</option><option value="vip-gold">VIP-золото</option>
+          </select>
+        </label>
+      </section>
+    </main>
+
+    <main id="game" class="game-wrap hidden">
+      <nav class="tabs" aria-label="Розділи гри" role="tablist">
+        <button class="btn tab active" role="tab" aria-selected="true" data-tab="work">Робота і Тап</button>
+        <button class="btn tab" role="tab" aria-selected="false" data-tab="life">Життя (4 шкали)</button>
+        <button class="btn tab" role="tab" aria-selected="false" data-tab="study">Навчання</button>
+        <button class="btn tab" role="tab" aria-selected="false" data-tab="business">Бізнес</button>
+        <button class="btn tab" role="tab" aria-selected="false" data-tab="property">Нерухомість</button>
+        <button class="btn tab" role="tab" aria-selected="false" data-tab="love">Стосунки і Подарунки</button>
+        <button class="btn tab" role="tab" aria-selected="false" data-tab="casino">Казино (10+ ур.)</button>
+      </nav>
+
+      <div class="layout">
+        <section>
+          <div id="tab-work" class="tab-page">
+            <div class="panel tap-zone">
+              <h2>Діловий ритм</h2>
+              <button id="tapBtn" class="tap-button" aria-describedby="tapDesc">
+                Заробити <span id="tapValue">$0.20</span>
+              </button>
+              <p id="tapDesc">Основний заробіток за натискання.</p>
+              <div id="tapUpgrade" class="action-grid"></div>
+            </div>
+            <div id="sceneNotices" class="notice hidden"></div>
+            <div id="workActions" class="action-grid"></div>
+          </div>
+
+          <div id="tab-life" class="tab-page hidden">
+            <div class="panel"><h2>Стан героя</h2><div id="bars" class="bars"></div><div id="lifeActions" class="action-grid"></div></div>
+          </div>
+          <div id="tab-study" class="tab-page hidden"><div class="panel"><h2>Навчання</h2><div id="studyActions" class="action-grid"></div></div></div>
+          <div id="tab-business" class="tab-page hidden"><div class="panel"><h2>Бізнес</h2><div id="businessActions" class="action-grid"></div></div></div>
+          <div id="tab-property" class="tab-page hidden"><div class="panel"><h2>Нерухомість</h2><div id="propertyActions" class="action-grid"></div></div></div>
+          <div id="tab-love" class="tab-page hidden"><div class="panel"><h2>Стосунки</h2><div id="loveActions" class="action-grid"></div></div></div>
+          <div id="tab-casino" class="tab-page hidden"><div class="panel"><h2>Казино Фортуна Магната</h2><div id="casinoPanel"></div></div></div>
+        </section>
+
+        <aside class="panel time-panel" aria-label="Час і прогрес">
+          <div class="clock" id="clock">08:00</div>
+          <div class="progress" aria-label="Прогрес доби"><span id="dayProgress"></span></div>
+          <div id="dateLabel"></div>
+          <div class="weather" id="weatherLabel"></div>
+          <button id="finishDayBtn" class="btn gold">Завершити день (До ранку)</button>
+          <div id="conditions"></div>
+        </aside>
+      </div>
+    </main>
+
+    <div id="dialogOverlay" class="dialog-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <section class="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><div id="dialogActions" class="button-row" style="margin-top:16px"></div></section>
+    </div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+  <script type="module">
+    const $ = id => document.getElementById(id);
+    const SAVE_KEY = 'magnate_save_v1';
+    const THEMES = ['system','light','dark','sea','megapolis','neon','vip-gold'];
+    const LEVELS = [
+      {level:1,min:0,max:150,tap:2}, {level:2,min:150,max:300,tap:5},
+      {level:3,min:300,max:500,tap:15}, {level:4,min:500,max:1000,tap:50},
+      {level:5,min:1000,max:1500,tap:200}, {level:6,min:1500,max:3000,tap:1000},
+      {level:7,min:3000,max:4500,tap:2500}, {level:8,min:4500,max:7000,tap:6000},
+      {level:9,min:7000,max:9000,tap:15000}, {level:10,min:9000,max:12000,tap:50000}
+    ];
+    for(let l=11;l<=25;l++){
+      const prev=LEVELS[l-10]?LEVELS[l-10].min:12000;
+      const max=l===11?18000:l===12?25000:l===13?35000:l===14?50000:l===15?65000:l===16?80000:l===17?95000:l===18?110000:l===19?125000:l===20?135000:l===21?140000:l===22?145000:l===23?147500:l===24?149000:150000;
+      let tap= l<13?100000:l<16?500000:l<19?1000000:l<22?10000000:l<25?100000000:1000000000000000;
+      LEVELS.push({level:l,min:prev,max,tap});
+    }
+
+    let CC=null, audio=null, toastTimer=null, state=null, timer=null, activeTab='work';
+    const clamp=(n,min=0,max=100)=>Math.max(min,Math.min(max,n));
+    const money=n=>'$'+Number(n||0).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const gemCount=()=>Number(CC?.profile?.gems||0);
+
+    function speak(text){ if(CC?.say) CC.say(text); }
+    function tone(type='coin'){
+      if(!CC?.settings || CC.settings().sfx!==false)return;
+      try{
+        audio ||= new (window.AudioContext||window.webkitAudioContext)();
+        const o=audio.createOscillator(),g=audio.createGain();
+        o.type=type==='bad'?'sawtooth':'sine';
+        o.frequency.value=type==='bad'?150:type==='cash'?880:520;
+        g.gain.setValueAtTime(.0001,audio.currentTime);
+        g.gain.exponentialRampToValueAtTime(.12,audio.currentTime+.01);
+        g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.18);
+        o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.2);
+      }catch(e){}
+    }
+    function notify(text,voice=true){
+      const t=$('toast');t.textContent=text;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),3500);
+      if(voice)speak(text);
+    }
+    function loadLocal(){try{return JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){return null}}
+    async function save(){
+      if(!state)return;
+      state.savedAt=Date.now();
+      try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
+      const u=CC?.auth?.currentUser;
+      if(u&&CC?.db){
+        try{
+          const {ref,set}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+          await set(ref(CC.db,'users/'+u.uid+'/games/magnate'),state);
+        }catch(e){}
+      }
+    }
+    async function loadFirebase(){
+      const u=CC?.auth?.currentUser;
+      if(!u||!CC?.db)return null;
+      try{
+        const {ref,get}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+        const s=await get(ref(CC.db,'users/'+u.uid+'/games/magnate'));
+        return s.exists()?s.val():null;
+      }catch(e){return null}
+    }
+
+    function freshState(){
+      return {balance:0,ageY:18,ageM:1,ageD:1,level:1,xp:0,tap:.2,health:100,emotion:100,hunger:100,love:100,
+        city:'',gender:'',weather:'Сонячний день',daySeconds:0,day:1,clothes:false,ownedClothes:false,appliedClothes:false,
+        job:null,jobIncome:0,jobXp:false,training:null,pet:false,apartment:false,rent:false,rentRentals:0,
+        recruiting:false,chef:false,pharmacist:false,igBusiness:false,coffee:false,clinic:false,weekend:false,smartphone:false,
+        partner:false,partnerName:'',relationshipDead:false,jealousy:false,jealousyDeadline:0,
+        auditWarn:false,auditDue:null,auditPayments:0,auditDone:false,firstDate:false,scene3:false,scene4:false,scene5:false,scene6:false,
+        gems:0,casinoAttempts:0,casinoDay:1,finale:false,propertySections:false,jobLeaves:false,
+        savedAt:Date.now(),lastTick:Date.now()};
+    }
+
+    function levelInfo(l=state.level){return LEVELS.find(x=>x.level===l)||LEVELS[24]}
+    function gainXp(amount){
+      if(!state)return;
+      state.xp+=amount;
+      while(state.level<25&&state.xp>=levelInfo(state.level).max){
+        state.level++;tone('coin');
+        unlockLevel(state.level);
+      }
+      if(state.level>=25&&state.balance>=1000000000000000&&!state.finale)finale();
+      render();
+    }
+
+    function unlockLevel(level){
+      notify(`Досягнуто рівень ${level}.`);
+      if(level===2){state.ownedClothes=true;notify('Отримано звичайний цілий одяг. Застосуйте його в розділі життя.')}
+      if(level===3&&!state.scene3){state.scene3=true;state.love=clamp(state.love-5);notify('Знайдена розмокла фотографія колишнього кохання. Закоханість знизилась на 5 відсотків.')}
+      if(level===4&&!state.scene4){state.scene4=true;setTimeout(grandmaScene,300)}
+      if(level===5&&!state.scene5){state.scene5=true;setTimeout(firstDateScene,300)}
+      if(level===6&&!state.scene6){state.scene6=true;setTimeout(auditScene,300)}
+      if([7,15,25].includes(level))setTimeout(()=>fatherCall(level),300);
+      if(level===9)setTimeout(exScene,300);
+      save();
+    }
+
+    function showDialog(title,body,actions){
+      $('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;
+      const box=$('dialogActions');box.innerHTML='';
+      actions.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.cls||'');b.textContent=a.text;b.onclick=()=>{if(a.close!==false)$('dialogOverlay').classList.add('hidden');if(a.action)a.action()};box.appendChild(b)});
+      $('dialogOverlay').classList.remove('hidden');speak(title+' '+body.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim());
+    }
+
+    function startMenu(){
+      const saved=loadLocal();
+      $('menu').classList.remove('hidden');$('game').classList.add('hidden');$('topbar').classList.add('hidden');
+      $('continueBtn').classList.toggle('hidden',!saved);
+      $('saveBox').classList.toggle('hidden',!saved);
+      if(saved) $('saveBox').innerHTML=`<strong>Збережена гра</strong><br>Вік: ${saved.ageY} років, ${saved.ageM} місяців, ${saved.ageD} днів<br>Рівень: ${saved.level}<br>Місто: ${saved.city||'не обрано'}<br>Капітал: ${money(saved.balance)}`;
+      const theme=localStorage.getItem('magnate_theme')||CC?.getTheme?.()||'system';
+      $('themeSelect').value=THEMES.includes(theme)?theme:'system';applyTheme(theme);
+    }
+    function applyTheme(theme){
+      const resolved=theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;
+      document.body.className=resolved;
+      localStorage.setItem('magnate_theme',theme);
+      if(theme!== 'system'&&CC?.setTheme)CC.setTheme(theme);
+    }
+
+    function scene1(){
+      showDialog('Нова гра','<p>Оберіть героя та місто переїзду.</p><div class="field-grid"><label>Персонаж<select id="genderPick"><option value="male">Хлопець</option><option value="female">Дівчина</option></select></label><label>Місто<select id="cityPick"><option>Одеса</option><option>Київ</option><option>Львів</option><option>Маямі</option></select></label></div>',
+        [{text:'Продовжити',cls:'primary',action:()=>{state=freshState();state.gender=$('genderPick').value;state.city=$('cityPick').value;fatherParty();}}]);
+    }
+    function fatherParty(){
+      showDialog('Родинний маєток',`<p>Батько каже: «Доведи свій шлях. Побудуй власну імперію, імперію багатства та статку».</p><p>Батько дістає зі гаманця сто доларів і оплачує квиток до міста ${state.city}.</p>`,
+        [{text:'Відбути переїзд',cls:'gold',action:scene2}]);
+      speak('Доведи свій шлях. Побудуй власну імперію, імперію багатства та статку.');
+    }
+    function scene2(){
+      showDialog('Чуже місто','<p>Минає перший місяць. Усі сто доларів витрачено на виживання. Тепер у героя подертий одяг і картонна коробка замість житла.</p><p>Дзвонить кохана людина. Вона сказала, що сподівалася на кошти батька, назвала героя бездарним і розлучилася.</p>',
+        [{text:'Спокійно погодитися',cls:'primary',action:()=>{enterGame();notify('Новий початок у чужому місті.',true)}}]);
+      speak('Минає перший місяць. Усі сто доларів витрачено на виживання.');
+    }
+    function enterGame(){
+      state.balance=0;state.ageY=18;state.ageM=1;state.ageD=1;state.level=1;state.xp=0;state.tap=.2;
+      state.health=state.emotion=state.hunger=state.love=100;
+      $('menu').classList.add('hidden');$('game').classList.remove('hidden');$('topbar').classList.remove('hidden');
+      randomWeather();render();startTimer();save();speak('Гра почалась. Баланс нуль доларів. Всі життєві шкали рівні ста відсоткам.');
+    }
+
+    function randomWeather(){
+      const r=Math.random();
+      state.weather=r<.34?'Сонячний день':r<.67?'Похмурий день':'Дощовий день';
+    }
+    function completeDay(offLine=false){
+      if(!state)return;
+      state.daySeconds=0;state.day++;
+      const monthEnded=state.ageD>=30;
+      state.ageD++;
+      if(monthEnded){
+        state.ageD=1;state.ageM++;
+        processTraining();
+      }
+      if(state.ageM>12){state.ageM=1;state.ageY++}
+      let h=-5,e=-7;
+      if(state.weather==='Похмурий день'){h=-8;e=-10}
+      if(state.weather==='Дощовий день'&&!state.apartment&&!state.rent){h=-12;e=-14}
+      state.health=clamp(state.health+h);state.emotion=clamp(state.emotion+e);
+      state.hunger=clamp(state.hunger-(state.job?10:3));
+      if(state.level>=3&&state.partner)state.love=clamp(state.love-1);
+      if(!state.partner&&!state.relationshipDead){}else if(state.level>=3&&state.partner&&state.love<35&&!state.jealousy){
+        state.jealousy=true;state.jealousyDeadline=state.day+1;
+      }
+      if(state.jealousy&&state.day>state.jealousyDeadline)ignoreJealousy();
+      if(state.job) {let income=state.jobIncome; if(state.health<25) income*=.5;state.balance+=income}
+      if(state.recruiting)state.balance+=35;
+      if(state.igBusiness)state.balance+=50;
+      if(state.coffee)state.balance+=80;
+      if(state.apartment&&state.rentRentals)state.balance+=state.rentRentals*300;
+      if(state.chef)state.hunger=clamp(state.hunger+15);
+      if(state.pharmacist)state.health=clamp(state.health+15);
+      if(state.auditDue&&state.day>=state.auditDue&&state.auditPayments>0){state.balance-=500;state.auditPayments--;state.auditDue+=30;if(state.auditPayments===0)state.auditDue=null}
+      if(state.ageY>=90){lifeSummary();return}
+      state.casinoAttempts=0;state.casinoDay=state.day;
+      randomWeather();render();save();
+      if(!offLine)notify(`Настав новий день. Погода: ${state.weather}.`);
+    }
+    function offlineDays(){
+      if(!state?.savedAt)return;
+      const elapsed=Math.max(0,Math.floor((Date.now()-state.savedAt)/1000));
+      const days=Math.floor(elapsed/600);
+      for(let i=0;i<days;i++)completeDay(true);
+      if(days)notify(`Поки вас не було, минуло ігрових днів: ${days}.`);
+    }
+    function startTimer(){
+      clearInterval(timer);
+      timer=setInterval(()=>{
+        if(!state||$('game').classList.contains('hidden'))return;
+        const now=Date.now(),delta=(now-(state.lastTick||now))/1000;
+        state.lastTick=now;state.daySeconds=Math.min(600,state.daySeconds+delta);
+        if(state.daySeconds>=600)completeDay();
+        renderTime();
+      },1000);
+    }
+
+    function addMoney(n){state.balance+=n}
+    function spend(n){
+      if(state.balance<n)return false;
+      state.balance-=n;return true;
+    }
+    function render(){
+      if(!state)return;
+      if(state.xp>=levelInfo().max&&state.level<25)gainXp(0);
+      $('moneyChip').textContent=money(state.balance);$('levelChip').textContent=`Рівень ${state.level}`;
+      $('gemChip').textContent=`${gemCount()} алмазів клубу`;$('cityChip').textContent=state.city;
+      $('tapValue').textContent=money(state.tap);
+      renderBars();renderActions();renderTime();
+    }
+    function renderTime(){
+      if(!state)return;
+      const fraction=state.daySeconds/600;
+      const total=Math.floor(8*60+fraction*16*60);
+      const hh=String(Math.floor(total/60)%24).padStart(2,'0'),mm=String(total%60).padStart(2,'0');
+      $('clock').textContent=hh+':'+mm;$('dayProgress').style.width=(fraction*100)+'%';
+      $('dateLabel').textContent=`День ${state.day} · ${state.ageY} років, ${state.ageM} місяців, ${state.ageD} днів`;
+      $('weatherLabel').textContent=state.weather;
+      let cond=[];
+      if(state.health<25)cond.push('Хвороба: дохід знижено');
+      if(state.emotion<20)cond.push('Апатія: дохід з тапу знижено');
+      if(state.job)cond.push(`Робота: ${state.job}`);
+      $('conditions').innerHTML=cond.map(x=>`<div>${x}</div>`).join('');
+    }
+    function renderBars(){
+      const bars=[['Здоров’я','health','health'],['Емоції','emotion','emotion'],['Голод','hunger','hunger'],['Закоханість','love','love']];
+      $('bars').innerHTML=bars.map(([name,key,cls])=>`<div><div class="bar-head"><span>${name}</span><strong>${Math.round(state[key])}%</strong></div><div class="bar-track"><div class="bar-fill ${cls}" style="width:${clamp(state[key])}%"></div></div></div>`).join('');
+    }
+
+    function actionCard(title,cost,desc,enabled,action){
+      const d=document.createElement('div');d.className='action-card';
+      d.innerHTML=`<h3>${title}</h3><p>${desc}</p><button class="btn ${enabled?'primary':''} small">${cost}</button>`;
+      const b=d.querySelector('button');b.disabled=!enabled;b.onclick=action;return d;
+    }
+    function renderActions(){
+      const work=$('workActions');work.innerHTML='';
+      $('tapUpgrade').innerHTML='';
+      let up=null;
+      if(state.level===1){
+        const steps=[{cost:5,to:.5,xp:20},{cost:15,to:1,xp:35},{cost:30,to:1.5,xp:45},{cost:50,to:2,xp:50}];
+        up=steps.find(s=>state.tap<s.to-.001);
+      }else if(state.level>=2&&state.level<25&&state.tap<levelInfo().tap){
+        const upgrades={
+          2:{cost:120,to:5,xp:120},
+          3:{cost:250,to:15,xp:100},
+          4:{cost:500,to:50,xp:200},
+          5:{cost:1000,to:200,xp:240},
+          6:{cost:3000,to:1000,xp:600}
+        };
+        const u=upgrades[state.level]||{cost:Math.max(25,Math.round(levelInfo().tap/15)),to:levelInfo().tap,xp:levelInfo().level*250};
+        up={cost:u.cost,to:u.to,xp:u.xp};
+      }
+      if(up){const c=actionCard('Прокачування тапу',`$${up.cost}`,`До ${money(up.to)} за натискання · плюс ${up.xp} XP`,state.balance>=up.cost,()=>{if(!spend(up.cost))return;state.tap=up.to;gainXp(up.xp);tone('cash');notify(`Тап прокачано до ${money(up.to)} за натискання.`)});$('tapUpgrade').appendChild(c)}
+
+      if(state.level>=2&&state.appliedClothes){
+        work.appendChild(actionCard('Роздача листівок','Безкоштовно','+$2.00 на день · плюс 30 XP за влаштування',!state.job||state.job!=='Роздача листівок',()=>{state.job='Роздача листівок';state.jobIncome=2;if(!state.jobXp)gainXp(30);state.jobXp=true;notify('Влаштовано на роздачу листівок.')}));
+      }
+      if(state.level>=3){
+        work.appendChild(actionCard('Водій фури','+$5.00 на день','Потрібні завершені водійські курси',state.training==='driver_done',()=>{if(state.training==='driver_done'){state.job='Водій фури';state.jobIncome=5;notify('Влаштовано водієм фури.')}}));
+      }
+      if(state.level>=4){
+        work.appendChild(actionCard('Автомеханік','+$50.00 на місяць','Потрібне завершене навчання',state.training==='mechanic_done',()=>{if(state.training==='mechanic_done'){state.job='Автомеханік';state.jobIncome=50/30;notify('Влаштовано автомеханіком.')}}));
+      }
+      renderLife();renderStudy();renderBusiness();renderProperty();renderLove();renderCasino();
+    }
+    function renderLife(){
+      const box=$('lifeActions');box.innerHTML='';
+      if(state.level>=2){
+        box.appendChild(actionCard('Застосувати звичайний цілий одяг','Безкоштовно','Відкриває роздачу листівок та доступ до регулярної роботи',state.ownedClothes&&!state.appliedClothes,()=>{state.appliedClothes=true;notify('Звичайний цілий одяг застосовано.')}));
+        box.appendChild(actionCard('Полікуватися листочком','Безкоштовно','Здоров’я плюс 1 відсоток',true,()=>{state.health=clamp(state.health+1);notify('Здоров’я відновлено на один відсоток.')}));
+        box.appendChild(actionCard('Знайти їжу на смітнику','Безкоштовно','Голод плюс 1 відсоток · емоції мінус 1 відсоток',true,()=>{state.hunger=clamp(state.hunger+1);state.emotion=clamp(state.emotion-1);notify('Їжу знайдено.')}));
+        box.appendChild(actionCard('Поганяти голубів','Безкоштовно','Емоції плюс 1 відсоток',true,()=>{state.emotion=clamp(state.emotion+1);notify('Емоції покращено.')}));
+      }
+      if(state.level>=3){
+        box.appendChild(actionCard('Погратися з песиком','Безкоштовно','Закоханість плюс 2 відсотки',state.pet,true,()=>{state.love=clamp(state.love+2);notify('Закоханість зросла.')}));
+        box.appendChild(actionCard('Купити власного песика','$500','Плюс 40 XP',state.balance>=500&&!state.pet,()=>{if(spend(500)){state.pet=true;gainXp(40);notify('Песика придбано.')}}));
+        box.appendChild(actionCard('Почитати журнал','$1','Емоції плюс 3 відсотки',state.balance>=1,()=>{if(spend(1)){state.emotion=clamp(state.emotion+3);render()}}));
+        box.appendChild(actionCard('Поїсти об’їдки в кафе','$0.50','Голод плюс 3 · емоції мінус 0.5 відсотка',state.balance>=.5,()=>{if(spend(.5)){state.hunger=clamp(state.hunger+3);state.emotion=clamp(state.emotion-.5);render()}}));
+        box.appendChild(actionCard('Прострочена таблетка','$0.50','Здоров’я плюс 3 відсотки',state.balance>=.5,()=>{if(spend(.5)){state.health=clamp(state.health+3);render()}}));
+      }
+      if(state.level>=4){
+        box.appendChild(actionCard('Аптека','$5','Здоров’я плюс 7 відсотків',state.balance>=5,()=>{if(spend(5)){state.health=clamp(state.health+7);notify('Здоров’я покращено.')}}));
+        box.appendChild(actionCard('Власний фармацевт','$200 на місяць','Щоденне відновлення здоров’я на 15 відсотків',state.balance>=200&&!state.pharmacist,()=>{if(spend(200)){state.pharmacist=true;notify('Власного фармацевта найнято.')}}));
+        box.appendChild(actionCard('Поспілкуватися в інтернеті','$5','Емоції плюс 7 відсотків',state.balance>=5,()=>{if(spend(5)){state.emotion=clamp(state.emotion+7);render()}}));
+        box.appendChild(actionCard('Поїсти в кафе','$5','Голод плюс 7 відсотків',state.balance>=5,()=>{if(spend(5)){state.hunger=clamp(state.hunger+7);render()}}));
+        box.appendChild(actionCard('Власний кухар','$150 на місяць','Щоденне відновлення голоду на 15 відсотків',state.balance>=150&&!state.chef,()=>{if(spend(150)){state.chef=true;notify('Власного кухаря найнято.')}}));
+        box.appendChild(actionCard('Вигуляти песика','$5','Закоханість плюс 7 відсотків',state.balance>=5&&state.pet,()=>{if(spend(5)){state.love=clamp(state.love+7);render()}}));
+      }
+    }
+    function renderStudy(){
+      const box=$('studyActions');box.innerHTML='';
+      if(state.level>=3){
+        box.appendChild(actionCard('Водійські курси','$20 за 5 місяців','Автоматично 4 долари щомісяця · плюс 30 XP',state.balance>=20&&!state.training,()=>{
+          if(spend(20)){state.training='driver';state.trainingMonths=5;gainXp(30);notify('Водійські курси розпочато.')}}));
+      }
+      if(state.level>=4){
+        box.appendChild(actionCard('Автомеханік','$500 одразу','6 місяців навчання · плюс 100 XP',state.balance>=500&&state.training!=='mechanic'&&state.training!=='mechanic_done',()=>{if(spend(500)){state.training='mechanic';state.trainingMonths=6;gainXp(100);notify('Навчання автомеханіка розпочато.')}}));
+      }
+      if(state.level>=6){
+        box.appendChild(actionCard('Коледж управління та фінансів','$1500 одразу','6 місяців навчання · плюс 250 XP',state.balance>=1500&&!state.trainingCollege,()=>{if(spend(1500)){state.trainingCollege={months:6};gainXp(250);notify('Навчання в коледжі розпочато.')}}));
+      }
+      const labels={mechanic:'Автомеханік',driver:'Водійські курси'};
+      if(state.training&&state.trainingMonths)box.insertAdjacentHTML('beforeend',`<div class="action-card"><h3>Поточне навчання</h3><p>${labels[state.training]||state.training}: ${state.trainingMonths} місяців</p></div>`);
+    }
+    function renderBusiness(){
+      const box=$('businessActions');box.innerHTML='';
+      if(state.level>=5){
+        box.appendChild(actionCard('Рекрутинг','$250 на місяць','Своя команда · плюс 35 доларів щодня · плюс 100 XP',state.balance>=250&&!state.recruiting,()=>{if(spend(250)){state.recruiting=true;gainXp(100);notify('Команда рекрутингу створена.')}}));
+      }
+      if(state.level>=6){
+        box.appendChild(actionCard('IT-студія','$8000','Контрактна робота і автоматичний директор',state.balance>=8000&&!state.igBusiness,()=>{if(spend(8000)){state.igBusiness=true;gainXp(300);notify('IT-студію придбано.')}}));
+        box.appendChild(actionCard('Мережа кав’ярень','$4000','Пасивний щоденний дохід',state.balance>=4000&&!state.coffee,()=>{if(spend(4000)){state.coffee=true;gainXp(200);notify('Мережу кав’ярень придбано.')}}));
+      }
+      if(state.level>=7){
+        box.appendChild(actionCard('Логістична компанія','$500000','Великий пасивний бізнес',state.balance>=500000&&!state.businessLogistics,()=>{if(spend(500000)){state.businessLogistics=true;gainXp(500);notify('Логістична компанія придбана.')}}));
+      }
+      if(state.level>=8){
+        box.appendChild(actionCard('Будівельна корпорація','$2500000','Глобальний будівельний бізнес',state.balance>=2500000&&!state.businessConstruction,()=>{if(spend(2500000)){state.businessConstruction=true;gainXp(800);notify('Будівельна корпорація придбана.')}}));
+      }
+      if(state.level>=10){
+        box.appendChild(actionCard('Комерційний банк','$25000000','Фінансовий холдинг',state.balance>=25000000&&!state.businessBank,()=>{if(spend(25000000)){state.businessBank=true;gainXp(1500);notify('Комерційний банк придбано.')}}));
+      }
+      if(state.level>=12)box.appendChild(actionCard('Авіакомпанія','$250000000','Міжнародна авіація',state.balance>=250000000&&!state.businessAir,()=>{if(spend(250000000)){state.businessAir=true;gainXp(2500);notify('Авіакомпанію придбано.')}}));
+      if(state.level>=14)box.appendChild(actionCard('Нафтогазовий гігант','$5000000000','Енергетичний холдинг',state.balance>=5000000000&&!state.businessOil,()=>{if(spend(5000000000)){state.businessOil=true;gainXp(4000);notify('Нафтогазовий гігант придбано.')}}));
+      if(state.level>=17)box.appendChild(actionCard('Холдинг штучного інтелекту','$50000000000','Глобальна технологія',state.balance>=50000000000&&!state.businessAi,()=>{if(spend(50000000000)){state.businessAi=true;gainXp(7000);notify('Холдинг штучного інтелекту придбано.')}}));
+      if(state.level>=20)box.appendChild(actionCard('Космічна корпорація','$1000000000000','Космічна інфраструктура',state.balance>=1000000000000&&!state.businessSpace,()=>{if(spend(1000000000000)){state.businessSpace=true;gainXp(10000);notify('Космічна корпорація придбана.')}}));
+      if(state.level>=23)box.appendChild(actionCard('Світовий інвестфонд','$100000000000000','Глобальний інвестиційний фонд',state.balance>=100000000000000&&!state.businessFund,()=>{if(spend(100000000000000)){state.businessFund=true;gainXp(15000);notify('Світовий інвестфонд придбано.')}}));
+    }
+    function renderProperty(){
+      const box=$('propertyActions');box.innerHTML='';
+      if(state.level<4){box.innerHTML='<p>Розділ нерухомості відкривається на четвертому рівні.</p>';return}
+      if(!state.apartment){
+        box.appendChild(actionCard('Оренда кімнати','$50 на місяць','Житло з щомісячною платою',state.balance>=50&&!state.rent,()=>{if(spend(50)){state.rent=true;notify('Кімнату орендовано.')}}));
+        box.appendChild(actionCard('Купити власну квартиру','$2000','Статус і пасивне житло · плюс 100 XP',state.balance>=2000&&!state.apartment,()=>{if(spend(2000)){state.apartment=true;gainXp(100);notify('Власна квартира придбана.')}}));
+        if(state.level>=5)box.appendChild(actionCard('Орендувати квартиру','$150 на місяць','Покращене житло',state.balance>=150&&!state.rent,()=>{if(spend(150)){state.rent=true;notify('Квартиру орендовано.')}}));
+      }else{
+        box.appendChild(actionCard('Двокімнатна квартира','$12000','Покращена нерухомість',state.level>=6&&state.balance>=12000&&!state.twoRoom,()=>{if(spend(12000)){state.twoRoom=true;gainXp(350);notify('Двокімнатну квартиру придбано.')}}));
+        box.appendChild(actionCard('Купити квартиру під здачу','$500000','Додатковий щоденний пасивний дохід',state.balance>=500000,()=>{if(spend(500000)){state.rentRentals++;gainXp(500);notify('Квартиру під здачу придбано.')}}));
+      }
+    }
+    function renderLove(){
+      const box=$('loveActions');box.innerHTML='';
+      if(!state.partner&&!state.relationshipDead){
+        box.insertAdjacentHTML('beforeend','<div class="action-card"><h3>Партнерство</h3><p>Перше побачення відкривається на п’ятому рівні після зустрічі.</p></div>');
+      }else if(state.partner){
+        box.insertAdjacentHTML('beforeend',`<div class="action-card"><h3>${state.partnerName}</h3><p>Закоханість ${Math.round(state.love)} відсотків</p></div>`);
+        const gifts=[
+          ['Квіти',20,5,10],['Парфуми',50,12,25],['Ювелірна прикраса',500,25,80]
+        ];
+        gifts.forEach(([name,cost,love,xp])=>box.appendChild(actionCard(name,`$${cost}`,`Закоханість плюс ${love} відсотків · плюс ${xp} XP`,state.balance>=cost,()=>{if(spend(cost)){state.love=clamp(state.love+love);gainXp(xp);if(state.jealousy&&state.love>=35){state.jealousy=false;notify('Відносини врятовано.')}render()}})));
+      }
+      if(state.level>=6){
+        box.appendChild(actionCard('Смартфон у подарунок','$800','Подарунок для партнера',state.partner&&state.balance>=800&&!state.smartphone,()=>{if(spend(800)){state.smartphone=true;state.love=clamp(state.love+20);gainXp(120);notify('Смартфон подаровано.')}}));
+      }
+      if(state.jealousy)box.insertAdjacentHTML('beforeend','<div class="notice">Сцена ревнощів активна. До завершення доби потрібно приділити увагу або подарувати подарунок.</div>');
+    }
+    function renderCasino(){
+      const box=$('casinoPanel');box.innerHTML='';
+      if(state.level<10){box.innerHTML='<p>Казино відкривається з десятого рівня.</p>';return}
+      box.insertAdjacentHTML('beforeend',`<label>Класична ставка <input id="casinoBet" type="number" min="1" value="100"></label><div id="casinoActions" class="button-row" style="margin-top:10px"></div><div class="casino-boxes" id="casinoBoxes"></div>`);
+      ['10','25','50','100'].forEach(v=>{
+        const b=document.createElement('button');b.className='btn small';b.textContent=`Захист ${v} алмазів`;b.onclick=()=>buyProtection(Number(v));$('casinoActions').appendChild(b);
+      });
+      const play=document.createElement('button');play.className='btn gold';play.textContent='Зробити ставку і відкрити ящик';play.onclick=casinoPlay;$('casinoActions').appendChild(play);
+      const boxes=$('casinoBoxes');
+      for(let i=1;i<=4;i++){const b=document.createElement('button');b.className='casino-box';b.textContent=i;b.setAttribute('aria-label','Ящик фортуни '+i);b.onclick=()=>chooseCasinoBox(i-1);boxes.appendChild(b)}
+    }
+    async function buyProtection(cost){
+      if(!CC?.spendGems)return notify('Для захисту потрібен акаунт клубу.');
+      const ok=await CC.spendGems(cost);
+      if(!ok)return notify(`Недостатньо алмазів для захисту за ${cost}.`);
+      state.casinoProtection=cost;notify(`Активовано захист за ${cost} алмазів.`);
+      tone('cash');
+    }
+    let casinoPrizes=null;
+    function casinoPlay(){
+      if(!state)return;
+      const bet=Math.max(1,Math.floor(Number($('casinoBet')?.value||1)));
+      if(bet>state.balance)return notify('Ставка перевищує доступний баланс.');
+      spend(bet);
+      state.casinoAttempts++;tone('coin');
+      const scale=levelInfo().tap, minimum=state.level===10?50:Math.max(100,scale*.1);
+      let prizes;
+      if(state.casinoAttempts===1){
+        prizes=[minimum*2,minimum*5,minimum*10,minimum*20];
+      }else{
+        let protection=state.casinoProtection||0;
+        if(protection>=100)prizes=[minimum*20,minimum*50,minimum*100,minimum*200];
+        else if(protection>=50)prizes=[minimum*5,minimum*20,minimum*50,minimum*100];
+        else if(protection>=25)prizes=[minimum*2,minimum*5,minimum*20,minimum*50];
+        else prizes=[0,minimum,minimum*5,minimum*20];
+      }
+      prizes=prizes.sort(()=>Math.random-.5);
+      casinoPrizes=prizes;
+      [...$('casinoBoxes').children].forEach((b,i)=>{b.disabled=false;b.textContent=i+1;b.classList.remove('gold')});
+      notify(`Ставку зроблено: ${money(bet)}. Оберіть ящик.`);
+    }
+    function chooseCasinoBox(i){
+      if(!casinoPrizes)return notify('Спочатку зробіть ставку.');
+      const prize=casinoPrizes[i];
+      state.balance+=prize;
+      [...$('casinoBoxes').children].forEach((b,n)=>{b.disabled=true;b.textContent=casinoPrizes[n]?money(casinoPrizes[n]):'$0.00'});
+      casinoPrizes=null;tone(prize?'cash':'bad');
+      gainXp(prize?50:0);notify(prize?`Виграш: ${money(prize)}.`:'У ящику порожньо.');
+    }
+
+    function firstDateScene(){
+      if(state.firstDate)return;
+      showDialog('Перше побачення','На п’ятому дні ви випадково зустріли кохану людину. Запросіть на перше побачення?',
+        [{text:'Запросити',cls:'primary',action:()=>{state.partner=true;state.partnerName=state.gender==='male'?'Дівчина':'Хлопець';state.love=100;state.firstDate=true;gainXp(80);notify('Перше побачення відбулося. Партнерство збережено.')}},
+         {text:'Відмовитися',action:()=>{state.relationshipDead=true;notify('Ви відмовилися від побачення.')}}]);
+    }
+    function auditScene(){
+      if(state.auditDone)return;
+      if(Math.random()<.6){
+        state.balance+=5000;gainXp(200);state.auditDone=true;
+        showDialog('Позитивна перевірка','Інспекція завершилась позитивно. На рахунок зараховано 5000 доларів.',[{text:'Прийняти',cls:'gold',action:()=>notify('Переказ отримано.')}]);
+      }else{
+        state.auditWarn=true;state.auditDue=state.day+90;state.auditPayments=3;
+        showDialog('Попередження інспекції','Отримано перше попередження. Щоб гроші не списувались одразу, перевірка повернеться через три місяці. Тоді з’явиться платіж у 500 доларів щомісяця протягом трьох місяців.',
+          [{text:'Прийняти попередження',cls:'danger',action:()=>notify('Попередження зафіксовано.') }]);
+      }
+    }
+    function grandmaScene(){
+      showDialog('Бабуся та пиріжок','Герой переводить бабусю через дорогу. Бабуся пропонує пиріжок.',
+        [{text:'З’їсти пиріжок',cls:'primary',action:()=>{if(Math.random()<.5){state.hunger=100;notify('Пиріжок смачний. Голод відновлено до ста відсотків.')}else{state.health=clamp(state.health-20);notify('Пиріжок виявився отруйним. Здоров’я зменшено на двадцять відсотків.',true)}}},
+         {text:'Відмовитися',action:()=>notify('Ви ввічливо відмовилися.') }]);
+    }
+    function exScene(){
+      showDialog('Повернення колишньої','Батько телефонує й попереджає про повернення колишньої дівчини.',
+        [{text:'Пробачити',cls:'primary',action:()=>{state.partner=true;state.partnerName='Колишня дівчина';gainXp(150);notify('Ви дали стосункам другий шанс.')}},
+         {text:'Відмовити',action:()=>{state.relationshipDead=true;notify('Ви відмовилися відновлювати минуле.')}}]);
+    }
+    function fatherCall(level){
+      const text=level===7?'Батько дзвонить і пишається першими масштабами вашої справи.':level===15?'Батько дзвонить і радить зберегти честь навіть у великому бізнесі.':'Батько дзвонить із визнанням вашого шляху.';
+      showDialog(`Дзвінок Батька: рівень ${level}`,text,[{text:'Завершити розмову',cls:'gold',action:()=>gainXp(level===25?500:100)}]);
+      speak(text);
+    }
+    function ignoreJealousy(){
+      state.partner=false;state.relationshipDead=true;state.jealousy=false;state.love=0;state.emotion=clamp(state.emotion-30);
+      notify('Партнер пішов через ігнорування ревнощів. Емоції зменшено на тридцять відсотків.');
+    }
+    function finale(){
+      state.finale=true;CC?.addGems&&CC.addGems(1000).catch(()=>{});
+      showDialog('Фінал історії','Ви побудували імперію на один квадрильйон доларів. Батько визнає перемогу й нагороджує великою нагородою в алмазах клубу.',[{text:'Прийняти визнання',cls:'gold',action:()=>notify('Фінал завершено. Ви Магнат.') }]);
+    }
+    function lifeSummary(){
+      clearInterval(timer);
+      showDialog('Підсумки життя','Вік досяг дев’яноста років. Підсумовано життя.',[
+        {text:'Нова імперія',cls:'primary',action:()=>{state=freshState();$('dialogOverlay').classList.add('hidden');scene1()}},
+        {text:'Зберегти підсумки',cls:'gold',action:()=>save()}
+      ]);
+    }
+
+    function processTraining(){
+      if(state.rent){state.balance-=state.apartment?150:50}
+      if(state.recruiting)state.balance-=250;
+      if(state.chef)state.balance-=150;
+      if(state.pharmacist)state.balance-=200;
+      if(state.training==='driver'){
+        state.balance-=4;state.trainingMonths--;
+        if(state.trainingMonths<=0){state.training='driver_done';gainXp(0);notify('Водійські курси завершено. Відкрита робота водія фури.')}
+      }else if(state.training==='mechanic'){
+        state.trainingMonths--;
+        if(state.trainingMonths<=0){state.training='mechanic_done';notify('Навчання автомеханіка завершено.')}
+      }
+      if(state.trainingCollege?.months){
+        state.trainingCollege.months--;if(state.trainingCollege.months<=0){state.trainingCollege.done=true;notify('Коледж управління та фінансів завершено.')}
+      }
+    }
+    $('tapBtn').addEventListener('click',()=>{
+      if(!state)return;
+      let tap=state.tap;
+      if(state.emotion<20)tap*=.5;
+      if(state.health<25)tap*=.5;
+      state.balance+=tap;tone('coin');render();
+    });
+    $('finishDayBtn').addEventListener('click',()=>completeDay(false));
+    document.querySelectorAll('.tab').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        document.querySelectorAll('.tab').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-selected','false')});
+        document.querySelectorAll('.tab-page').forEach(p=>p.classList.add('hidden'));
+        btn.classList.add('active');btn.setAttribute('aria-selected','true');
+        activeTab=btn.dataset.tab;$('tab-'+activeTab).classList.remove('hidden');
+      });
+    });
+    $('themeSelect').addEventListener('change',()=>applyTheme($('themeSelect').value));
+    $('newBtn').addEventListener('click',()=>{
+      const saved=loadLocal();
+      if(saved&&!confirm('Почати нову гру і перезаписати поточне збереження?'))return;
+      scene1();
+    });
+    $('continueBtn').addEventListener('click',async()=>{
+      const local=loadLocal(),remote=await loadFirebase();
+      const chosen=!remote||!local||(remote.savedAt||0)>= (local.savedAt||0)?remote||local:local;
+      if(!chosen){scene1();return}
+      state=Object.assign(freshState(),chosen);
+      state.lastTick=Date.now();
+      $('menu').classList.add('hidden');$('game').classList.remove('hidden');$('topbar').classList.remove('hidden');
+      randomWeather();render();offlineDays();startTimer();save();
+      speak(`Збережену гру продовжено. Рівень ${state.level}. Місто ${state.city}.`);
+    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&state)save()});
+    window.addEventListener('beforeunload',()=>{if(state)save()});
+    setInterval(()=>{if(state)save()},10000);
+
+    async function init(){
+      if(window.ClubCore)CC=window.ClubCore;
+      else await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}));
+      if(window.ClubCore)CC=window.ClubCore;
+      if(CC?.on)CC.on('profile',()=>{if(state)render()});
+      const theme=localStorage.getItem('magnate_theme')||CC?.getTheme?.()||'system';
+      $('themeSelect').value=THEMES.includes(theme)?theme:'system';applyTheme(theme);
+      startMenu();
+    }
+    init();
+  </script>
+</body>
+</html>
