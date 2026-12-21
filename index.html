@@ -517,6 +517,7 @@ const X = {
 C.addI18n(X);
 const m = (k, ...a) => C.t(k, ...a), say = t => C.say(t);
 const gname = g => g.name[C.getLang()] || g.name.uk, gdesc = g => g.desc[C.getLang()] || g.desc.uk;
+const gameTitle = g => `${esc(gname(g))}${g.beta ? ` <span class="badge">${esc(g.beta[C.getLang()] || g.beta.uk)}</span>` : ''}`;
 const VIEWS = ['home', 'games', 'shop', 'settings'];
 
 // ---------- допоміжне ----------
@@ -659,7 +660,7 @@ function fillProfile(u, p) {
     return `<li class="${st}">${esc(m('dDay', n))}<b>${g} 💎</b>${esc(m(st === 'done' ? 'dGot' : st === 'now' ? 'dNow' : 'dWait'))}${st === 'done' ? ' ✓' : ''}</li>`;
   }).join('');
   $('b-daily').disabled = ds.done; $('b-daily').setAttribute('aria-disabled', String(ds.done));
-  $('q-list').innerHTML = GAMES_CATALOG.filter(g => g.status === 'ready').map(g => `<a class="qg" href="${esc(g.url)}" style="background:linear-gradient(135deg,${g.col[0]},${g.col[1]})"><span class="s" aria-hidden="true">${esc(g.sym)}</span>${esc(gname(g))}</a>`).join('');
+  $('q-list').innerHTML = GAMES_CATALOG.filter(g => g.status === 'ready').map(g => `<a class="qg" href="${esc(g.url)}" style="background:linear-gradient(135deg,${g.col[0]},${g.col[1]})"><span class="s" aria-hidden="true">${esc(g.sym)}</span><span>${gameTitle(g)}</span></a>`).join('');
   promoCount();
 }
 async function claimDaily() {
@@ -709,7 +710,7 @@ function renderList() {
   const list = filtered(), box = $('g-list'); box.className = 'ggrid' + (GS.view === 'list' ? ' list' : '');
   box.innerHTML = list.map(g => {
     const btn = g.status === 'ready' ? `<a class="btn" href="${esc(g.url)}">${esc(m('play'))}</a>` : `<button type="button" class="btn" disabled aria-disabled="true">${esc(m('soon'))}</button>`;
-    return `<article class="gcard" aria-labelledby="gt-${g.id}"><div class="cover" style="background:linear-gradient(135deg,${g.col[0]},${g.col[1]})"><span class="bdg">${esc(m(CAT_KEY[g.cat]))}</span><span aria-hidden="true">${esc(g.sym)}</span></div><div class="gbody"><h3 id="gt-${g.id}">${esc(gname(g))}${g.beta ? ` <span class="badge">${esc(g.beta[C.getLang()] || g.beta.uk)}</span>` : ''}</h3><p>${esc(gdesc(g))}</p>${btn}</div></article>`;
+    return `<article class="gcard" aria-labelledby="gt-${g.id}"><div class="cover" style="background:linear-gradient(135deg,${g.col[0]},${g.col[1]})"><span class="bdg">${esc(m(CAT_KEY[g.cat]))}</span><span aria-hidden="true">${esc(g.sym)}</span></div><div class="gbody"><h3 id="gt-${g.id}">${gameTitle(g)}</h3><p>${esc(gdesc(g))}</p>${btn}</div></article>`;
   }).join('') || `<p class="sub">${esc(m('gNone'))}</p>`;
   return list.length;
 }
