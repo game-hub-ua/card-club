@@ -57,6 +57,30 @@
     .bar-track{height:12px;border-radius:999px;background:var(--panel2);overflow:hidden;border:1px solid var(--border)}
     .bar-fill{height:100%;width:100%;background:var(--success);transition:width .35s}
     .bar-fill.emotion{background:var(--accent)}.bar-fill.hunger{background:var(--gold)}.bar-fill.love{background:#f472b6}
+    .xp-panel{display:grid;gap:7px;margin-bottom:14px}
+    .xp-label{display:flex;justify-content:space-between;gap:8px;font-size:.9rem;font-weight:750}
+    .xp-track{height:12px;border-radius:999px;background:var(--panel2);overflow:hidden;border:1px solid var(--border)}
+    .xp-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .35s}
+    .hero-scene{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 190px;align-items:center;gap:12px;min-height:180px;margin-bottom:14px;padding:20px;overflow:hidden;background:linear-gradient(125deg,#203447,#314255 55%,#5f4931)}
+    .hero-scene::before,.hero-scene::after{content:"";position:absolute;pointer-events:none}
+    .hero-scene::before{inset:0;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 55%,rgba(0,0,0,.24))}
+    .hero-scene::after{right:12%;bottom:0;width:38%;height:72%;opacity:.25;background:repeating-linear-gradient(90deg,transparent 0 28px,rgba(255,255,255,.45) 29px 31px),repeating-linear-gradient(0deg,transparent 0 30px,rgba(255,255,255,.35) 31px 33px);clip-path:polygon(15% 0,100% 14%,100% 100%,0 100%)}
+    .hero-scene.scene-box{background:linear-gradient(135deg,#354452,#343a48 55%,#805d35)}
+    .hero-scene.scene-room{background:linear-gradient(125deg,#3c4054,#4d3e51 55%,#80604b)}
+    .hero-scene.scene-home{background:linear-gradient(125deg,#284d50,#356d66 55%,#a28b59)}
+    .hero-scene.scene-office{background:linear-gradient(125deg,#172a47,#243c64 55%,#a87d3d)}
+    .hero-scene.night{filter:saturate(.75);background-image:linear-gradient(120deg,rgba(8,14,38,.78),rgba(17,21,48,.66)),linear-gradient(125deg,#203447,#314255 55%,#5f4931)}
+    .hero-scene.scene-box.night{background-image:linear-gradient(120deg,rgba(8,14,38,.78),rgba(17,21,48,.66)),linear-gradient(135deg,#354452,#343a48 55%,#805d35)}
+    .hero-scene.scene-room.night{background-image:linear-gradient(120deg,rgba(8,14,38,.78),rgba(17,21,48,.66)),linear-gradient(125deg,#3c4054,#4d3e51 55%,#80604b)}
+    .hero-scene.scene-home.night{background-image:linear-gradient(120deg,rgba(8,14,38,.78),rgba(17,21,48,.66)),linear-gradient(125deg,#284d50,#356d66 55%,#a28b59)}
+    .hero-scene.scene-office.night{background-image:linear-gradient(120deg,rgba(8,14,38,.78),rgba(17,21,48,.66)),linear-gradient(125deg,#172a47,#243c64 55%,#a87d3d)}
+    .scene-copy,.hero-art{position:relative;z-index:1}
+    .scene-kicker{display:inline-block;margin-bottom:8px;color:var(--gold);font-size:.82rem;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+    .scene-copy h2{margin:0 0 6px;font-size:1.35rem}
+    .scene-copy p{max-width:48ch;margin:0;color:#f2f5ff}
+    .hero-art{width:100%;max-height:170px;filter:drop-shadow(0 8px 8px rgba(0,0,0,.25))}
+    .critical{color:var(--danger);font-weight:750}
+    .story-art{display:block;width:min(100%,220px);height:auto;margin:8px auto}
     .action-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}
     .action-card{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--panel2)}
     .action-card h3{margin:.1em 0 .45em;font-size:1rem}.action-card p{color:var(--muted);margin:.3em 0}
@@ -72,6 +96,7 @@
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
     .toast{position:fixed;z-index:80;right:18px;bottom:18px;max-width:min(420px,calc(100vw - 36px));padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--accent);box-shadow:var(--shadow)}
     @media(max-width:800px){.layout{grid-template-columns:1fr}.topbar{align-items:flex-start}.topstats{width:100%;margin:0}.field-grid{grid-template-columns:1fr}.casino-boxes{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:520px){.hero-scene{grid-template-columns:1fr 110px;padding:14px}.scene-copy h2{font-size:1.1rem}.scene-copy p{font-size:.9rem}}
   </style>
 </head>
 <body class="system">
@@ -115,6 +140,14 @@
         <button class="btn tab" role="tab" aria-selected="false" data-tab="casino">Казино (10+ ур.)</button>
       </nav>
 
+      <section id="xpPanel" class="panel xp-panel" aria-label="Прогрес досвіду">
+        <div class="xp-label"><span id="xpLevelLabel">Рівень 1</span><span id="xpText">0 / 150 XP</span></div>
+        <div id="xpTrack" class="xp-track" role="progressbar" aria-label="Прогрес XP" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="xpFill" class="xp-fill"></div></div>
+      </section>
+      <section id="heroScene" class="panel hero-scene scene-box" aria-label="Сцена героя">
+        <div class="scene-copy"><span id="sceneKicker" class="scene-kicker"></span><h2 id="sceneLocation"></h2><p id="sceneDescription"></p></div>
+        <div id="heroArt" class="hero-art" aria-hidden="true"></div>
+      </section>
       <div class="layout">
         <section>
           <div id="tab-work" class="tab-page">
@@ -160,19 +193,12 @@
     const $ = id => document.getElementById(id);
     const SAVE_KEY = 'magnate_save_v1';
     const THEMES = ['system','light','dark','sea','megapolis','neon','vip-gold'];
-    const LEVELS = [
-      {level:1,min:0,max:150,tap:2}, {level:2,min:150,max:300,tap:5},
-      {level:3,min:300,max:500,tap:15}, {level:4,min:500,max:1000,tap:50},
-      {level:5,min:1000,max:1500,tap:200}, {level:6,min:1500,max:3000,tap:1000},
-      {level:7,min:3000,max:4500,tap:2500}, {level:8,min:4500,max:7000,tap:6000},
-      {level:9,min:7000,max:9000,tap:15000}, {level:10,min:9000,max:12000,tap:50000}
-    ];
-    for(let l=11;l<=25;l++){
-      const prev=LEVELS[l-10]?LEVELS[l-10].min:12000;
-      const max=l===11?18000:l===12?25000:l===13?35000:l===14?50000:l===15?65000:l===16?80000:l===17?95000:l===18?110000:l===19?125000:l===20?135000:l===21?140000:l===22?145000:l===23?147500:l===24?149000:150000;
-      let tap= l<13?100000:l<16?500000:l<19?1000000:l<22?10000000:l<25?100000000:1000000000000000;
-      LEVELS.push({level:l,min:prev,max,tap});
-    }
+    const XP_THRESHOLDS=[0,150,300,500];
+    for(let level=4;level<=25;level++)XP_THRESHOLDS[level]=XP_THRESHOLDS[level-1]+250+(level-4)*100;
+    const TAP_VALUES=[2,5,15,50,200,1000,2500,6000,15000,50000];
+    for(let level=11;level<=25;level++)TAP_VALUES.push(level<13?100000:level<16?500000:level<19?1000000:level<22?10000000:level<25?100000000:1000000000000000);
+    const LEVELS=XP_THRESHOLDS.slice(0,25).map((min,index)=>({level:index+1,min,max:XP_THRESHOLDS[index+1],tap:TAP_VALUES[index]}));
+    const LEGACY_XP_THRESHOLDS=[0,150,300,500,1000,1500,3000,4500,7000,9000,12000,18000,25000,35000,50000,65000,80000,95000,110000,125000,135000,140000,145000,147500,149000,150000];
 
     let CC=null, audio=null, toastTimer=null, state=null, timer=null, activeTab='work';
     const clamp=(n,min=0,max=100)=>Math.max(min,Math.min(max,n));
@@ -228,19 +254,43 @@
         partner:false,partnerName:'',relationshipDead:false,jealousy:false,jealousyDeadline:0,
         auditWarn:false,auditDue:null,auditPayments:0,auditDone:false,firstDate:false,scene3:false,scene4:false,scene5:false,scene6:false,
         gems:0,casinoAttempts:0,casinoDay:1,finale:false,propertySections:false,jobLeaves:false,
-        savedAt:Date.now(),lastTick:Date.now()};
+        criticalDays:{},xpVersion:2,savedAt:Date.now(),lastTick:Date.now()};
     }
 
-    function levelInfo(l=state.level){return LEVELS.find(x=>x.level===l)||LEVELS[24]}
+    function levelInfo(l=state.level){return LEVELS[Math.max(0,Math.min(24,Number(l)-1))]||LEVELS[0]}
+    function migrateXp(saved){
+      const version=Number(saved.xpVersion||1),level=Math.max(1,Math.min(25,Number(saved.level)||1));
+      if(version>=2){saved.xp=Math.max(XP_THRESHOLDS[level-1],Math.min(XP_THRESHOLDS[level],Number(saved.xp)||0));return}
+      const oldMin=LEGACY_XP_THRESHOLDS[level-1],oldMax=LEGACY_XP_THRESHOLDS[level];
+      const oldXp=Number(saved.xp)||0,progress=level===25?1:Math.max(0,Math.min(1,(oldXp-oldMin)/(oldMax-oldMin)));
+      saved.xp=XP_THRESHOLDS[level-1]+(XP_THRESHOLDS[level]-XP_THRESHOLDS[level-1])*progress;
+      saved.xpVersion=2;
+    }
     function gainXp(amount){
-      if(!state)return;
-      state.xp+=amount;
+      if(!state||!Number.isFinite(amount)||amount<0||state.level>=25)return;
+      state.xp=Math.min(XP_THRESHOLDS[25],state.xp+amount);
       while(state.level<25&&state.xp>=levelInfo(state.level).max){
         state.level++;tone('coin');
         unlockLevel(state.level);
       }
       if(state.level>=25&&state.balance>=1000000000000000&&!state.finale)finale();
       render();
+    }
+    function updateCriticalNeeds(advanceDay=false){
+      if(!state.criticalDays||typeof state.criticalDays!=='object')state.criticalDays={};
+      const needs=[['health','здоров’я'],['emotion','емоції'],['hunger','голод'],['love','закоханість']];
+      for(const [key,label] of needs){
+        if(key==='love'&&!state.partner){delete state.criticalDays[key];continue}
+        if(state[key]>=10){if(state.criticalDays[key]){delete state.criticalDays[key];notify(`Показник «${label}» відновлено.`)}continue}
+        if(!Number.isFinite(state.criticalDays[key])){
+          state.criticalDays[key]=3;
+          notify(`Критично низький рівень: ${label}. У вас є три ігрові дні, щоб виправити цей показник.`);
+        }else if(advanceDay&&state.criticalDays[key]>0){
+          state.criticalDays[key]--;
+          const days=state.criticalDays[key];
+          notify(days?`Для відновлення показника «${label}» залишилося ${days} ${days===1?'день':'дні'}.`:`Термін для відновлення показника «${label}» минув.`,true);
+        }
+      }
     }
 
     function unlockLevel(level){
@@ -279,11 +329,11 @@
     }
 
     function scene1(){
-      showDialog('Нова гра','<p>Оберіть героя та місто переїзду.</p><div class="field-grid"><label>Персонаж<select id="genderPick"><option value="male">Хлопець</option><option value="female">Дівчина</option></select></label><label>Місто<select id="cityPick"><option>Одеса</option><option>Київ</option><option>Львів</option><option>Маямі</option></select></label></div>',
+      showDialog('Нова гра','<p>Оберіть персонажа та місто, де почнеться ваша історія.</p><div class="field-grid"><label>Персонаж<select id="genderPick"><option value="male">Хлопець</option><option value="female">Дівчина</option></select></label><label>Місто<select id="cityPick"><option>Одеса</option><option>Київ</option><option>Львів</option><option>Харків</option><option>Дніпро</option><option>Чернівці</option><option>Маямі</option></select></label></div>',
         [{text:'Продовжити',cls:'primary',action:()=>{state=freshState();state.gender=$('genderPick').value;state.city=$('cityPick').value;fatherParty();}}]);
     }
     function fatherParty(){
-      showDialog('Родинний маєток',`<p>Батько каже: «Доведи свій шлях. Побудуй власну імперію, імперію багатства та статку».</p><p>Батько дістає зі гаманця сто доларів і оплачує квиток до міста ${state.city}.</p>`,
+      showDialog('Родинний маєток',`<svg class="story-art" viewBox="0 0 220 100" role="img" aria-label="Елегантний кабінет батька"><rect width="220" height="100" rx="12" fill="#192743"/><path d="M12 12h74v48H12zM96 12h112v48H96z" fill="#34516b"/><path d="M20 20h58v34H20zM104 20h96v34h-96z" fill="#e1bd76"/><path d="M0 72h220v28H0z" fill="#62472f"/><path d="M54 68h112v8H54zM64 76v18M156 76v18" stroke="#d1ac69" stroke-width="5"/><circle cx="109" cy="48" r="13" fill="#e9b88e"/><path d="M94 46q15-24 30 0v-6q-15-18-30 0M87 72q3-18 22-18t22 18z" fill="#293d5d"/><path d="M101 57l8 9 8-9" fill="#f2f4fa"/></svg><p>Батько каже: «Доведи свій шлях. Побудуй власну імперію, імперію багатства та статку».</p><p>Батько дістає зі гаманця сто доларів і оплачує квиток до міста ${state.city}.</p>`,
         [{text:'Відбути переїзд',cls:'gold',action:scene2}]);
       speak('Доведи свій шлях. Побудуй власну імперію, імперію багатства та статку.');
     }
@@ -333,6 +383,8 @@
       if(state.auditDue&&state.day>=state.auditDue&&state.auditPayments>0){state.balance-=500;state.auditPayments--;state.auditDue+=30;if(state.auditPayments===0)state.auditDue=null}
       if(state.ageY>=90){lifeSummary();return}
       state.casinoAttempts=0;state.casinoDay=state.day;
+      updateCriticalNeeds(true);
+      gainXp(50+state.level*5);
       randomWeather();render();save();
       if(!offLine)notify(`Настав новий день. Погода: ${state.weather}.`);
     }
@@ -365,7 +417,29 @@
       $('moneyChip').textContent=money(state.balance);$('levelChip').textContent=`Рівень ${state.level}`;
       $('gemChip').textContent=`${gemCount()} алмазів клубу`;$('cityChip').textContent=state.city;
       $('tapValue').textContent=money(state.tap);
-      renderBars();renderActions();renderTime();
+      renderXp();renderHeroScene();updateCriticalNeeds();renderBars();renderActions();renderTime();
+    }
+    function renderXp(){
+      const info=levelInfo(),required=info.max-info.min,current=Math.max(0,Math.min(required,state.xp-info.min));
+      const percent=state.level>=25?100:Math.round(current/required*100);
+      $('xpLevelLabel').textContent=`Рівень ${state.level}`;
+      $('xpText').textContent=state.level>=25?'Максимальний рівень':`${Math.floor(current)} / ${required} XP`;
+      $('xpFill').style.width=percent+'%';$('xpTrack').setAttribute('aria-valuenow',String(percent));
+    }
+    function renderHeroScene(){
+      const scene=$('heroScene'),kicker=$('sceneKicker'),location=$('sceneLocation'),description=$('sceneDescription');
+      const elite=state.level>=15||state.businessAi||state.businessSpace||state.businessFund;
+      const place=elite?['office','Елітний кабінет','Панорамний офіс із видом на місто — власна імперія вже має штаб.']:
+        state.apartment?['home','Власна квартира','Надійний дім, який герой облаштував власними зусиллями.']:
+        state.rent?['room','Орендована кімната','Є дах над головою, поки будується наступний крок.']:
+        ['box','Картонна коробка','Перші дні в місті: коробка замість житла, а одяг ще потертий.'];
+      const clockMinutes=8*60+(state.daySeconds/600)*16*60,isNight=clockMinutes<6*60||clockMinutes>=20*60;
+      scene.className=`panel hero-scene scene-${place[0]}${isNight?' night':''}`;
+      kicker.textContent=`${state.city||'Нове місто'} · ${isNight?'ніч':'день'}`;
+      location.textContent=place[1];description.textContent=place[2];
+      const female=state.gender==='female',formal=state.appliedClothes||elite;
+      const top=formal?'#375985':'#77706a',bottom=formal?'#202c43':'#51453c',hair=female?'#38261f':'#34251e';
+      $('heroArt').innerHTML=`<svg viewBox="0 0 180 190" role="img" aria-label="${female?'Дівчина':'Хлопець'} ${formal?'у чистому одязі':'у потертій одежі'}"><ellipse cx="90" cy="180" rx="55" ry="8" fill="#07101c" opacity=".3"/><path d="M53 176l5-42q3-18 32-18t32 18l5 42z" fill="${bottom}"/><path d="M49 145q2-29 26-35l15 18 15-18q24 6 26 35l-10 15H59z" fill="${top}"/><path d="M82 112l8 16 8-16" fill="#f4f0e9"/><rect x="83" y="88" width="14" height="20" rx="6" fill="#d89c76"/><circle cx="90" cy="65" r="31" fill="#e6b18b"/><path d="${female?'M59 68q-7-39 31-40 38 1 32 43l-8 22-9-33q-18 8-37-2l-4 35z':'M59 62q0-36 32-36 32 0 31 37-13-16-30-14-18 2-33 13z'}" fill="${hair}"/><circle cx="79" cy="67" r="2" fill="#33241d"/><circle cx="101" cy="67" r="2" fill="#33241d"/><path d="M84 81q6 5 12 0" fill="none" stroke="#8c4d45" stroke-width="2" stroke-linecap="round"/>${place[0]==='box'?'<path d="M8 167h45l-4 16H13zM4 165l7-21 20-7 21 9 4 22z" fill="#9b7044" stroke="#d4aa70" stroke-width="2"/>':''}${place[0]==='office'?'<path d="M140 112h28v60h-28zM146 119h16v13h-16zM146 138h16v13h-16z" fill="#e1bd76" opacity=".8"/>':''}</svg>`;
     }
     function renderTime(){
       if(!state)return;
@@ -379,11 +453,16 @@
       if(state.health<25)cond.push('Хвороба: дохід знижено');
       if(state.emotion<20)cond.push('Апатія: дохід з тапу знижено');
       if(state.job)cond.push(`Робота: ${state.job}`);
+      for(const [key,label] of [['health','здоров’я'],['emotion','емоції'],['hunger','голод'],['love','закоханість']]){
+        if(key==='love'&&!state.partner)continue;
+        const remaining=state.criticalDays?.[key];
+        if(Number.isFinite(remaining))cond.push(`<span class="critical">Критично: ${label} · ${remaining?`залишилося ${remaining} ${remaining===1?'день':'дні'}`:'термін минув'}</span>`);
+      }
       $('conditions').innerHTML=cond.map(x=>`<div>${x}</div>`).join('');
     }
     function renderBars(){
       const bars=[['Здоров’я','health','health'],['Емоції','emotion','emotion'],['Голод','hunger','hunger'],['Закоханість','love','love']];
-      $('bars').innerHTML=bars.map(([name,key,cls])=>`<div><div class="bar-head"><span>${name}</span><strong>${Math.round(state[key])}%</strong></div><div class="bar-track"><div class="bar-fill ${cls}" style="width:${clamp(state[key])}%"></div></div></div>`).join('');
+      $('bars').innerHTML=bars.map(([name,key,cls])=>`<div><div class="bar-head"><span>${name}</span><strong>${Math.round(state[key])}%</strong></div><div class="bar-track" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(clamp(state[key]))}"><div class="bar-fill ${cls}" style="width:${clamp(state[key])}%"></div></div></div>`).join('');
     }
 
     function actionCard(title,cost,desc,enabled,action){
@@ -654,6 +733,7 @@
       const chosen=!remote||!local||(remote.savedAt||0)>= (local.savedAt||0)?remote||local:local;
       if(!chosen){scene1();return}
       state=Object.assign(freshState(),chosen);
+      migrateXp(state);
       state.lastTick=Date.now();
       $('menu').classList.add('hidden');$('game').classList.remove('hidden');$('topbar').classList.remove('hidden');
       randomWeather();render();offlineDays();startTimer();save();
