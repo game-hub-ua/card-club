@@ -1,11 +1,29 @@
 // club-core.js — спільний модуль клубу (index.html і games/*.html). Експортує window.ClubCore.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider,
+import { getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider,
   signInWithPopup, sendPasswordResetEmail, RecaptchaVerifier, signInWithPhoneNumber, EmailAuthProvider, linkWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getDatabase, ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
-const firebaseConfig = {
+const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
+if (isLocal) {
+  const notice = document.createElement('div');
+  notice.setAttribute('role', 'note');
+  notice.lang = 'ru';
+  notice.style.cssText = 'background:#ffdf00;color:#111;border-bottom:3px solid #111;padding:0.65rem 1rem;text-align:center;font:800 1.125rem/1.4 system-ui,sans-serif;overflow-wrap:anywhere';
+  const label = document.createElement('span');
+  label.lang = 'en';
+  label.textContent = 'LOCAL DEV';
+  notice.append(label, ' — Тестовое окружение');
+  document.body.prepend(notice);
+}
+
+const firebaseConfig = isLocal ? {
+  apiKey: 'demo-game-club',
+  authDomain: 'demo-game-club.firebaseapp.com',
+  projectId: 'demo-game-club',
+  databaseURL: 'http://127.0.0.1:9000?ns=demo-game-club-default-rtdb'
+} : {
   apiKey: "AIzaSyCiZ5a69IJl7x-joISiPQhHT2ugalF4tE0",
   authDomain: "card-club-81276.firebaseapp.com",
   databaseURL: "https://card-club-81276-default-rtdb.europe-west1.firebasedatabase.app",
@@ -14,7 +32,11 @@ const firebaseConfig = {
   messagingSenderId: "514061453361",
   appId: "1:514061453361:web:7dd61e2036580e197fed10"
 };
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getDatabase(app);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+if (isLocal) connectAuthEmulator(auth, 'http://127.0.0.1:9099');
+const db = getDatabase(app);
+if (isLocal) connectDatabaseEmulator(db, '127.0.0.1', 9000);
 auth.languageCode = 'uk';
 
 const C = { user: null, profile: null, DAILY: [5, 10, 10, 15, 20, 30, 50], PROMO_LIMIT: 3 };
