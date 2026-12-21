@@ -179,7 +179,7 @@
 
 <script type="module" src="../club-core.js"></script>
 <script type="module">
-import { SUITS, newGame, rules } from './durak-engine.mjs';
+import { SUITS, newGame, rules } from './durak-engine.mjs?v=2';
 import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 const CC = window.ClubCore || null, $ = id => document.getElementById(id);
 const LANGS = ['uk', 'en', 'ru', 'de'];
@@ -922,7 +922,14 @@ document.addEventListener('keydown', e => {
     if (z === zs[1]) buttons.push(sort);
     return buttons.filter(x => x.offsetParent !== null);
   };
-  const go = (z, i) => { const it = items(z); it.forEach(x => { x.tabIndex = -1; }); it[i].tabIndex = 0; it[i].focus(); lastI[z.id] = i; };
+  const go = (z, i) => {
+    const it = items(z), target = it[i];
+    it.forEach(button => {
+      if (button !== sort) button.tabIndex = button === target ? 0 : -1;
+    });
+    target.focus();
+    lastI[z.id] = i;
+  };
   e.preventDefault();
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     const it = items(zs[zi]); if (!it.length) return;
