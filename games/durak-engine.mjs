@@ -218,5 +218,5 @@ export function rules(G, cur, { publish = noop, reactEnd = noop, reactBeat = noo
     if (cur.fmt !== 'ffa') { const teams = new Set(G.table.map(x => G.p[x.by].team)); teams.add(G.p[seat].team); if (teams.has(t.team)) return -1; }
     return nd;
   }
-  return { deal, act, botMove, orderFrom, beats, xferTo };
+  return { deal, act, botMove, orderFrom, canThrow, beats, xferTo };
 }

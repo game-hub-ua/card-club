@@ -19,26 +19,47 @@
   button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-visible { outline:3px solid var(--txt); outline-offset:2px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; } .row > * { flex:1 1 auto; } .row.fit > * { flex:0 0 auto; }
   .status { background:var(--box); border-left:4px solid var(--acc); border-radius:8px; padding:10px; margin:8px 0; min-height:48px; }
-  .info { display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:6px; color:var(--mut); }
+  .info { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin-bottom:6px; color:var(--mut); }
+  .deck-info { display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; max-width:100%; margin-inline-start:auto; }
+  .trump-indicator { padding:2px 8px; border:1px solid #c9c1b5; border-radius:8px; background:#fbf8f1; color:#16181d; font-size:30px; font-weight:800; line-height:1.2; white-space:nowrap; }
+  .trump-indicator.red { color:#a20e21; }
+  .deck-indicator { padding:4px 8px; border-radius:8px; background:var(--box); color:var(--txt); font-size:14px; }
   .opps { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; padding:0; list-style:none; }
   .opp { position:relative; flex:1 1 108px; min-width:0; overflow-wrap:anywhere; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:8px 6px; text-align:center; }
   .opp small, .opp strong { display:block; }
   .opp small { color:var(--mut); }
   .opp .role { font-weight:700; color:var(--txt); }
   .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
+  .opp.out { background:color-mix(in srgb, var(--bg-d) 89%, var(--txt)); border-color:color-mix(in srgb, var(--border) 40%, var(--bg-d)); }
   .opp strong { color:var(--acc); font-size:.9em; }
   .bub { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); background:#fff; color:#111; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; width:max-content; max-width:100%; box-shadow:0 4px 12px rgba(0,0,0,.4); z-index:6; }
   .bub::after { content:''; position:absolute; top:100%; left:50%; margin-left:-6px; border:6px solid transparent; border-top-color:#fff; }
   .phr { display:flex; gap:6px; overflow-x:auto; padding:4px 0 8px; scrollbar-width:thin; } .phr button { flex:0 0 auto; min-height:40px; padding:4px 12px; font-size:14px; white-space:nowrap; }
+  #phr { flex-wrap:wrap; overflow:visible; padding-top:8px; }
+  #phr button { max-width:100%; white-space:normal; }
   .tbl { display:flex; flex-wrap:wrap; gap:10px; min-height:112px; padding:8px; background:var(--box); background:radial-gradient(ellipse at 50% 45%, var(--table-felt, var(--sec)), color-mix(in srgb, var(--table-felt, var(--sec)) 50%, #000)); border:2px solid var(--border); border-radius:14px; box-shadow:inset 0 0 24px rgba(0,0,0,.35); }
   .tbl button { background:transparent; color:inherit; padding:0; min-height:0; position:relative; width:84px; height:104px; } .tbl button[aria-disabled=true] { cursor:default; }
   .tbl button:focus-visible,.hbtn:focus-visible { outline:3px solid var(--acc); }
+  .tbl { justify-content:center; }
+  .tbl button:focus-visible,.hbtn:focus-visible { outline-color:var(--txt); outline-offset:2px; box-shadow:0 0 0 2px var(--bg-d); }
+  .hbtn.sel:focus-visible { box-shadow:0 0 0 2px var(--acc); }
   .card { position:absolute; left:0; top:0; width:62px; height:90px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
   .card.d { left:20px; top:12px; }
   .card svg,.hbtn svg { display:block; width:100%; height:100%; }
   .hand { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
   .hbtn { width:64px; height:92px; background:transparent; border:0; padding:0; border-radius:8px; display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
-  .hbtn.sel { transform:translateY(-10px); box-shadow:0 0 0 3px var(--acc); } .hbtn[aria-disabled=true] { opacity:.55; }
+  .hbtn.sel { transform:translateY(-10px); box-shadow:0 0 0 3px var(--acc); }
+  .hbtn[aria-disabled=true] svg { filter:brightness(.76) saturate(.65); }
+  .hbtn { position:relative; }
+  .large-card-labels .tbl button { height:120px; }
+  .large-card-labels .card.d { top:29px; }
+  #g-acts { min-height:48px; margin:12px 0; }
+  .hand-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+  .hand-head h2 { margin:0; }
+  .game-aux { background:var(--box); color:var(--txt); border:1px solid var(--border); font-size:14px; min-height:44px; padding:4px 10px; }
+  #b-sort { inline-size:12ch; }
+  .card-pref { display:flex; align-items:center; gap:8px; min-height:44px; width:fit-content; font-size:14px; }
+  .card-pref input { width:18px; height:18px; min-height:0; margin:0; accent-color:var(--acc); }
   .badge { background:var(--dng); color:#fff; border-radius:999px; font-size:12px; padding:1px 8px; margin-left:6px; }
   .sheet { position:fixed; right:10px; bottom:10px; width:min(400px,calc(100% - 20px)); max-height:78vh; overflow:auto; z-index:20; background:var(--panel); border:2px solid var(--acc); border-radius:14px; padding:12px; box-shadow:0 10px 36px rgba(0,0,0,.5); }
   #chat-log { list-style:none; padding:0; margin:8px 0; max-height:30vh; overflow:auto; background:var(--box); border-radius:8px; } #chat-log li { padding:4px 8px; overflow-wrap:anywhere; }
@@ -107,19 +128,30 @@
   </section>
 
   <section id="game" tabindex="-1" hidden aria-label="Дурак">
-    <div class="info"><span id="i-mode"></span><span id="i-deck"></span><span id="i-trump"></span></div>
+    <div class="info">
+      <span id="i-mode"></span>
+      <div class="deck-info">
+        <span id="i-deck" class="deck-indicator"></span>
+        <span id="i-trump" class="trump-indicator" role="img"></span>
+      </div>
+    </div>
     <div id="status" class="status"></div>
     <p id="timer" class="status" role="timer" hidden></p>
     <ol id="opps" class="opps" role="list" data-aria="turnOrder"></ol>
-    <div id="phr" class="phr" role="group" data-aria="phrAria"></div>
     <div id="g-tbl" class="tbl" role="toolbar" aria-orientation="horizontal"></div>
-    <div id="g-acts" class="row" role="toolbar" aria-orientation="horizontal">
+    <div id="g-acts" class="row fit" role="toolbar" aria-orientation="horizontal">
       <button type="button" id="b-bito" hidden data-k="bito"></button>
       <button type="button" id="b-take" class="dng" hidden data-k="take"></button>
       <button type="button" id="b-xfer" hidden data-k="xferB"></button>
-      <button type="button" id="b-sort" class="sec"></button>
+    </div>
+    <div class="hand-head">
+      <h2 data-k="yourCards"></h2>
+      <button type="button" id="b-sort" class="game-aux"></button>
     </div>
     <div id="g-hand" class="hand" role="toolbar" aria-orientation="horizontal"></div>
+    <button type="button" id="b-phr" class="game-aux" data-k="phrAria" aria-expanded="false" aria-controls="phr"></button>
+    <div id="phr" class="phr" role="group" aria-labelledby="b-phr" hidden></div>
+    <label class="card-pref"><input type="checkbox" id="o-card-labels" checked><span data-k="largeCardLabels"></span></label>
     <div id="end" class="row" hidden>
       <button type="button" id="b-again" data-k="again"></button>
       <button type="button" id="b-menu" class="sec" data-k="menu"></button>
@@ -233,13 +265,13 @@ const RX = {
   de: 'Online-Räume und Einsätze. Der Host erstellt einen Raum mit 6-stelligem Code, die anderen treten per Code bei; freie Plätze können vor dem Start mit Bots gefüllt werden. Vor dem Austeilen beginnt die Einsatzphase: jeder menschliche Spieler setzt von 1 bis zu seinem Guthaben (höchstens 1000 Diamanten), Bots setzen 0. Die Einsätze werden abgebucht, sobald alle bestätigt haben. Bei «Jeder für sich» erhält der Sieger den ganzen Pot. In den Teams 2×2 und 3×3 gewinnt das Team, dessen Spieler ALLE keine Karten mehr haben, und der Pot wird unter seinen menschlichen Spielern nach der Reihenfolge des Ausscheidens geteilt: Gewichte 2/1 (zwei) oder 3/2/1 (drei), der Rundungsrest geht an den Ersten. Bei Unentschieden werden die Einsätze zurückgegeben.'
 };
 const X3 = {
-  uk: { sortL: `Сортування: {0}`, sort0: `За мастю (козирі внизу)`, sort1: `За номіналом (з урахуванням козиря, без інших мастей)`, sort2: `За номіналом (без урахування козирів та інших мастей)`,
+  uk: { yourCards: 'Ваші карти', largeCardLabels: 'Великі позначення карт', sortShort: ['Масть', 'Козирі', 'Номінал'], sortL: `Сортування: {0}`, sort0: `За мастю (козирі внизу)`, sort1: `За номіналом (з урахуванням козиря, без інших мастей)`, sort2: `За номіналом (без урахування козирів та інших мастей)`,
     tmr: `Гравець {0} поза грою. Автодія та заміна ботом через {1} с.`, tmrStart: `Гравець {0} вийшов або втратив зв'язок. Чекаємо {1} секунд, потім його замінить бот.`, subBot: `{0} не повернувся: слот тимчасово веде бот.`, rtnM: `{0} повернувся і знову керує своїм ходом.` },
-  en: { sortL: `Sort: {0}`, sort0: `By suit (trumps at the end)`, sort1: `By rank (trumps separate, other suits ignored)`, sort2: `By rank (ignoring trumps and suits)`,
+  en: { yourCards: 'Your cards', largeCardLabels: 'Large card labels', sortShort: ['Suit', 'Trumps', 'Rank'], sortL: `Sort: {0}`, sort0: `By suit (trumps at the end)`, sort1: `By rank (trumps separate, other suits ignored)`, sort2: `By rank (ignoring trumps and suits)`,
     tmr: `Player {0} is away. Auto action and bot takeover in {1} s.`, tmrStart: `Player {0} left or lost connection. Waiting {1} seconds, then a bot takes over.`, subBot: `{0} did not return: a bot now plays the seat temporarily.`, rtnM: `{0} is back and controls the turn again.` },
-  ru: { sortL: `Сортировка: {0}`, sort0: `По масти (козыри внизу)`, sort1: `По номиналу (с учётом козыря, без других мастей)`, sort2: `По номиналу (без учёта козырей и других мастей)`,
+  ru: { yourCards: 'Ваши карты', largeCardLabels: 'Крупные обозначения карт', sortShort: ['Масть', 'Козыри', 'Номинал'], sortL: `Сортировка: {0}`, sort0: `По масти (козыри внизу)`, sort1: `По номиналу (с учётом козыря, без других мастей)`, sort2: `По номиналу (без учёта козырей и других мастей)`,
     tmr: `Игрок {0} отсутствует. Автодействие и замена ботом через {1} с.`, tmrStart: `Игрок {0} вышел или потерял связь. Ждём {1} секунд, затем его заменит бот.`, subBot: `{0} не вернулся: место временно ведёт бот.`, rtnM: `{0} вернулся и снова управляет своим ходом.` },
-  de: { sortL: `Sortierung: {0}`, sort0: `Nach Farbe (Trümpfe unten)`, sort1: `Nach Wert (mit Trumpf, ohne andere Farben)`, sort2: `Nach Wert (ohne Trumpf und Farben)`,
+  de: { yourCards: 'Ihre Karten', largeCardLabels: 'Große Kartenzeichen', sortShort: ['Farbe', 'Trümpfe', 'Wert'], sortL: `Sortierung: {0}`, sort0: `Nach Farbe (Trümpfe unten)`, sort1: `Nach Wert (mit Trumpf, ohne andere Farben)`, sort2: `Nach Wert (ohne Trumpf und Farben)`,
     tmr: `Spieler {0} ist abwesend. Automatische Aktion und Botübernahme in {1} s.`, tmrStart: `Spieler {0} hat den Raum verlassen oder die Verbindung verloren. Wir warten {1} Sekunden, dann übernimmt ein Bot.`, subBot: `{0} ist nicht zurückgekehrt: ein Bot spielt den Platz vorübergehend.`, rtnM: `{0} ist zurück und steuert den Zug wieder selbst.` }
 };
 const RT = {
@@ -589,11 +621,15 @@ ${hair}${head}<path d="M43 44Q50 58 57 44L57 48Q50 59 43 48Z" fill="${CREAM}" st
 <path d="M38 32L38 23L43 28L50 21L57 28L62 23L62 32Z" fill="${YEL}" stroke="${INK}" stroke-width=".7"/><rect x="38" y="30" width="24" height="3" fill="#1b1b1b"/><circle cx="43" cy="28" r="1.1" fill="${RED}"/><circle cx="50" cy="23.5" r="1.3" fill="${RED}"/><circle cx="57" cy="28" r="1.1" fill="${RED}"/>
 <path d="M72 24V48" stroke="#aeb4bd" stroke-width="2.2"/><path d="M68 46H76" stroke="${YEL}" stroke-width="2.4"/><circle cx="72" cy="50" r="2" fill="${YEL}" stroke="${INK}" stroke-width=".4"/>${mark}`;
 }
-const rankIdx = (c, lbl, col) => {
+const rankIdx = (c, lbl, col, large) => {
+  if (large) {
+    const suitX = lbl.length > 1 ? 67 : 47;
+    return `<text x="5" y="30" font-family="system-ui,sans-serif" font-weight="800" font-size="34" fill="${col}">${esc(lbl)}</text>${sym(c.suit, suitX, 18, 24, col)}`;
+  }
   const f = lbl.length > 1 ? 15 : 19;
   return `<text x="10" y="21" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-weight="700" font-size="${f}" fill="${col}">${esc(lbl)}</text>${sym(c.suit, 10, 33, 11, col)}`;
 };
-function cardSvg(c) {
+function cardSvg(c, large) {
   const col = c.col === 'red' ? '#d4202a' : '#16181d', lbl = rl(c);
   let body = '';
   if (c.v >= 11 && c.v <= 13) {
@@ -604,9 +640,11 @@ function cardSvg(c) {
   } else {
     body = (PIPS[c.v] || []).map(([x, y]) => (y > 70 ? `<g transform="rotate(180 ${x} ${y})">${sym(c.suit, x, y, 21, col)}</g>` : sym(c.suit, x, y, 21, col))).join('');
   }
-  return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><rect x="1" y="1" width="98" height="138" rx="9" fill="${CREAM}" stroke="#a79f8e" stroke-width="1.2"/>${body}${rankIdx(c, lbl, col)}<g transform="rotate(180 50 70)">${rankIdx(c, lbl, col)}</g></svg>`;
+  if (large) body = `<g transform="translate(20 28) scale(.6)">${body}</g>`;
+  const index = rankIdx(c, lbl, col, large);
+  return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><rect x="1" y="1" width="98" height="138" rx="9" fill="${CREAM}" stroke="#a79f8e" stroke-width="1.2"/>${body}${index}<g transform="rotate(180 50 70)">${index}</g></svg>`;
 }
-const cardHtml = c => cardSvg(c);
+const cardHtml = c => cardSvg(c, cardLabelToggle.checked);
 document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
 function renderPlayers() {
   $('opps').innerHTML = gameRules().orderFrom(ME).map(id => {
@@ -621,20 +659,31 @@ function renderPlayers() {
       else roleKey = turn ? 'mayAdd' : 'waiting';
     }
     const role = roleKey && m(id === ME ? roleKey + 'Self' : roleKey);
-    return `<li class="opp${turn ? ' turn' : ''}" data-seat="${id}">
+    return `<li class="opp${p.out ? ' out' : ''}${turn ? ' turn' : ''}" data-seat="${id}">
       <b>${esc(playerName(p))}${self}</b>${team ? '<small>' + team + '</small>' : ''}
-      <small>${m('cn', p.count ?? p.hand.length)}</small>
+      ${p.out ? '' : '<small>' + m('cn', p.count ?? p.hand.length) + '</small>'}
       ${role ? '<small class="role">' + role + '</small>' : ''}
       ${turn ? '<strong>' + m(id === ME ? 'yourTurn' : 'toAct') + '</strong>' : ''}
     </li>`;
   }).join('');
+}
+function canPlayCard(card) {
+  if (!card || G.over || G.act !== ME) return false;
+  const rules = gameRules();
+  if (G.def !== ME) return rules.canThrow(card);
+  return G.table.some(slot => !slot.d && rules.beats(slot.a, card)) || rules.xferTo(ME, card) >= 0;
 }
 function render(msg) {
   soundDiff(); sortLabel(); $('status').textContent = msg;
   if (G.act !== ME || G.over) selI = null;
   const fmtN = ({ ffa: m('ffa'), '2x2': m('t22'), '3x3': m('t33') })[cur.fmt];
   $('i-mode').textContent = [fmtN, m(cur.lv), m(cur.mode === 'transfer' ? 'modeXfer' : 'modeThrow')].join(' · ');
-  $('i-deck').textContent = m('dk', G.deck.length); $('i-trump').textContent = m('tp', fc(G.trump));
+  const trump = $('i-trump');
+  const [, symbol, color] = SUITS.find(([suit]) => suit === G.trump.suit);
+  trump.textContent = rl(G.trump) + symbol;
+  trump.classList.toggle('red', color === 'red');
+  trump.setAttribute('aria-label', m('tp', fc(G.trump)));
+  $('i-deck').textContent = m('dk', G.deck.length);
   renderPlayers();
   const t = $('g-tbl'); t.innerHTML = ''; t.setAttribute('aria-label', m('tbl'));
   const me = G.p[ME], myDef = G.def === ME && G.act === ME && !G.over, open = G.table.filter(x => !x.d).length;
@@ -651,7 +700,7 @@ function render(msg) {
   sortView(me.hand).forEach(({ c, i }, pos) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = `hbtn${selI === i ? ' sel' : ''}`; b.innerHTML = cardHtml(c);
     b.setAttribute('aria-label', fc(c) + (c.suit === G.tSuit ? ', ' + m('tr') : '')); b.setAttribute('aria-pressed', String(selI === i));
-    if (G.over || G.act !== ME) b.setAttribute('aria-disabled', 'true');
+    if (!canPlayCard(c)) b.setAttribute('aria-disabled', 'true');
     b.tabIndex = pos === Math.min(Math.max(keep, 0), me.hand.length - 1) ? 0 : -1; b.onclick = () => tapCard(i); h.appendChild(b);
   });
   if (keep >= 0 && h.children.length) h.children[Math.min(keep, h.children.length - 1)].focus();
@@ -664,9 +713,10 @@ function render(msg) {
 // Переведення: захисник додає карту того ж номіналу, поки жодну карту не побито; повертає номер нового захисника або -1.
 function tapCard(i) {
   if (!G || G.over) return;
-  if (G.act !== ME) { say(m('nturn')); return; }
+  const c = G.p[ME].hand[i];
+  if (!canPlayCard(c)) return;
   if (G.def === ME) {
-    const c = G.p[ME].hand[i], op = G.table.map((x, k) => ({ x, k })).filter(o => !o.x.d), ok = op.filter(o => gameRules().beats(o.x.a, c)), xf = xferTo(ME, c) >= 0;
+    const op = G.table.map((x, k) => ({ x, k })).filter(o => !o.x.d), ok = op.filter(o => gameRules().beats(o.x.a, c)), xf = xferTo(ME, c) >= 0;
     if (xf && !ok.length) return doAct({ a: 'P', i });
     if (!ok.length) { say(m('pick')); return; }
     if (xf) { selI = i; render($('status').textContent); say(m('pickX')); return; }
@@ -693,12 +743,31 @@ function sortView(hand) {
     (a, z) => a.c.v - z.c.v][sortMode];
   return hand.map((c, i) => ({ c, i })).sort((a, z) => cmp(a, z) || a.i - z.i);
 }
-function sortLabel() { $('b-sort').textContent = m('sortL', m('sort' + sortMode)); }
+function sortLabel() {
+  const button = $('b-sort');
+  button.textContent = CC.raw('sortShort')[sortMode];
+  button.setAttribute('aria-label', m('sortL', m('sort' + sortMode)));
+}
 $('b-sort').onclick = () => {
   sortMode = (sortMode + 1) % 3;
   try { localStorage.setItem(SORT_KEY, String(sortMode)); } catch (e) {}
   if (G) render($('status').textContent); else sortLabel();
   say(m('sort' + sortMode));
+};
+
+const cardLabelToggle = $('o-card-labels');
+const CARD_LABEL_KEY = 'durak_large_card_labels';
+try { cardLabelToggle.checked = localStorage.getItem(CARD_LABEL_KEY) !== 'false'; } catch (e) {}
+$('game').classList.toggle('large-card-labels', cardLabelToggle.checked);
+cardLabelToggle.onchange = () => {
+  $('game').classList.toggle('large-card-labels', cardLabelToggle.checked);
+  try { localStorage.setItem(CARD_LABEL_KEY, String(cardLabelToggle.checked)); } catch (e) {}
+  if (G) render($('status').textContent);
+};
+$('b-phr').onclick = () => {
+  const panel = $('phr');
+  panel.hidden = !panel.hidden;
+  $('b-phr').setAttribute('aria-expanded', String(!panel.hidden));
 };
 
 // ---------- таймер очікування 60 с: лише для гравця, який вийшов або втратив зв'язок ----------
@@ -789,17 +858,23 @@ function sfx(kind) {
     else if (kind === 'bito') { tone(a, out, 640, t, 0.28, { vol: 0.3, f1: 300 }); noiseBurst(a, out, t, 0.2, 1200, 0.6, 0.35); }
     else if (kind === 'take') [0, 1, 2, 3, 4].forEach(i => { noiseBurst(a, out, t + i * 0.07, 0.07, 1500 - i * 150, 0.9, 0.7); tone(a, out, 200 - i * 12, t + i * 0.07, 0.06, { vol: 0.35 }); });
     else if (kind === 'chat') { tone(a, out, 880, t, 0.3, { vol: 0.22 }); tone(a, out, 1320, t + 0.09, 0.34, { vol: 0.18 }); }
+    else if (kind === 'turn') {
+      tone(a, out, 1046.5, t, 0.25, { vol: 0.38 });
+      tone(a, out, 2093, t, 0.14, { vol: 0.12 });
+    }
   } catch (e) {}
 }
 // Звук визначається за зміною стану столу: працює однаково для локальної гри, хоста й клієнта кімнати.
-let snd = { gid: '', n: 0, d: 0 };
+let snd = { gid: '', n: 0, d: 0, myTurn: false };
 function soundDiff() {
   if (!G) return;
   const n = G.table.length, d = G.table.filter(x => x.d).length;
   if (snd.gid === G.gid) {
     if (n > snd.n) sfx('play'); else if (d > snd.d) sfx('beat'); else if (n === 0 && snd.n > 0) sfx(G.lastTook ? 'take' : 'bito');
   }
-  snd = { gid: G.gid, n, d };
+  const myTurn = !G.over && G.act === ME;
+  if (myTurn && (snd.gid !== G.gid || !snd.myTurn)) sfx('turn');
+  snd = { gid: G.gid, n, d, myTurn };
 }
 
 // ---------- налаштування, мова, правила, гарячі клавіші ----------
@@ -840,8 +915,13 @@ CC.registerGameShortcuts({ getRulesText, getTableSummary, rulesPanelId: 'rules-p
 const lastI = {};
 document.addEventListener('keydown', e => {
   if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
-  const ae = document.activeElement, zs = ['g-hand', 'g-acts', 'g-tbl'].map($), zi = zs.findIndex(z => z && z.contains(ae)); if (zi < 0) return;
-  const items = z => Array.from(z.querySelectorAll('button')).filter(x => x.offsetParent !== null);
+  const ae = document.activeElement, zs = ['g-hand', 'g-acts', 'g-tbl'].map($), sort = $('b-sort');
+  const zi = ae === sort ? 1 : zs.findIndex(z => z && z.contains(ae)); if (zi < 0) return;
+  const items = z => {
+    const buttons = Array.from(z.querySelectorAll('button'));
+    if (z === zs[1]) buttons.push(sort);
+    return buttons.filter(x => x.offsetParent !== null);
+  };
   const go = (z, i) => { const it = items(z); it.forEach(x => { x.tabIndex = -1; }); it[i].tabIndex = 0; it[i].focus(); lastI[z.id] = i; };
   e.preventDefault();
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -1021,6 +1101,7 @@ function joinRoom(savedCode) {
 }
 function enterRoom(code, host, resumeGid) {
   if (ROOM || unsub.length) return;
+  snd.myTurn = false;
   ROOM = code; HOST = host; RS = { resumeGid }; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; resetSeries();
   rememberRoom();
   $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true;
@@ -1180,7 +1261,7 @@ function pub(events, isStart) {
   const hands = {}; G.p.forEach(p => { if (p.uid) hands[p.uid] = p.hand; });
   R.update(rref(), { hands, state: {
     order: G.order, names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), fin: G.fin,
-    trump: G.trump, deckN: G.deck.length, table: G.table.map(x => ({ a: x.a, d: x.d || null, by: x.by })), atk: G.atk, def: G.def, act: G.act,
+    trump: G.trump, deckN: G.deck.length, table: G.table.map(x => ({ a: x.a, d: x.d || null, by: x.by })), atk: G.atk, def: G.def, act: G.act, lim: G.lim,
     taking: G.taking ? 1 : 0, tk: G.lastTook ? 1 : 0, over: G.over ? 1 : 0, result: G.result || null, events, msg: eventText(events, '', true), start: isStart ? 1 : 0, ver: Date.now() + Math.random(), gid: G.gid,
     timer: tm ? { seat: tm.seat, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } });
 }
@@ -1206,9 +1287,11 @@ function applyPublic() {
   if (me == null) return;
   ME = +me;
   cur = { fmt: RS.meta.fmt, lv: RS.meta.lv, mode: RS.meta.mode || 'throw' };
+  // Older hosts omit the limit. Each completed defense used one card from the defender's hand.
+  const lim = st.lim ?? Math.min(6, st.cnt[st.def] + (st.table || []).filter(slot => slot.d).length);
   G = { order: publicOrder(st.order, st.names.length), p: st.names.map((nm, i) => ({ id: i, name: nm, team: cur.fmt === 'ffa' ? i : i % 2, bot: !!st.bots[i], out: !!st.out[i], count: st.cnt[i], hand: i === ME ? MYHAND : new Array(st.cnt[i]).fill(0) })),
     deck: new Array(st.deckN || 0).fill(0), trump: st.trump, tSuit: st.trump.suit, table: (st.table || []).map(x => ({ a: x.a, d: x.d || null, by: x.by })),
-    atk: st.atk, def: st.def, act: st.act, taking: !!st.taking, lastTook: !!st.tk, over: !!st.over, fin: st.fin || [], notes: [], result: st.result || null, gid: st.gid };
+    atk: st.atk, def: st.def, act: st.act, lim, taking: !!st.taking, lastTook: !!st.tk, over: !!st.over, fin: st.fin || [], notes: [], result: st.result || null, gid: st.gid };
   $('setup').hidden = true; $('room').hidden = true; $('game').hidden = false;
   const version = st.gid + ':' + st.ver;
   if (version !== lastVer && noticeKey === 'rejoined') notice('');
