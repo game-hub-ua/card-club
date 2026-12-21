@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дурак · Локальная проверка</title>
+<main>
+<h1 id="title">Дурак · Локальная проверка</h1>
+<p id="help">Отдельный эмулятор. Для второго участника откройте страницу в другом профиле браузера.</p>
+<button disabled id="enter">Войти с тестовым аккаунтом</button>
+<p role="status" id="info"></p>
+<a hidden id="play" href="/games/durak.html">Открыть игру</a>
+</main>
+<script type="module" src="/club-core.js"></script>
+<script type="module">
+import { signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+const C = window.ClubCore, enter = document.getElementById('enter'), info = document.getElementById('info');
+const labels = {
+  ru: ['Дурак · Локальная проверка', 'Для второго участника откройте страницу в другом профиле браузера.', 'Войти с тестовым аккаунтом', 'Открыть игру', 'Проверьте эмулятор авторизации.'],
+  uk: ['Дурак · Локальна перевірка', 'Для другого учасника відкрийте сторінку в іншому профілі браузера.', 'Увійти з тестовим акаунтом', 'Відкрити гру', 'Перевірте емулятор авторизації.'],
+  en: ['Durak · Local test', 'Use another browser profile for the second player.', 'Sign in with a test account', 'Open game', 'Check the authentication emulator.'],
+  de: ['Durak · Lokaler Test', 'Verwenden Sie für die zweite Person ein anderes Browserprofil.', 'Mit Testkonto anmelden', 'Spiel öffnen', 'Prüfen Sie den Authentifizierungsemulator.']
+};
+document.documentElement.lang = C.getLang();
+const text = labels[C.getLang()];
+document.title = text[0];
+['title', 'help', 'enter', 'play'].forEach((id, i) => document.getElementById(id).textContent = text[i]);
+C.on('profile', p => {
+  if (!p) return;
+  info.textContent = p.nickname + ' · ' + p.gems + ' 💎';
+  document.getElementById('play').hidden = false;
+});
+C.auth.onAuthStateChanged(user => { enter.disabled = !!user; });
+enter.onclick = () => signInAnonymously(C.auth).catch(() => { info.textContent = text[4]; });
+</script></html>

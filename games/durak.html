@@ -20,10 +20,14 @@
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; } .row > * { flex:1 1 auto; } .row.fit > * { flex:0 0 auto; }
   .status { background:var(--box); border-left:4px solid var(--acc); border-radius:8px; padding:10px; margin:8px 0; min-height:48px; }
   .info { display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:6px; color:var(--mut); }
-  .opps { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
-  .opp { position:relative; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:8px 10px; min-width:110px; text-align:center; } .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); } .opp small { color:var(--mut); }
-  .metag { display:inline-block; min-width:110px; margin:4px 0; }
-  .bub { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); background:#fff; color:#111; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.4); z-index:6; }
+  .opps { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; padding:0; list-style:none; }
+  .opp { position:relative; flex:1 1 108px; min-width:0; overflow-wrap:anywhere; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:8px 6px; text-align:center; }
+  .opp small, .opp strong { display:block; }
+  .opp small { color:var(--mut); }
+  .opp .role { font-weight:700; color:var(--txt); }
+  .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
+  .opp strong { color:var(--acc); font-size:.9em; }
+  .bub { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); background:#fff; color:#111; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; width:max-content; max-width:100%; box-shadow:0 4px 12px rgba(0,0,0,.4); z-index:6; }
   .bub::after { content:''; position:absolute; top:100%; left:50%; margin-left:-6px; border:6px solid transparent; border-top-color:#fff; }
   .phr { display:flex; gap:6px; overflow-x:auto; padding:4px 0 8px; scrollbar-width:thin; } .phr button { flex:0 0 auto; min-height:40px; padding:4px 12px; font-size:14px; white-space:nowrap; }
   .tbl { display:flex; flex-wrap:wrap; gap:10px; min-height:112px; padding:8px; background:var(--box); background:radial-gradient(ellipse at 50% 45%, var(--table-felt, var(--sec)), color-mix(in srgb, var(--table-felt, var(--sec)) 50%, #000)); border:2px solid var(--border); border-radius:14px; box-shadow:inset 0 0 24px rgba(0,0,0,.35); }
@@ -65,6 +69,8 @@
     <div class="row"><button type="button" id="btn-close-rules" data-k="close"></button></div>
   </section>
 
+  <div id="receipts" role="status" aria-atomic="true"></div>
+  <div id="room-notice" role="status"></div>
   <section id="setup" aria-labelledby="h-setup">
     <h1 id="h-setup" tabindex="-1">Дурак</h1>
     <label for="o-fmt" data-k="fmt"></label>
@@ -101,11 +107,11 @@
     <div class="row"><button type="button" id="b-leave" class="dng" data-k="leave"></button></div>
   </section>
 
-  <section id="game" hidden aria-label="Дурак">
+  <section id="game" tabindex="-1" hidden aria-label="Дурак">
     <div class="info"><span id="i-mode"></span><span id="i-deck"></span><span id="i-trump"></span></div>
     <div id="status" class="status"></div>
     <p id="timer" class="status" role="timer" hidden></p>
-    <div id="opps" class="opps"></div>
+    <ol id="opps" class="opps" role="list" data-aria="turnOrder"></ol>
     <div id="phr" class="phr" role="group" data-aria="phrAria"></div>
     <div id="g-tbl" class="tbl" role="toolbar" aria-orientation="horizontal"></div>
     <div id="g-acts" class="row" role="toolbar" aria-orientation="horizontal">
@@ -114,7 +120,6 @@
       <button type="button" id="b-xfer" hidden data-k="xferB"></button>
       <button type="button" id="b-sort" class="sec"></button>
     </div>
-    <div id="me-tag" class="opp metag"></div>
     <div id="g-hand" class="hand" role="toolbar" aria-orientation="horizontal"></div>
     <div id="end" class="row" hidden>
       <button type="button" id="b-again" data-k="again"></button>
@@ -143,6 +148,7 @@
 
 <script type="module" src="../club-core.js"></script>
 <script type="module">
+import { SUITS, newGame, rules } from './durak-engine.mjs';
 import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 const CC = window.ClubCore || null, $ = id => document.getElementById(id);
 const LANGS = ['uk', 'en', 'ru', 'de'];
@@ -150,7 +156,8 @@ let lang = CC.getLang();
 
 // ---------- переклади ----------
 const X = {
-  uk: { back: '← До каталогу', repeat: 'Повторити', rules: 'Правила', table: 'Стіл', fmt: 'Формат', ffa: 'Кожен за себе', t22: 'Команди 2×2', t33: 'Команди 3×3', bots: 'Кількість ботів', deck: 'Колода', diff: 'Складність', easy: 'Легкий', medium: 'Середній', hard: 'Важкий', start: 'Почати гру', again: 'Нова гра', menu: 'Налаштування', bito: 'Бито', take: 'Забрати', close: 'Закрити', n24: '24 карти (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карти (2–Туз)',
+  uk: { turnOrder: 'Порядок гри, починаючи з вас', yourTurn: 'Ваш хід', toAct: 'Зараз ходить', mayAdd: 'Може підкинути', waiting: 'Очікує',
+    gameOver: 'Гру завершено.', back: '← До каталогу', repeat: 'Повторити', rules: 'Правила', table: 'Стіл', fmt: 'Формат', ffa: 'Кожен за себе', t22: 'Команди 2×2', t33: 'Команди 3×3', bots: 'Кількість ботів', deck: 'Колода', diff: 'Складність', easy: 'Легкий', medium: 'Середній', hard: 'Важкий', start: 'Почати гру', again: 'Нова гра', menu: 'Налаштування', bito: 'Бито', take: 'Забрати', close: 'Закрити', n24: '24 карти (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карти (2–Туз)',
     hand: 'Ваші карти', tbl: 'Карти на столі', acts: 'Кнопки дій', dk: 'Колода: {0}', tp: 'Козир: {0}', you: 'Ви', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козир', ra: 'атакує', rd: 'захищається', ro: 'вийшов', cn: 'карт: {0}',
     hi: 'Раді вас вітати у грі Дурак! Хочу побажати удачі!', deckUp: 'Колоду змінено на {0} карт, щоб усім вистачило карт.', trump: 'Козир: {0}.',
     f1: '{0} ходить першим за наймолодшим козирем.', f2: 'Козирів ні в кого немає, першим випадково ходить {0}.', f3: 'Реванш: першим ходить переможець {0} і атакує {1}.',
@@ -165,7 +172,8 @@ const X = {
       'Команди 2×2 і 3×3. Розсадка через одного (A1, B1, A2, B2 …). Не можна атакувати чи підкидати під партнера. Команда перемагає лише тоді, коли ВСІ її гравці позбулися карт.',
       'Хто ходить першим. У першій партії — власник наймолодшого козиря. Реванш («Нова гра» без зміни налаштувань): першим ходить переможець (або гравець команди-переможця) і атакує того, хто програв. Зміна налаштувань або вихід у каталог скидає серію.',
       'Клавіші. H — правила, R — повторити останню фразу, T — озвучити стіл. ←/→ — карти в руці по колу, ↑/↓ — між зонами: рука, кнопки дій, стіл. Enter або пробіл — активувати.'] },
-  en: { back: '← Back to catalog', repeat: 'Repeat', rules: 'Rules', table: 'Table', fmt: 'Format', ffa: 'Free for all', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Number of bots', deck: 'Deck', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', start: 'Start game', again: 'New game', menu: 'Settings', bito: 'Done', take: 'Take', close: 'Close', n24: '24 cards (9–Ace)', n36: '36 cards (6–Ace)', n52: '52 cards (2–Ace)',
+  en: { turnOrder: 'Turn order starting with you', yourTurn: 'Your turn', toAct: 'To move', mayAdd: 'May add cards', waiting: 'Waiting',
+    gameOver: 'Game over.', back: '← Back to catalog', repeat: 'Repeat', rules: 'Rules', table: 'Table', fmt: 'Format', ffa: 'Free for all', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Number of bots', deck: 'Deck', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', start: 'Start game', again: 'New game', menu: 'Settings', bito: 'Done', take: 'Take', close: 'Close', n24: '24 cards (9–Ace)', n36: '36 cards (6–Ace)', n52: '52 cards (2–Ace)',
     hand: 'Your cards', tbl: 'Cards on the table', acts: 'Action buttons', dk: 'Deck: {0}', tp: 'Trump: {0}', you: 'You', bot: 'Bot {0}', tm: 'team {0}', tr: 'trump', ra: 'attacks', rd: 'defends', ro: 'out', cn: 'cards: {0}',
     hi: 'Welcome to the game Durak! Good luck!', deckUp: 'The deck was changed to {0} cards so that everyone gets enough cards.', trump: 'Trump: {0}.',
     f1: '{0} goes first with the lowest trump.', f2: 'Nobody has a trump, {0} goes first at random.', f3: 'Rematch: the winner {0} goes first and attacks {1}.',
@@ -180,7 +188,8 @@ const X = {
       'Teams 2×2 and 3×3. Seating alternates (A1, B1, A2, B2 …). You may not attack or add cards against your partner. A team wins only when ALL its players have no cards.',
       'Who goes first. In the first game: the owner of the lowest trump. Rematch ("New game" with unchanged settings): the winner (or a player of the winning team) goes first and attacks the loser. Changing settings or leaving to the catalog resets the series.',
       'Keys. H — rules, R — repeat the last phrase, T — read out the table. ←/→ — cards in hand in a loop, ↑/↓ — between zones: hand, action buttons, table. Enter or Space — activate.'] },
-  ru: { back: '← В каталог', repeat: 'Повторить', rules: 'Правила', table: 'Стол', fmt: 'Формат', ffa: 'Каждый сам за себя', t22: 'Команды 2×2', t33: 'Команды 3×3', bots: 'Количество ботов', deck: 'Колода', diff: 'Сложность', easy: 'Лёгкий', medium: 'Средний', hard: 'Тяжёлый', start: 'Начать игру', again: 'Новая игра', menu: 'Настройки', bito: 'Бито', take: 'Взять', close: 'Закрыть', n24: '24 карты (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карты (2–Туз)',
+  ru: { turnOrder: 'Порядок игры, начиная с вас', yourTurn: 'Ваш ход', toAct: 'Сейчас ходит', mayAdd: 'Может подкинуть', waiting: 'Ожидает',
+    gameOver: 'Игра завершена.', back: '← В каталог', repeat: 'Повторить', rules: 'Правила', table: 'Стол', fmt: 'Формат', ffa: 'Каждый сам за себя', t22: 'Команды 2×2', t33: 'Команды 3×3', bots: 'Количество ботов', deck: 'Колода', diff: 'Сложность', easy: 'Лёгкий', medium: 'Средний', hard: 'Тяжёлый', start: 'Начать игру', again: 'Новая игра', menu: 'Настройки', bito: 'Бито', take: 'Взять', close: 'Закрыть', n24: '24 карты (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карты (2–Туз)',
     hand: 'Ваши карты', tbl: 'Карты на столе', acts: 'Кнопки действий', dk: 'Колода: {0}', tp: 'Козырь: {0}', you: 'Вы', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козырь', ra: 'атакует', rd: 'защищается', ro: 'вышел', cn: 'карт: {0}',
     hi: 'Рады приветствовать вас в игре Дурак! Желаю удачи!', deckUp: 'Колода изменена на {0} карт, чтобы всем хватило карт.', trump: 'Козырь: {0}.',
     f1: '{0} ходит первым с младшим козырем.', f2: 'Козырей ни у кого нет, первым случайно ходит {0}.', f3: 'Реванш: первым ходит победитель {0} и атакует {1}.',
@@ -195,7 +204,8 @@ const X = {
       'Команды 2×2 и 3×3. Рассадка через одного (A1, B1, A2, B2 …). Нельзя атаковать и подкидывать партнёру. Команда побеждает, только когда ВСЕ её игроки избавились от карт.',
       'Кто ходит первым. В первой партии — владелец младшего козыря. Реванш («Новая игра» без смены настроек): первым ходит победитель (или игрок команды-победителя) и атакует проигравшего. Смена настроек или выход в каталог сбрасывает серию.',
       'Клавиши. H — правила, R — повторить последнюю фразу, T — озвучить стол. ←/→ — карты в руке по кругу, ↑/↓ — между зонами: рука, кнопки действий, стол. Enter или пробел — действие.'] },
-  de: { back: '← Zum Katalog', repeat: 'Wiederholen', rules: 'Regeln', table: 'Tisch', fmt: 'Format', ffa: 'Jeder für sich', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Anzahl der Bots', deck: 'Kartenspiel', diff: 'Schwierigkeit', easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', start: 'Spiel starten', again: 'Neues Spiel', menu: 'Einstellungen', bito: 'Fertig', take: 'Aufnehmen', close: 'Schließen', n24: '24 Karten (9–Ass)', n36: '36 Karten (6–Ass)', n52: '52 Karten (2–Ass)',
+  de: { turnOrder: 'Spielreihenfolge ab Ihnen', yourTurn: 'Sie sind am Zug', toAct: 'Am Zug', mayAdd: 'Darf zulegen', waiting: 'Wartet',
+    gameOver: 'Spiel beendet.', back: '← Zum Katalog', repeat: 'Wiederholen', rules: 'Regeln', table: 'Tisch', fmt: 'Format', ffa: 'Jeder für sich', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Anzahl der Bots', deck: 'Kartenspiel', diff: 'Schwierigkeit', easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', start: 'Spiel starten', again: 'Neues Spiel', menu: 'Einstellungen', bito: 'Fertig', take: 'Aufnehmen', close: 'Schließen', n24: '24 Karten (9–Ass)', n36: '36 Karten (6–Ass)', n52: '52 Karten (2–Ass)',
     hand: 'Ihre Karten', tbl: 'Karten auf dem Tisch', acts: 'Aktionsschaltflächen', dk: 'Stapel: {0}', tp: 'Trumpf: {0}', you: 'Sie', bot: 'Bot {0}', tm: 'Team {0}', tr: 'Trumpf', ra: 'greift an', rd: 'verteidigt', ro: 'raus', cn: 'Karten: {0}',
     hi: 'Willkommen im Spiel Durak! Viel Glück!', deckUp: 'Das Kartenspiel wurde auf {0} Karten geändert, damit alle genug Karten bekommen.', trump: 'Trumpf: {0}.',
     f1: '{0} beginnt mit dem niedrigsten Trumpf.', f2: 'Niemand hat einen Trumpf, {0} beginnt zufällig.', f3: 'Revanche: der Sieger {0} beginnt und greift {1} an.',
@@ -279,11 +289,124 @@ const RP = {
   ru: `Быстрые фразы, чат и звуки. Панель из 10 быстрых фраз показывает бабл над игроком и озвучивает реплику с эмоциональной интонацией; боты отвечают по контексту, а их голос немного отличается. В онлайн-комнате есть текстовый чат (до 200 символов) со счётчиком непрочитанных: новые сообщения сопровождаются мягким сигналом и озвучиваются без смайлов. Звуковые эффекты (карта, бой, «бито», взятие, победа, поражение) синтезируются и отключаются в настройках сайта. Диктор называет карты словами, например «дама пик». Кнопка «Статистика» показывает партии, победы, поражения, ничьи, серии и алмазы.`,
   de: `Schnelle Sätze, Chat und Töne. Die Leiste mit 10 schnellen Sätzen zeigt eine Sprechblase über dem Spieler und spricht die Zeile mit emotionaler Betonung; Bots antworten passend zum Spielverlauf, und ihre Stimme klingt leicht anders. Ein Online-Raum hat einen Textchat (bis 200 Zeichen) mit Zähler für ungelesene Nachrichten: Neue Nachrichten kommen mit einem sanften Signal und werden ohne Emoticons vorgelesen. Soundeffekte (Karte, Schlagen, Fertig, Aufnehmen, Sieg, Niederlage) werden synthetisiert und folgen der Toneinstellung der Seite. Der Sprecher nennt Karten in Worten, zum Beispiel «Pik Dame». Die Taste «Statistik» zeigt Partien, Siege, Niederlagen, Unentschieden, Serien und Diamanten.`
 };
-LANGS.forEach(l => { Object.assign(X[l], X2[l], X3[l], X4[l]); X[l].rulesArr.push(RX[l], RT[l], RSORT[l], RM[l], RP[l]); });
+const roomMessages = {
+  ru: {
+    cancel_lost: 'Партия отменена. Сервер не смог восстановить игру.',
+    cancel_closed: 'Ведущий закрыл комнату до начала партии.',
+    cancel_funds: 'Партия не началась. У одного из игроков недостаточно алмазов.',
+    notCharged: 'Ставка не списана.',
+    credited: 'Ставка возвращена. Зачислено алмазов: {0}.',
+    lockedStake: 'Ставка подтверждена. Изменить её уже нельзя.',
+    restoring: 'Восстанавливаем подключение к партии…',
+    roomRetry: 'Не удалось подключиться к комнате. Проверьте соединение и повторите попытку.',
+    otherTab: 'Игра уже открыта в другой вкладке. Закройте её и обновите эту страницу.',
+    hostLost: 'Восстановить партию ведущего после закрытия вкладки нельзя.',
+    noStorage: 'Браузер не сохранил код комнаты. Для возврата понадобится код.',
+    exitGuest: 'Выйти в каталог? Пока партия идёт, вы сможете вернуться, открыв игру под тем же аккаунтом.',
+    exitHost: 'Выйти в каталог? Вы ведёте игру. После ухода восстановить партию будет нельзя.',
+    exitSolo: 'Выйти в каталог? Одиночная партия будет потеряна.',
+    rejoined: 'Вы вернулись в игру.'
+  },
+  uk: {
+    cancel_lost: 'Партію скасовано. Сервер не зміг відновити гру.',
+    cancel_closed: 'Ведучий закрив кімнату до початку партії.',
+    cancel_funds: 'Партія не почалася. Одному з гравців бракує алмазів.',
+    notCharged: 'Ставку не списано.',
+    credited: 'Ставку повернуто. Зараховано алмазів: {0}.',
+    lockedStake: 'Ставку підтверджено. Змінити її вже не можна.',
+    restoring: 'Відновлюємо з’єднання з грою…',
+    roomRetry: 'Не вдалося підключитися до кімнати. Перевірте з’єднання та спробуйте ще раз.',
+    otherTab: 'Гру вже відкрито в іншій вкладці. Закрийте її та оновіть цю сторінку.',
+    hostLost: 'Відновити гру ведучого після закриття вкладки неможливо.',
+    noStorage: 'Браузер не зберіг код кімнати. Для повернення знадобиться код.',
+    exitGuest: 'Вийти до каталогу? Поки гра триває, ви зможете повернутися, відкривши гру з того самого акаунта.',
+    exitHost: 'Вийти до каталогу? Ви ведете гру. Після виходу відновити її буде неможливо.',
+    exitSolo: 'Вийти до каталогу? Одиночну гру буде втрачено.',
+    rejoined: 'Ви повернулися до гри.'
+  },
+  en: {
+    cancel_lost: 'Game cancelled. The server could not recover the game.',
+    cancel_closed: 'The host closed the room before play started.',
+    cancel_funds: 'The game could not start. A player had too few diamonds.',
+    notCharged: 'No stake was charged.',
+    credited: 'Stake refunded. Diamonds credited: {0}.',
+    lockedStake: 'Your stake is confirmed and cannot be changed.',
+    restoring: 'Reconnecting to the game…',
+    roomRetry: 'Could not connect to the room. Check your connection and try again.',
+    otherTab: 'The game is open in another tab. Close it and reload this page.',
+    hostLost: 'The host cannot resume a game after closing the tab.',
+    noStorage: 'The browser could not save the room code. You will need it to rejoin.',
+    exitGuest: 'Return to the catalog? You can rejoin while the game is running by opening it with the same account.',
+    exitHost: 'Return to the catalog? You are hosting. The game cannot be resumed after you leave.',
+    exitSolo: 'Return to the catalog? Your solo game will be lost.',
+    rejoined: 'You have rejoined the game.'
+  },
+  de: {
+    cancel_lost: 'Spiel abgebrochen. Der Server konnte das Spiel nicht wiederherstellen.',
+    cancel_closed: 'Der Gastgeber hat den Raum vor Spielbeginn geschlossen.',
+    cancel_funds: 'Das Spiel konnte nicht starten. Ein Spieler hatte zu wenige Diamanten.',
+    notCharged: 'Kein Einsatz wurde abgebucht.',
+    credited: 'Einsatz zurückerstattet. Gutgeschriebene Diamanten: {0}.',
+    lockedStake: 'Ihr Einsatz ist bestätigt und kann nicht mehr geändert werden.',
+    restoring: 'Verbindung zum Spiel wird wiederhergestellt…',
+    roomRetry: 'Verbindung zum Raum fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+    otherTab: 'Das Spiel ist in einem anderen Tab geöffnet. Schließen Sie diesen und laden Sie die Seite neu.',
+    hostLost: 'Als Gastgeber können Sie das Spiel nach dem Schließen des Tabs nicht fortsetzen.',
+    noStorage: 'Der Browser konnte den Raumcode nicht speichern. Sie benötigen ihn für die Rückkehr.',
+    exitGuest: 'Zurück zum Katalog? Solange das Spiel läuft, können Sie es mit demselben Konto wieder öffnen und weiterspielen.',
+    exitHost: 'Zurück zum Katalog? Sie leiten das Spiel. Nach dem Verlassen kann es nicht fortgesetzt werden.',
+    exitSolo: 'Zurück zum Katalog? Das Einzelspiel geht verloren.',
+    rejoined: 'Sie sind wieder im Spiel.'
+  }
+};
+// Окремі форми для звертання до гравця. У подіях із двома гравцями
+// розрізняємо того, хто діє (Self), і того, хто захищається (Target).
+const personal = {
+  uk: {
+    f1Self: 'У вас наймолодший козир. Ходите ви.', f2Self: 'Козирів ні в кого немає. За жеребом ходите ви.',
+    f3Self: 'Реванш. Ви перемогли. Перший хід за вами. Захищається {1}.', f3Target: 'Реванш: першим ходить переможець {0} і атакує вас.',
+    atkSelf: 'Ви ходите: {1}. Відбивається {2}.', atkTarget: '{0} ходить: {1}. Відбиваєтеся ви.',
+    xferSelf: 'Ви переводите: {1}. Тепер відбивається {2}.', xferTarget: '{0} переводить: {1}. Тепер відбиваєтеся ви.',
+    thrSelf: 'Ви підкидаєте: {1}.', defSelf: 'Ви відбиваєтеся. Карта атаки: {1}. Ваша карта: {2}.',
+    nextSelf: 'Ходите ви.', takesSelf: 'Ви забираєте карти. Можна підкинути або натиснути «Бито».',
+    tookSelf: 'Ви забрали карти.', passSelf: 'Ви не підкидаєте.', outSelf: 'Ви вийшли з гри.',
+    raSelf: 'Атакуєте', rdSelf: 'Захищаєтеся', roSelf: 'Вийшли з гри', mayAddSelf: 'Можна підкинути', waitingSelf: 'Очікуєте'
+  },
+  ru: {
+    f1Self: 'У вас младший козырь. Ходите вы.', f2Self: 'Козырей ни у кого нет. По жребию ходите вы.',
+    f3Self: 'Реванш. Вы победили. Первый ход за вами. Защищается {1}.', f3Target: 'Реванш: первым ходит победитель {0} и атакует вас.',
+    atkSelf: 'Вы ходите: {1}. Отбивается {2}.', atkTarget: '{0} ходит: {1}. Отбиваетесь вы.',
+    xferSelf: 'Вы переводите: {1}. Теперь отбивается {2}.', xferTarget: '{0} переводит: {1}. Теперь отбиваетесь вы.',
+    thrSelf: 'Вы подкидываете: {1}.', defSelf: 'Вы отбиваетесь. Карта атаки: {1}. Ваша карта: {2}.',
+    nextSelf: 'Ходите вы.', takesSelf: 'Вы берёте карты. Можно подкинуть или нажать «Бито».',
+    tookSelf: 'Вы взяли карты.', passSelf: 'Вы не подкидываете.', outSelf: 'Вы вышли из игры.',
+    raSelf: 'Атакуете', rdSelf: 'Защищаетесь', roSelf: 'Вышли из игры', mayAddSelf: 'Можно подкинуть', waitingSelf: 'Ожидаете'
+  },
+  en: {
+    f1Self: 'You go first with the lowest trump.', f2Self: 'Nobody has a trump. You were chosen at random to go first.',
+    f3Self: 'Rematch: you won, so you go first and attack {1}.', f3Target: 'Rematch: the winner {0} goes first and attacks you.',
+    atkSelf: 'You attack with {1}. {2} defends.', atkTarget: '{0} attacks with {1}. You defend.',
+    xferSelf: 'You transfer: {1}. Now {2} defends.', xferTarget: '{0} transfers: {1}. Now you defend.',
+    thrSelf: 'You add {1}.', defSelf: 'You beat {1} with {2}.',
+    nextSelf: 'Your turn.', takesSelf: 'You take the cards. Other players may add cards or press Done.',
+    tookSelf: 'You took the cards.', passSelf: 'You add nothing.', outSelf: 'You are out of the game.',
+    raSelf: 'Attacking', rdSelf: 'Defending', roSelf: 'Out', mayAddSelf: 'You may add cards', waitingSelf: 'Waiting'
+  },
+  de: {
+    f1Self: 'Sie beginnen mit dem niedrigsten Trumpf.', f2Self: 'Niemand hat einen Trumpf. Das Los hat entschieden, dass Sie beginnen.',
+    f3Self: 'Revanche: Sie haben gewonnen und greifen zuerst an. {1} verteidigt.', f3Target: 'Revanche: der Sieger {0} beginnt und greift Sie an.',
+    atkSelf: 'Sie greifen an: {1}. {2} verteidigt.', atkTarget: '{0} greift an: {1}. Sie verteidigen.',
+    xferSelf: 'Sie geben weiter: {1}. Jetzt verteidigt {2}.', xferTarget: '{0} gibt weiter: {1}. Jetzt verteidigen Sie.',
+    thrSelf: 'Sie legen zu: {1}.', defSelf: 'Sie schlagen {1} mit {2}.',
+    nextSelf: 'Sie sind am Zug.', takesSelf: 'Sie nehmen die Karten auf. Die anderen können zulegen oder «Fertig» drücken.',
+    tookSelf: 'Sie haben die Karten aufgenommen.', passSelf: 'Sie legen nichts zu.', outSelf: 'Sie sind aus dem Spiel.',
+    raSelf: 'Sie greifen an', rdSelf: 'Sie verteidigen', roSelf: 'Ausgeschieden', mayAddSelf: 'Sie dürfen zulegen', waitingSelf: 'Sie warten'
+  }
+};
+LANGS.forEach(l => { Object.assign(X[l], X2[l], X3[l], X4[l], personal[l], roomMessages[l]); X[l].rulesArr.push(RX[l], RT[l], RSORT[l], RM[l], RP[l]); });
 
 CC.addI18n(X);
 const m = (k, ...a) => CC.t(k, ...a);
-const SUITS = [['h', '♥', 'red'], ['d', '♦', 'red'], ['c', '♣', 'black'], ['s', '♠', 'black']];
 const rl = c => CC.rankLabel(c);
 const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 // ---------- чиста озвучка карт: лише слова, без символів мастей і емодзі ----------
@@ -303,216 +426,143 @@ const TIERS = { easy: [[1, 25], [2, 12.5], [3, 0.8]], medium: [[1, 100], [2, 50]
 const STREAK = [[5, 100], [10, 0.5]];
 const rollTier = t => { let b = 0; t.forEach(([a, c]) => { if (Math.random() * 100 < c && a > b) b = a; }); return b; };
 let G = null, cur = null, selI = null, botT = null;
+// Подія — [ключ, ...параметри]. Для гравців передаємо id місця, а не позицію в G.order.
+// Передаємо лише масть і ранг уже відкритої карти.
+const playerName = p => p.bot ? m('bot', p.id) : (ROOM ? p.name : m('you'));
+function myResult() {
+  if (G.result.draw) return 'draw';
+  const me = G.p[ME];
+  return (cur.fmt === 'ffa' ? me.out : me.team === G.result.wt) ? 'win' : 'lose';
+}
+const eventArgs = {
+  hi: [], deckUp: ['count'], trump: ['card'], f1: ['seat'], f2: ['seat'], f3: ['seat', 'seat'],
+  atk: ['seat', 'card', 'seat'], thr: ['seat', 'card'], def: ['seat', 'card', 'card'],
+  xfer: ['seat', 'card', 'seat'], bitoM: [], took: ['seat'], takes: ['seat'], pass: ['seat'],
+  next: ['seat'], out: ['seat'], subBot: ['seat'], result: []
+};
+function eventText(events, fallback = '', legacy = false) {
+  if (!Array.isArray(events) || !events.length || events.length > 32) return fallback;
+  const parts = [];
+  for (const event of events) {
+    if (!Array.isArray(event)) return fallback;
+    const [key, ...args] = event;
+    const types = typeof key === 'string' && eventArgs[key];
+    if (!Array.isArray(types) || types.length !== args.length) return fallback;
+    if (key === 'result') {
+      if (!G.over || !G.result) return fallback;
+      parts.push(legacy ? m('gameOver') : m(myResult()));
+      continue;
+    }
+    let translation = key;
+    for (const [i, type] of types.entries()) {
+      const a = args[i];
+      if (type === 'seat') {
+        if (!Number.isInteger(a) || !G.p[a]) return fallback;
+        if (!legacy && a === ME) {
+          const variant = key + (i === 0 ? 'Self' : 'Target');
+          if (personal[lang][variant]) translation = variant;
+        }
+        args[i] = playerName(G.p[a]);
+      } else if (type === 'card') {
+        if (!a || !SUITS.some(([id]) => id === a.suit) || !Number.isInteger(a.v) || a.v < 2 || a.v > 14) return fallback;
+        args[i] = fc(a);
+      } else if (![24, 36, 52].includes(a)) return fallback;
+    }
+    parts.push(m(translation, ...args));
+  }
+  return parts.join(' ');
+}
+
+let currentEvents = [], oldMessage = '', rewardParts = [], lastAnnouncement = null;
+const rewardText = () => rewardParts.map(part => m(...part)).join(' ');
+function messageText() {
+  const fallback = G.over && G.result ? m(myResult()) : oldMessage;
+  return eventText(currentEvents, fallback);
+}
+const statusText = () => [messageText(), rewardText()].filter(Boolean).join(' ');
+function showEvents(events, start, announce = true, fallback = '') {
+  currentEvents = events;
+  oldMessage = typeof fallback === 'string' ? fallback : '';
+  rewardParts = [];
+  const text = statusText();
+  render(text);
+  if (!announce || !text) return;
+  lastAnnouncement = clean(text);
+  CC.say(lastAnnouncement, false, start);
+}
+
 let series = { seriesActive: false, lastWinnerId: null, lastWinnerTeam: null, lastLoserId: null };
 const resetSeries = () => { series = { seriesActive: false, lastWinnerId: null, lastWinnerTeam: null, lastLoserId: null }; };
-const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const str = c => (G && c.suit === G.tSuit ? 100 : 0) + c.v;
-const beats = (a, c) => c.suit === a.suit ? c.v > a.v : (c.suit === G.tSuit && a.suit !== G.tSuit);
-const sortH = h => h.sort((a, z) => (a.suit === G.tSuit) - (z.suit === G.tSuit) || a.suit.localeCompare(z.suit) || a.v - z.v);
+function publicOrder(order, n) {
+  if (Array.isArray(order) && order.length === n && new Set(order).size === n &&
+      order.every(id => Number.isInteger(id) && id >= 0 && id < n)) return order;
+  return Array.from({ length: n }, (_, i) => i);
+}
 const teamL = p => (cur.fmt === 'ffa' ? '' : ' (' + m('tm', p.team ? 'B' : 'A') + ')');
+
+const gameRules = () => rules(G, cur, { publish: onMove, reactEnd, reactBeat, botSay });
+const act = (seat, action) => gameRules().act(seat, action);
+const botMove = () => gameRules().botMove();
+const xferTo = (seat, card) => gameRules().xferTo(seat, card);
 
 function start(re) {
   const c = ROOM ? { fmt: RS.meta.fmt, bots: RS.meta.k - 1, deck: RS.meta.deck, lv: RS.meta.lv, mode: RS.meta.mode || 'throw' } : cfgNow();
   if (!re) resetSeries();
   const k = c.fmt === 'ffa' ? c.bots + 1 : (c.fmt === '2x2' ? 4 : 6);
-  let n = c.deck, up = false; while (k * 6 >= n) { n = n === 24 ? 36 : 52; up = true; }
   cur = c; clearTimeout(botT); stopTimer(false);
-  const min = n === 24 ? 9 : (n === 36 ? 6 : 2), deck = [];
-  SUITS.forEach(([id, sym, col]) => { for (let v = min; v <= 14; v++) deck.push({ id: id + v, suit: id, sym, col, v }); });
-  shuf(deck);
-  G = { p: [], deck, all: deck.slice(), gid: Date.now() + '-' + Math.random(), seen: new Set(), table: [], fin: [], notes: [], n, over: false, taking: false, passed: new Set(), tSuit: '', trump: null, atk: 0, def: 0, act: 0, lim: 6, lastTook: false };
-  const sd = ROOM ? RS.seats : null;
-  for (let i = 0; i < k; i++) G.p.push({ id: i, name: sd ? sd[i].nick : (i ? m('bot', i) : m('you')), uid: sd ? (sd[i].uid || null) : null, team: c.fmt === 'ffa' ? i : i % 2, bot: sd ? !!sd[i].bot : i > 0, hand: [], out: false });
+  const seats = Array.from({ length: k }, (_, i) => ROOM ? RS.seats[i] : { nick: i ? m('bot', i) : m('you'), bot: i > 0 });
+  const { game, events } = newGame(c, seats, series, Date.now() + '-' + Math.random());
+  G = game;
   ME = ROOM ? Math.max(0, G.p.findIndex(p => p.uid === UID)) : 0; lastAct = {};
-  G.p.forEach(p => { p.hand = deck.splice(-6); });
-  G.trump = deck.pop(); deck.unshift(G.trump); G.tSuit = G.trump.suit;
-  G.p.forEach(p => sortH(p.hand));
-  let first, forced = null, why;
-  if (re && series.seriesActive && series.lastWinnerId != null && G.p[series.lastWinnerId]) {
-    first = series.lastWinnerId; forced = series.lastLoserId;
-  } else {
-    const tp = G.p.map(p => ({ id: p.id, c: p.hand.filter(x => x.suit === G.tSuit).sort((a, z) => a.v - z.v)[0] })).filter(x => x.c).sort((a, z) => a.c.v - z.c.v);
-    if (tp.length) { first = tp[0].id; why = ['f1', G.p[first].name]; } else { first = Math.floor(Math.random() * k); why = ['f2', G.p[first].name]; }
-  }
-  setRoles(first, forced);
-  if (!why) why = ['f3', G.p[first].name, G.p[G.def].name];
   $('setup').hidden = true; $('game').hidden = false; $('end').hidden = true; $('b-again').hidden = false;
-  const msg = [m('hi'), up ? m('deckUp', n) : '', m('trump', fc(G.trump)), m(...why)].filter(Boolean).join(' ');
-  render(msg); CC.greet('Дурак');
-  say([up ? m('deckUp', n) : '', m('trump', fc(G.trump)), m(...why)].filter(Boolean).join(' '), true);
-  pub(msg, true); $('h-setup').blur(); botTimer();
+  showEvents(events, true);
+  pub(events, true); $('h-setup').blur(); botTimer();
 }
-function setRoles(a, forced) {
-  const n = G.p.length; let d = -1;
-  if (forced != null && G.p[forced] && !G.p[forced].out && G.p[forced].team !== G.p[a].team) d = forced;
-  for (let k = 1; k <= n && d < 0; k++) { const i = (a + k) % n; if (!G.p[i].out && G.p[i].team !== G.p[a].team) d = i; }
-  G.atk = a; G.def = d < 0 ? a : d; G.act = a; G.lim = Math.min(6, G.p[G.def].hand.length); G.taking = false; G.passed = new Set();
-}
-const nextActive = f => { for (let k = 1; k <= G.p.length; k++) { const i = (f + k) % G.p.length; if (!G.p[i].out) return i; } return f; };
-function markOut() {
-  if (G.deck.length) return;
-  G.p.forEach(p => { if (!p.out && !p.hand.length) { p.out = true; G.fin.push(p.id); G.notes.push(m('out', p.name)); } });
-}
-function thrOrder(start) {
-  const n = G.p.length, d = G.p[G.def];
-  for (let k = 0; k < n; k++) { const i = (start + k) % n, p = G.p[i]; if (i !== G.def && p.team !== d.team && !p.out && p.hand.length && !G.passed.has(i)) return i; }
-  return -1;
-}
-const canThrow = c => G.table.length < G.lim && (!G.table.length || G.table.some(x => x.a.v === c.v || (x.d && x.d.v === c.v)));
-function refill() {
-  const n = G.p.length, order = [];
-  for (let k = 0; k < n; k++) { const i = (G.atk + k) % n; if (i !== G.def) order.push(i); }
-  order.push(G.def);
-  order.forEach(i => { const p = G.p[i]; while (p.hand.length < 6 && G.deck.length) p.hand.push(G.deck.pop()); sortH(p.hand); });
-}
-function step(msg, showNext) {
-  const notes = G.notes.splice(0).join(' ');
-  let t = [msg, notes].filter(Boolean).join(' ');
-  if (endCheck(t)) return;
-  if (showNext !== false) t += ' ' + m('next', G.p[G.act].name);
-  render(t); say(t); pub(t); botTimer();
-}
-function endRound(bito, msg) {
-  const d = G.p[G.def], dn = d.name; reactEnd(bito, d);
-  G.table.forEach(x => { G.seen.add(x.a.id); if (x.d) G.seen.add(x.d.id); });
-  if (!bito) { G.table.forEach(x => { d.hand.push(x.a); if (x.d) d.hand.push(x.d); G.seen.delete(x.a.id); if (x.d) G.seen.delete(x.d.id); }); sortH(d.hand); }
-  G.table = []; G.taking = false; G.passed = new Set(); G.rounds = (G.rounds || 0) + 1; refill(); markOut();
-  let a = bito ? G.def : nextActive(G.def);
-  if (G.p[a].out) a = nextActive(G.def);
-  setRoles(a);
-  step([msg, bito ? m('bitoM') : m('took', dn)].filter(Boolean).join(' '));
-}
-function act(seat, a) {
-  if (!G || G.over || seat !== G.act) return;
-  const p = G.p[seat];
-  if (a.a === 'T' && seat !== G.def) {
-    const c = p.hand[a.i]; if (!c || !canThrow(c)) return;
-    const first = !G.table.length;
-    p.hand.splice(a.i, 1); G.table.push({ a: c, d: null, by: seat }); G.passed.clear(); markOut();
-    if (G.taking) {
-      const nx = p.hand.length ? seat : thrOrder((seat + 1) % G.p.length);
-      if (G.table.length >= G.lim || nx < 0) return endRound(false, m('thr', p.name, fc(c)));
-      G.act = nx; return step(m('thr', p.name, fc(c)));
-    }
-    G.act = G.def;
-    return step(first ? m('atk', p.name, fc(c), G.p[G.def].name) : m('thr', p.name, fc(c)), false);
-  }
-  if (a.a === 'D' && seat === G.def) {
-    const c = p.hand[a.i], sl = G.table[a.s];
-    if (!c || !sl || sl.d || !beats(sl.a, c)) return;
-    p.hand.splice(a.i, 1); sl.d = c; markOut(); reactBeat(seat, sl.a, c);
-    const msg = m('def', p.name, fc(sl.a), fc(c));
-    if (G.table.some(x => !x.d)) { G.act = G.def; return step(msg, false); }
-    if (!p.hand.length || G.table.length >= G.lim) return endRound(true, msg);
-    G.passed.clear(); const nx = thrOrder(G.atk);
-    if (nx < 0) return endRound(true, msg);
-    G.act = nx; return step(msg);
-  }
-  if (a.a === 'P' && seat === G.def) {
-    const c = p.hand[a.i]; if (!c) return;
-    const nd = xferTo(seat, c); if (nd < 0) return;
-    p.hand.splice(a.i, 1); G.table.push({ a: c, d: null, by: seat }); G.atk = seat; G.def = nd; G.act = nd; G.lim = Math.min(6, G.p[nd].hand.length); G.passed.clear(); markOut();
-    if (p.bot) botSay(seat, 5, 0.5);
-    return step(m('xfer', p.name, fc(c), G.p[nd].name), false);
-  }
-  if (a.a === 'B' && seat !== G.def) {
-    if (!G.table.length || (!G.taking && G.table.some(x => !x.d))) return;
-    G.passed.add(seat);
-    const nx = thrOrder((seat + 1) % G.p.length);
-    if (nx < 0) return endRound(!G.taking, m('pass', p.name));
-    G.act = nx; return step(m('pass', p.name));
-  }
-  if (a.a === 'K' && seat === G.def) {
-    if (!G.table.length || G.taking || !G.table.some(x => !x.d)) return;
-    G.taking = true; G.passed.clear();
-    const nx = thrOrder(G.atk);
-    if (nx < 0 || G.table.length >= G.lim) return endRound(false, m('takes', p.name));
-    G.act = nx; return step(m('takes', p.name), false);
-  }
-}
-function endCheck(msg) {
-  markOut();
-  if (G.table.length) return false;
-  const alive = [...new Set(G.p.filter(p => !p.out).map(p => p.team))];
-  const stall = (G.rounds || 0) > 150;
-  if (alive.length >= 2 && !stall) return false;
-  G.over = true; clearTimeout(botT);
-  const ffa = cur.fmt === 'ffa', me = G.p[ME];
-  let res, wt = null;
-  if (!alive.length || alive.length >= 2) res = 'draw';
-  else if (ffa) res = me.out ? 'win' : 'lose';
-  else { wt = 1 - alive[0]; res = me.team === wt ? 'win' : 'lose'; }
-  if (alive.length === 1) {
-    const ws = G.fin.filter(id => ffa || G.p[id].team === wt);
-    series.lastWinnerId = ws.length ? ws[0] : null; series.lastWinnerTeam = ffa ? null : wt;
-    series.lastLoserId = ffa ? alive[0] : null; series.seriesActive = series.lastWinnerId != null;
-  } else resetSeries();
-  G.result = { alive, wt: wt === null ? -1 : wt, draw: res === 'draw' ? 1 : 0 }; reactOver(res);
+function onMove(events) {
+  if (!G.over) { showEvents(events); pub(events); botTimer(); return; }
+  clearTimeout(botT);
+  series = G.series;
+  const res = myResult();
+  reactOver(res);
   stopTimer(false); if (overDone !== G.gid) { overDone = G.gid; endSound(res); }
-  const t = [msg, G.notes.splice(0).join(' '), m(res)].filter(Boolean).join(' ');
-  render(t); say(t); $('end').hidden = !!ROOM && !HOST; if (!$('end').hidden) $('b-again').focus();
+  showEvents(events); $('end').hidden = !!ROOM && !HOST; if (!$('end').hidden) $('b-again').focus();
   if (ROOM) { R.set(rref('phase'), 'over'); R.set(rref('series'), series); settleOnline(); }
-  pub(t);
-  reward(res).then(r => { if (r) { render(t + ' ' + r); say(r, true); } });
-  return true;
+  pub(events);
+  const gid = G.gid;
+  reward(res).then(parts => {
+    if (!G || G.gid !== gid || !parts.length) return;
+    rewardParts = parts;
+    render(statusText()); say(rewardText(), true);
+  });
 }
 async function reward(res) {
   const mode = ROOM ? 'online' : 'bots';
-  if (!CC || !CC.user) { addResult(mode, res, 0, 0); return m('login'); }
-  let g = 0, txt = '';
+  const account = CC.user?.uid;
+  if (ROOM && !HOST) {
+    // Резервуємо результат один раз, навіть якщо два клієнти побачили фінал.
+    const gid = G.gid;
+    try {
+      const result = await R.runTransaction(rref('recorded/' + UID), prev => prev === gid ? undefined : gid);
+      if (!result.committed || CC.auth.currentUser?.uid !== account) return [];
+    } catch (e) { notice('roomRetry'); return []; }
+  }
+  if (!CC || !CC.user) { addResult(mode, res, 0, 0); return [['login']]; }
+  let g = 0; const parts = [];
   try {
     const r = await CC.recordGame(res);
-    if (!ROOM && res === 'win') {
+    if (mode === 'bots' && res === 'win') {
       g = rollTier(TIERS[cur.lv]); if (g) await CC.addGems(g);
-      txt = g ? m('rw', g) : m('rw0');
+      parts.push(g ? ['rw', g] : ['rw0']);
       const st = r && r.snapshot && r.snapshot.val() ? r.snapshot.val().streak : 0;
-      if (st > 0 && st % 5 === 0) { const b = rollTier(STREAK); await CC.addGems(b); g += b; txt += ' ' + m('sb', st, b); }
+      if (st > 0 && st % 5 === 0) { const b = rollTier(STREAK); await CC.addGems(b); g += b; parts.push(['sb', st, b]); }
     }
   } catch (e) {}
-  addResult(mode, res, g, 0);
-  return txt;
+  if (CC.user?.uid === account) addResult(mode, res, g, 0);
+  return parts;
 }
 
 // ---------- боти ----------
-const botCtl = p => !!(p.bot || p.sub);
-function botTimer() { clearTimeout(botT); if (ROOM && HOST) checkTimer(); if ((!ROOM || HOST) && G && !G.over && botCtl(G.p[G.act])) botT = setTimeout(botMove, 850); }
-function beaters(b, c) { return G.all.filter(x => !G.seen.has(x.id) && !b.hand.some(h => h.id === x.id) && beats(c, x)).length; }
-function botMove() {
-  if (!G || G.over) return;
-  const s = G.act, b = G.p[s]; if (!botCtl(b)) return;
-  const lv = cur.lv, hand = b.hand.map((c, i) => ({ c, i }));
-  if (s === G.def) {
-    const open = G.table.map((x, i) => ({ x, i })).filter(o => !o.x.d), used = new Set(), plan = [];
-    const need = lv === 'easy' ? open.slice(0, 1) : open.slice().sort((a, z) => str(z.x.a) - str(a.x.a));
-    for (const o of need) {
-      const f = hand.filter(h => !used.has(h.i) && beats(o.x.a, h.c)).sort((a, z) => str(a.c) - str(z.c))[0];
-      if (!f) { plan.length = 0; break; }
-      used.add(f.i); plan.push({ s: o.i, i: f.i, c: f.c });
-    }
-    const tu = plan.filter(q => q.c.suit === G.tSuit && G.table[q.s].a.suit !== G.tSuit);
-    const waste = (lv === 'medium' && G.deck.length > 6 && tu.length && G.table.length <= 2) || (lv === 'hard' && G.deck.length > 3 && tu.some(q => q.c.v >= 12) && G.table.length <= 2);
-    if (cur.mode === 'transfer' && !G.taking) {
-      const xs = hand.filter(h => xferTo(s, h.c) >= 0 && (h.c.suit !== G.tSuit || (lv === 'hard' && !plan.length))).sort((a, z) => str(a.c) - str(z.c));
-      if (xs.length) { const pr = lv === 'easy' ? 0.12 : (lv === 'medium' ? (plan.length ? 0.35 : 0.85) : (plan.length ? 0.55 : 1)); if (Math.random() < pr) return act(s, { a: 'P', i: xs[0].i }); }
-    }
-    if (!plan.length || waste) return act(s, { a: 'K' });
-    return act(s, { a: 'D', i: plan[0].i, s: plan[0].s });
-  }
-  const opts = hand.filter(h => canThrow(h.c)).sort((a, z) => str(a.c) - str(z.c));
-  const cnt = v => b.hand.filter(c => c.v === v).length, nt = opts.filter(h => h.c.suit !== G.tSuit);
-  if (!G.table.length) {
-    let pick = opts[0];
-    if (lv !== 'easy') pick = nt.find(h => cnt(h.c.v) >= 2) || nt[0] || opts[0];
-    if (lv === 'hard' && G.deck.length <= 6) pick = opts.slice().sort((a, z) => beaters(b, a.c) - beaters(b, z.c) || str(a.c) - str(z.c))[0];
-    return act(s, { a: 'T', i: pick.i });
-  }
-  const partner = G.p[G.atk].team === b.team && G.atk !== s;
-  let pick = null;
-  if (lv === 'easy') pick = Math.random() < 0.2 ? opts[0] : null;
-  else if (lv === 'medium') pick = Math.random() < (partner ? 1 : 0.6) ? nt[0] : null;
-  else pick = nt[0] || ((G.deck.length === 0 || G.p[G.def].hand.length <= 2) ? opts[0] : null);
-  if (pick) act(s, { a: 'T', i: pick.i }); else act(s, { a: 'B' });
-}
+function botTimer() { clearTimeout(botT); if (ROOM && HOST) checkTimer(); if ((!ROOM || HOST) && G && !G.over && (G.p[G.act].bot || G.p[G.act].sub)) botT = setTimeout(botMove, 850); }
 
 // ---------- відображення ----------
 // ---------- SVG-карти: кремовий папір, кутові індекси, класичні пипки та ілюстровані фігурні карти ----------
@@ -583,14 +633,34 @@ function cardSvg(c) {
 }
 const cardHtml = c => cardSvg(c);
 document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
+function renderPlayers() {
+  $('opps').innerHTML = gameRules().orderFrom(ME).map(id => {
+    const p = G.p[id], turn = !G.over && !p.out && id === G.act;
+    const team = teamL(p);
+    const self = ROOM && id === ME ? ' (' + m('you') + ')' : '';
+    let roleKey = '';
+    if (p.out) roleKey = 'ro';
+    else if (!G.over) {
+      if (id === G.def) roleKey = 'rd';
+      else if (id === G.atk) roleKey = 'ra';
+      else roleKey = turn ? 'mayAdd' : 'waiting';
+    }
+    const role = roleKey && m(id === ME ? roleKey + 'Self' : roleKey);
+    return `<li class="opp${turn ? ' turn' : ''}" data-seat="${id}">
+      <b>${esc(playerName(p))}${self}</b>${team ? '<small>' + team + '</small>' : ''}
+      <small>${m('cn', p.count ?? p.hand.length)}</small>
+      ${role ? '<small class="role">' + role + '</small>' : ''}
+      ${turn ? '<strong>' + m(id === ME ? 'yourTurn' : 'toAct') + '</strong>' : ''}
+    </li>`;
+  }).join('');
+}
 function render(msg) {
   soundDiff(); sortLabel(); $('status').textContent = msg;
   if (G.act !== ME || G.over) selI = null;
   const fmtN = ({ ffa: m('ffa'), '2x2': m('t22'), '3x3': m('t33') })[cur.fmt];
   $('i-mode').textContent = [fmtN, m(cur.lv), m(cur.mode === 'transfer' ? 'modeXfer' : 'modeThrow')].join(' · ');
   $('i-deck').textContent = m('dk', G.deck.length); $('i-trump').textContent = m('tp', fc(G.trump));
-  $('opps').innerHTML = G.p.filter(p => p.id !== ME).map(p => `<div class="opp${p.id === G.act && !G.over ? ' turn' : ''}" data-seat="${p.id}"><b>${esc(p.name)}</b><small>${teamL(p)}</small><br>${p.out ? m('ro') : m('cn', p.hand.length)}<br><small>${p.out ? '' : (p.id === G.def ? m('rd') : (p.id === G.atk ? m('ra') : ''))}</small></div>`).join('');
-  $('me-tag').innerHTML = `<b>${esc(G.p[ME].name)}</b>`;
+  renderPlayers();
   const t = $('g-tbl'); t.innerHTML = ''; t.setAttribute('aria-label', m('tbl'));
   const me = G.p[ME], myDef = G.def === ME && G.act === ME && !G.over, open = G.table.filter(x => !x.d).length;
   G.table.forEach((x, i) => {
@@ -617,18 +687,11 @@ function render(msg) {
   drawBubbles();
 }
 // Переведення: захисник додає карту того ж номіналу, поки жодну карту не побито; повертає номер нового захисника або -1.
-function xferTo(seat, c) {
-  if (!cur || cur.mode !== 'transfer' || seat !== G.def || G.taking || !G.table.length || G.table.some(x => x.d) || c.v !== G.table[0].a.v) return -1;
-  const nd = nextActive(G.def); if (nd === G.def) return -1;
-  const t = G.p[nd]; if (t.out || t.hand.length < G.table.length + 1) return -1;
-  if (cur.fmt !== 'ffa') { const teams = new Set(G.table.map(x => G.p[x.by].team)); teams.add(G.p[seat].team); if (teams.has(t.team)) return -1; }
-  return nd;
-}
 function tapCard(i) {
   if (!G || G.over) return;
   if (G.act !== ME) { say(m('nturn')); return; }
   if (G.def === ME) {
-    const c = G.p[ME].hand[i], op = G.table.map((x, k) => ({ x, k })).filter(o => !o.x.d), ok = op.filter(o => beats(o.x.a, c)), xf = xferTo(ME, c) >= 0;
+    const c = G.p[ME].hand[i], op = G.table.map((x, k) => ({ x, k })).filter(o => !o.x.d), ok = op.filter(o => gameRules().beats(o.x.a, c)), xf = xferTo(ME, c) >= 0;
     if (xf && !ok.length) return doAct({ a: 'P', i });
     if (!ok.length) { say(m('pick')); return; }
     if (xf) { selI = i; render($('status').textContent); say(m('pickX')); return; }
@@ -670,7 +733,7 @@ const seatConn = i => { const x = (RS.seats || {})[i]; return !x || x.connected 
 function showTimer() {
   const el = $('timer');
   if (!tm || !G || G.over) { el.hidden = true; el.textContent = ''; return; }
-  el.hidden = false; el.textContent = m('tmr', G.p[tm.seat] ? G.p[tm.seat].name : '', Math.max(0, Math.ceil((tm.until - Date.now()) / 1000)));
+  el.hidden = false; el.textContent = m('tmr', G.p[tm.seat] ? playerName(G.p[tm.seat]) : '', Math.max(0, Math.ceil((tm.until - Date.now()) / 1000)));
 }
 function stopTimer(pubIt) {
   const had = !!tm; tm = null; clearInterval(tmTick); tmTick = null; showTimer();
@@ -678,7 +741,7 @@ function stopTimer(pubIt) {
 }
 function runTick() {
   if (tmTick) return;
-  tmTick = setInterval(() => { showTimer(); if (ROOM && HOST && tm && Date.now() >= tm.until) expire(); }, 1000);
+  tmTick = setInterval(() => { showTimer(); if (ROOM && dealer() && tm && Date.now() >= tm.until) expire(); }, 1000);
 }
 function checkTimer() {
   if (!ROOM || !HOST || !G || G.over) { if (tm) stopTimer(false); return; }
@@ -687,14 +750,14 @@ function checkTimer() {
   const key = [G.gid, G.rounds || 0, G.act, G.table.length, G.table.filter(x => x.d).length, G.taking ? 1 : 0].join(':');
   if (tm && tm.key === key) return;
   tm = { seat: p.id, key, until: Date.now() + WAIT };
-  say(m('tmrStart', p.name, 60), true); showTimer(); runTick();
+  say(m('tmrStart', playerName(p), 60), true); showTimer(); runTick();
   R.update(rref('state'), { timer: { seat: tm.seat, left: WAIT, id: key } });
 }
 function expire() {
   const t = tm; stopTimer(false);
   if (!t || !G || G.over) return;
   const p = G.p[t.seat]; if (!p || G.act !== p.id || seatConn(p.id)) return;
-  p.sub = true; G.notes.push(m('subBot', p.name));
+  p.sub = true; G.notes.push(['subBot', p.id]);
   const open = G.table.some(x => !x.d);
   if (p.id === G.def) { if (open && !G.taking) return act(p.id, { a: 'K' }); }
   else if (G.table.length && (G.taking || !open)) return act(p.id, { a: 'B' });
@@ -702,7 +765,7 @@ function expire() {
 }
 function syncPresence() {
   if (!HOST || !G || G.over) return;
-  G.p.forEach(p => { if (p.uid && p.sub && seatConn(p.id)) { p.sub = false; say(m('rtnM', p.name), true); } });
+  G.p.forEach(p => { if (p.uid && p.sub && seatConn(p.id)) { p.sub = false; say(m('rtnM', playerName(p)), true); } });
   botTimer();
 }
 
@@ -766,18 +829,24 @@ function soundDiff() {
 
 // ---------- налаштування, мова, правила, гарячі клавіші ----------
 function applyLang() {
-  lang = CC.getLang(); CC.applyI18n(document); $('o-lng').value = lang; sortLabel(); showTimer();
+  const changed = lang !== CC.getLang();
+  lang = CC.getLang(); CC.applyI18n(document); notice(noticeKey); renderReceipts(); $('o-lng').value = lang; sortLabel(); showTimer();
   Array.from(document.querySelectorAll('[data-aria]')).forEach(el => el.setAttribute('aria-label', m(el.dataset.aria)));
   buildPhrases(); renderChat(); updateChatBtn(); if (!$('stats-modal').hidden) renderStats();
   $('w-bots').hidden = $('o-fmt').value !== 'ffa';
-  if (G) render($('status').textContent);
+  if (G) {
+    const text = statusText();
+    render(text);
+    if (changed) CC.clearNarration();
+    if (CC.lastPhrase === lastAnnouncement) CC.lastPhrase = lastAnnouncement = clean(messageText());
+  }
   if (ROOM) uiRoom();
 }
 $('o-lng').onchange = e => CC.setLang(e.target.value);
 CC.on('lang', applyLang);
 $('o-fmt').addEventListener('change', () => { $('w-bots').hidden = $('o-fmt').value !== 'ffa'; });
 ['o-fmt', 'o-bots', 'o-deck', 'o-lv', 'o-mode'].forEach(id => $(id).addEventListener('change', resetSeries));
-$('b-start').onclick = () => start(false);
+$('b-start').onclick = () => { if (!ROOM && !G) { generation++; notice(''); start(false); } };
 $('b-again').onclick = () => { if (ROOM) toBetting(false); else start(true); };
 $('b-menu').onclick = () => {
   if (ROOM) { leaveRoom(); return; }
@@ -811,92 +880,286 @@ document.addEventListener('keydown', e => {
 
 // ---------- онлайн-кімнати rooms/durak/{code} ----------
 const R = CC.rtdb;
+const serverGame = !!CC.durakCommand;
+const dealer = () => HOST && !serverGame;
+async function requestMove(op, params = {}) {
+  const session = RS;
+  try { return await CC.durakCommand({ op, code: ROOM, gid: RS.gid, ...params }); }
+  catch (e) { if (session === RS) notice('roomRetry'); }
+}
+
+let receipts = [], stopReceipts;
+function receiptText(r) {
+  if (r.reason) return m('cancel_' + r.reason) + ' ' + (r.refund ? m('credited', r.refund) : m('notCharged'));
+  return r.payout ? m(r.result === 'draw' ? 'payBack' : 'payWin', r.payout) : m('payLose');
+}
+function renderReceipts() {
+  $('receipts').textContent = receipts.map(receiptText).join(' ');
+}
+function watchReceipts(uid) {
+  if (stopReceipts) stopReceipts();
+  receipts = []; renderReceipts();
+  if (!uid) return;
+  const shown = new Set();
+  stopReceipts = R.onValue(R.ref(R.db, 'receipts/' + uid), snap => {
+    if (uid !== signedIn) return;
+    const fresh = Object.entries(snap.val() || {}).filter(([id, r]) => !r.seen && !shown.has(id));
+    if (!fresh.length) return;
+    receipts = fresh.map(([, r]) => r);
+    renderReceipts();
+    // The visible status is already an ARIA live region. Queue only the voice.
+    say($('receipts').textContent, true);
+    for (const [id] of fresh) {
+      shown.add(id);
+      R.set(R.ref(R.db, 'receipts/' + uid + '/' + id + '/seen'), true).catch(() => {});
+    }
+  });
+}
+
 let ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, paying = false, refunding = false, claimed = false, prevBets = {}, lastVer = null, MYHAND = [], overDone = null, presIdx = null;
 const rref = p => R.ref(R.db, 'rooms/durak/' + ROOM + (p ? '/' + p : ''));
-const L = (p, f) => unsub.push(R.onValue(rref(p), snap => f(snap.val())));
+function L(p, f) {
+  const session = RS;
+  unsub.push(R.onValue(rref(p), snap => {
+    if (RS === session && ROOM) f(snap.val());
+  }, () => {
+    if (RS === session && ROOM) { leaveLocal(true); notice('roomRetry'); }
+  }));
+}
 const nick = () => (CC.profile && CC.profile.nickname) || 'Player';
 const cfgNow = () => ({ fmt: $('o-fmt').value, bots: +$('o-bots').value, deck: +$('o-deck').value, lv: $('o-lv').value, mode: $('o-mode').value });
 const balance = () => Math.min(1000, (CC.profile && CC.profile.gems) || 0);
-const humans = () => Object.values(RS.seats || {}).filter(x => x.uid);
+const humans = () => Object.values(RS.seats || {}).filter(x => x && x.uid);
 
-async function createRoom() {
-  if (!CC.user) { say(m('login')); return; }
-  UID = CC.user.uid;
-  const c = cfgNow(), k = c.fmt === 'ffa' ? c.bots + 1 : (c.fmt === '2x2' ? 4 : 6);
-  let n = c.deck, up = false; while (k * 6 >= n) { n = n === 24 ? 36 : 52; up = true; }
-  try {
-    const code = await CC.generateRoomCode('durak');
-    await R.set(R.ref(R.db, 'rooms/durak/' + code), { host: UID, phase: 'lobby', meta: { fmt: c.fmt, k, deck: n, lv: c.lv, mode: c.mode }, seats: { 0: { uid: UID, nick: nick(), connected: true } }, created: Date.now() });
-    enterRoom(code, true);
-    if (up) say(m('deckUp', n), true);
-  } catch (e) { say(m('noRoom')); }
+// У сховищі немає карт чи стану гри. Дані про місце завжди читаємо з Firebase.
+const ROOM_KEY = 'durak_room';
+let connecting = false, generation = 0, releaseTab = null, noticeKey = '';
+let signedIn = '', online = false, suspended = false, retryTimer = null;
+function notice(key) {
+  noticeKey = key;
+  $('room-notice').textContent = key ? m(key) : '';
 }
-async function joinRoom() {
-  const code = $('o-code').value.trim();
-  if (!CC.isValidRoomCode(code)) { say(m('codeBad')); return; }
-  if (!CC.user) { say(m('login')); return; }
-  UID = CC.user.uid;
+function savedRoom() {
   try {
-    const r = (await R.get(R.ref(R.db, 'rooms/durak/' + code))).val();
-    const mine = !!r && Object.values(r.seats || {}).some(x => x && x.uid === UID);
-    if (!r || (r.phase !== 'lobby' && (!mine || r.host === UID))) { say(m('noRoom')); return; }
-    let ok = false;
-    await R.runTransaction(R.ref(R.db, 'rooms/durak/' + code + '/seats'), s => {
-      s = s || {}; ok = false;
-      if (Object.values(s).some(x => x.uid === UID)) { ok = true; return s; }
-      for (let i = 0; i < r.meta.k; i++) if (!s[i]) { s[i] = { uid: UID, nick: nick(), connected: true }; ok = true; break; }
-      return s;
+    const data = JSON.parse(localStorage.getItem(ROOM_KEY));
+    if (data && typeof data.uid === 'string' && typeof data.code === 'string' && CC.isValidRoomCode(data.code)) return data;
+  } catch (e) {}
+  return null;
+}
+function rememberRoom() {
+  try { localStorage.setItem(ROOM_KEY, JSON.stringify({ code: ROOM, uid: UID })); }
+  catch (e) { notice('noStorage'); }
+}
+function forgetRoom(code, uid) {
+  const data = savedRoom();
+  if (data && data.code === code && data.uid === uid) {
+    try { localStorage.removeItem(ROOM_KEY); } catch (e) {}
+  }
+}
+
+// Один власник підписок та onDisconnect на акаунт у цьому браузері.
+async function lockTab(uid) {
+  const name = 'durak-online-' + uid;
+  if (navigator.locks) {
+    return new Promise((resolve, reject) => {
+      navigator.locks.request(name, { ifAvailable: true }, lock => {
+        if (!lock) return resolve(null);
+        return new Promise(release => resolve(release));
+      }).catch(reject);
     });
-    if (!ok) { say(m('noRoom')); return; }
-    enterRoom(code, r.host === UID && r.phase === 'lobby');
-  } catch (e) { say(m('noRoom')); }
+  }
+  // Для браузерів без Web Locks використовуємо коротку оренду.
+  const token = Math.random().toString(36);
+  const read = () => JSON.parse(localStorage.getItem(name) || '{}');
+  const renew = () => localStorage.setItem(name, JSON.stringify({ token, expires: Date.now() + 30000 }));
+  if (read().expires > Date.now()) return null;
+  renew();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  if (read().token !== token) return null;
+  const timer = setInterval(() => {
+    if (read().token === token) renew();
+    else if (ROOM) { leaveLocal(true); notice('otherTab'); }
+  }, 10000);
+  return () => {
+    clearInterval(timer);
+    if (read().token === token) localStorage.removeItem(name);
+  };
 }
-function enterRoom(code, host) {
-  ROOM = code; HOST = host; RS = {}; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; resetSeries();
+
+async function connectRoom(open, restoring = false) {
+  if (ROOM || G || connecting || suspended) return;
+  const uid = CC.auth.currentUser?.uid;
+  if (!uid) { notice('login'); return; }
+  const attempt = generation;
+  const current = () => attempt === generation && !suspended && CC.auth.currentUser?.uid === uid && !G && !ROOM;
+  connecting = true;
+  clearTimeout(retryTimer);
+  notice(restoring ? 'restoring' : '');
+  let release;
+  try {
+    release = await lockTab(uid);
+    if (!current()) return;
+    if (!release) { notice('otherTab'); return; }
+    const entry = await open(uid);
+    if (!current() || !entry) return;
+    UID = uid;
+    releaseTab = release; release = null;
+    notice('');
+    enterRoom(entry.code, entry.host, entry.gid);
+  } catch (e) {
+    if (current()) {
+      notice('roomRetry');
+      if (restoring) retryTimer = setTimeout(restoreRoom, 10000);
+    }
+  } finally {
+    connecting = false;
+    if (release) release();
+    if (attempt !== generation) restoreRoom();
+  }
+}
+
+function restoreRoom() {
+  if (!signedIn || ROOM || G || connecting || suspended) return;
+  const saved = savedRoom();
+  if (!saved) return;
+  if (saved.uid !== signedIn) { forgetRoom(saved.code, saved.uid); return; }
+  if (!online) { notice('restoring'); return; }
+  joinRoom(saved.code);
+}
+
+function createRoom() {
+  return connectRoom(async uid => {
+    const c = cfgNow(), k = c.fmt === 'ffa' ? c.bots + 1 : (c.fmt === '2x2' ? 4 : 6);
+    let n = c.deck;
+    while (k * 6 >= n) n = n === 24 ? 36 : 52;
+    if (serverGame) {
+      const { code } = await CC.durakCommand({ op: 'create', meta: { fmt: c.fmt, k, deck: n, lv: c.lv, mode: c.mode } });
+      if (n !== c.deck) say(m('deckUp', n), true);
+      return { code, host: true };
+    }
+    const code = await CC.generateRoomCode('durak');
+    if (CC.auth.currentUser?.uid !== uid || suspended || G) return;
+    await R.set(R.ref(R.db, 'rooms/durak/' + code), { host: uid, phase: 'lobby', meta: { fmt: c.fmt, k, deck: n, lv: c.lv, mode: c.mode }, seats: { 0: { uid, nick: nick(), connected: true } }, created: Date.now() });
+    if (n !== c.deck) say(m('deckUp', n), true);
+    return { code, host: true };
+  });
+}
+function joinRoom(savedCode) {
+  const code = savedCode || $('o-code').value.trim();
+  if (!CC.isValidRoomCode(code)) { notice('codeBad'); return; }
+  return connectRoom(async uid => {
+    const path = p => R.ref(R.db, 'rooms/durak/' + code + '/' + p);
+    const read = async p => (await R.get(path(p))).val();
+    const [phase, host, seats] = await Promise.all(['phase', 'host', 'seats'].map(read));
+    if (CC.auth.currentUser?.uid !== uid || suspended || G) return;
+    if (!online) throw new Error('offline');
+    const mine = Object.values(seats || {}).some(x => x && x.uid === uid && !x.bot);
+    const reject = key => { forgetRoom(code, uid); notice(key); };
+    if (!phase || !host || (savedCode && !mine)) return reject('noRoom');
+    if (phase === 'over') return reject('gameOver');
+    if (!serverGame && host === uid && phase === 'play') return reject('hostLost');
+    if (phase === 'play') {
+      if (!mine) return reject('noRoom');
+      const [gid, over] = await Promise.all([read('state/gid'), read('state/over')]);
+      if (CC.auth.currentUser?.uid !== uid || suspended || G) return;
+      if (!online) throw new Error('offline');
+      if (over) return reject('gameOver');
+      if (!gid) throw new Error('pending state');
+      return { code, host: serverGame && host === uid, gid };
+    }
+    if (serverGame && phase === 'aborted') return reject('gameOver');
+    if (serverGame && !savedCode && (phase === 'lobby' || (mine && phase === 'betting'))) {
+      const entry = await CC.durakCommand({ op: 'join', code });
+      return { code, host: entry.host };
+    }
+    if (savedCode) { $('o-code').value = code; notice(''); return; }
+    if (phase !== 'lobby' && !(mine && phase === 'betting' && host !== uid)) { notice('noRoom'); return; }
+    if (!mine) {
+      const k = await read('meta/k');
+      const result = await R.runTransaction(path('seats'), s => {
+        if (CC.auth.currentUser?.uid !== uid || suspended || G) return;
+        s = s || {};
+        if (Object.values(s).some(x => x && x.uid === uid)) return s;
+        for (let i = 0; i < k; i++) if (!s[i]) {
+          s[i] = { uid, nick: nick(), connected: true };
+          return s;
+        }
+      });
+      if (!result.committed) { notice('noRoom'); return; }
+    }
+    return { code, host: host === uid };
+  }, !!savedCode);
+}
+function enterRoom(code, host, resumeGid) {
+  if (ROOM || unsub.length) return;
+  ROOM = code; HOST = host; RS = { resumeGid }; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; resetSeries();
+  rememberRoom();
   $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true;
   CHAT = []; chatSeen = {}; chatFirst = true; unread = 0; updateChatBtn();
+  if (serverGame) L('gid', v => { RS.gid = v; });
   L('chat', onChat);
   L('phase', v => { RS.phase = v; onPhase(); });
-  L('meta', v => { RS.meta = v; uiRoom(); });
+  L('meta', v => { RS.meta = v; uiRoom(); if (!dealer() && RS.state) applyPublic(); });
   L('seats', v => {
     const prev = RS.seats; RS.seats = v || {};
+    if (RS.leaving) return;
+    if (!HOST && !humans().some(x => x.uid === UID && !x.bot)) {
+      leaveLocal(); notice('noRoom'); return;
+    }
     if (prev) Object.values(RS.seats).forEach(x => { if (x.uid && !Object.values(prev).some(y => y.uid === x.uid)) say(m('joined', x.nick)); });
-    uiRoom(); setupPresence(); syncPresence();
+    uiRoom(); setupPresence(); if (!serverGame) syncPresence(); if (!dealer() && RS.state) applyPublic();
   });
-  L('bets', v => { RS.bets = v || {}; uiBets(); });
-  L('state', v => { RS.state = v; if (!HOST && v) applyPublic(); });
-  L('hands/' + UID, v => { MYHAND = v || []; if (!HOST && RS.state) applyPublic(); });
-  L('shares', v => { RS.shares = v || {}; claim(); });
-  if (HOST) L('actions', v => onActions(v || {}));
-  $('h-room').focus();
+  L('bets', v => { RS.bets = v || {}; uiBets(); if (RS.shares) claim(); });
+  L('state', v => { RS.state = v; if (!dealer() && v) applyPublic(); });
+  L('hands/' + UID, v => { MYHAND = v || []; RS.handReady = true; if (!dealer() && RS.state) applyPublic(); });
+  if (!serverGame) L('shares', v => { RS.shares = v || {}; claim(); });
+  if (dealer()) L('actions', v => onActions(v || {}));
+  if (!resumeGid) $('h-room').focus();
 }
-function leaveLocal() {
-  disarmPresence(); stopTimer(false);
+function leaveLocal(preserve = false) {
+  if (!ROOM) return;
+  if (!preserve) forgetRoom(ROOM, UID);
   unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
-  ROOM = null; HOST = false; RS = {}; G = null; ME = 0; MYHAND = []; resetSeries();
+  if (preserve && presIdx != null && online) {
+    const ref = presRef();
+    R.set(ref, false).catch(() => {});
+  }
+  disarmPresence(); stopTimer(false); notice('');
+  if (releaseTab) { releaseTab(); releaseTab = null; }
+  ROOM = null; HOST = false; RS = {}; G = null; selI = null; ME = 0; MYHAND = []; resetSeries();
+  $('g-hand').textContent = ''; $('opps').textContent = ''; $('status').textContent = '';
   CHAT = []; unread = 0; $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); updateChatBtn();
   $('room').hidden = true; $('game').hidden = true; $('setup').hidden = false; $('h-setup').focus();
 }
 async function leaveRoom() {
+  const session = RS; session.leaving = true;
   try {
-    if (HOST) await R.set(rref(), null);
+    if (serverGame) await requestMove('leave');
+    else if (HOST) await R.set(rref(), null);
     else if (RS.phase === 'lobby') await R.runTransaction(rref('seats'), s => { if (s) Object.keys(s).forEach(k => { if (s[k] && s[k].uid === UID) delete s[k]; }); return s; });
     else if (presIdx != null) await R.set(R.ref(R.db, `rooms/durak/${ROOM}/seats/${presIdx}/connected`), false);
   } catch (e) {}
-  leaveLocal();
+  if (session === RS) leaveLocal();
 }
 const presRef = () => R.ref(R.db, `rooms/durak/${ROOM}/seats/${presIdx}/connected`);
 function armPresence() {
-  if (!ROOM || presIdx == null) return;
-  const r = presRef();
-  onDisconnect(r).set(false).then(() => R.set(r, true)).catch(() => {});
+  if (!ROOM || presIdx == null || RS.leaving || RS.arming) return;
+  const r = presRef(), session = RS;
+  session.arming = true;
+  onDisconnect(r).set(false).then(() => {
+    if (session === RS && !RS.leaving && presIdx != null && RS.seats[presIdx]?.uid === UID) return R.set(r, true);
+  }).catch(() => {}).finally(() => { session.arming = false; });
 }
 function setupPresence() {
-  if (presIdx != null) return;
+  if (presIdx != null) {
+    // Після оновлення сторінки старе onDisconnect може надійти із запізненням.
+    if (online && !RS.leaving && RS.seats[presIdx]?.connected === false) armPresence();
+    return;
+  }
   const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID);
   if (idx == null) return;
   presIdx = idx;
-  unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
+  if (online) armPresence();
 }
 function disarmPresence() {
   if (ROOM && presIdx != null) { try { onDisconnect(presRef()).cancel(); } catch (e) {} }
@@ -904,14 +1167,23 @@ function disarmPresence() {
 }
 function onPhase() {
   const ph = RS.phase;
-  if (ph == null) { if (RS.seen) leaveLocal(); return; }
-  RS.seen = true;
+  if (ph == null) { const leaving = RS.leaving; leaveLocal(); if (!leaving) notice('noRoom'); return; }
+  if (RS.resumeGid && ph !== 'play') {
+    leaveLocal(); notice(ph === 'over' ? 'gameOver' : 'noRoom'); return;
+  }
+  if (ph === 'over' || ph === 'aborted') forgetRoom(ROOM, UID);
+  if (ph !== 'play' && noticeKey !== 'noStorage') notice('');
   if (ph === 'betting') { startedG = false; paying = false; refunding = false; claimed = false; overDone = null; prevBets = {}; G = null; $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
-  if (ph === 'paying') payMine();
-  if (ph === 'aborted') abortMine();
+  if (!serverGame && ph === 'paying') payMine();
+  if (ph === 'aborted') {
+    if (serverGame) { leaveLocal(); return; }
+    abortMine();
+  }
   if (ph === 'play') {
+    rememberRoom();
+    if (!dealer() && RS.state) applyPublic();
     $('room').hidden = true;
-    if (HOST && !startedG) { startedG = true; start(series.seriesActive); }
+    if (dealer() && !startedG) { startedG = true; start(series.seriesActive); }
   }
   uiRoom();
 }
@@ -920,7 +1192,7 @@ function uiRoom() {
   const seats = RS.seats || {}, k = RS.meta.k, ph = RS.phase;
   $('room-code').textContent = m('roomCode', ROOM, k) + ' ' + m('prm', ({ ffa: m('ffa'), '2x2': m('t22'), '3x3': m('t33') })[RS.meta.fmt], m(RS.meta.lv), RS.meta.deck, m(RS.meta.mode === 'transfer' ? 'modeXfer' : 'modeThrow'));
   const ul = $('seats'); ul.innerHTML = '';
-  for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? x.nick + (x.bot ? ' (bot)' : '') : m('free')); ul.appendChild(li); }
+  for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? (x.bot ? m('bot', i) : x.nick) : m('free')); ul.appendChild(li); }
   $('host-ctl').hidden = !(HOST && ph === 'lobby');
   $('betbox').hidden = !(ph === 'betting' || ph === 'paying');
   $('room-msg').textContent = (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
@@ -936,15 +1208,20 @@ function uiBets() {
     const li = document.createElement('li'); li.textContent = m('betNote', x.nick, b.amount | 0, b.confirmed ? m('conf') : m('notConf')); ul.appendChild(li);
   });
   $('pot').textContent = m('pot', pot);
+  if (serverGame) {
+    const locked = !!bets[UID]?.confirmed;
+    $('i-bet').disabled = $('b-bet').disabled = locked;
+    if (locked) $('room-msg').textContent = m('lockedStake');
+  }
   if (RS.phase === 'betting') {
     Object.keys(bets).forEach(u => {
       const p = prevBets[u], b = bets[u];
       if (!p || p.amount !== b.amount || p.confirmed !== b.confirmed) say(m('betNote', b.nickname, b.amount | 0, b.confirmed ? m('conf') : m('notConf')) + ' ' + m('pot', pot));
     });
     prevBets = JSON.parse(JSON.stringify(bets));
-    if (HOST && humans().length && humans().every(x => bets[x.uid] && bets[x.uid].confirmed)) R.set(rref('phase'), 'paying');
+    if (dealer() && humans().length && humans().every(x => bets[x.uid] && bets[x.uid].confirmed)) R.set(rref('phase'), 'paying');
   }
-  if (HOST && RS.phase === 'paying' && humans().length) {
+  if (dealer() && RS.phase === 'paying' && humans().length) {
     if (humans().some(x => bets[x.uid] && bets[x.uid].failed)) R.set(rref('phase'), 'aborted');
     else if (humans().every(x => bets[x.uid] && bets[x.uid].paid)) R.set(rref('phase'), 'play');
   }
@@ -953,6 +1230,10 @@ async function writeBet(confirmed) {
   const a = Math.floor(+$('i-bet').value), bal = balance();
   if (RS.phase !== 'betting') return;
   if (!(a >= 1 && a <= bal)) { say(m('betBad', bal)); return; }
+  if (serverGame) {
+    if (confirmed) await requestMove('bet', { amount: a });
+    return;
+  }
   const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k].uid === UID); if (idx == null) return;
   await R.set(rref('bets/' + UID), { nickname: nick(), team: RS.meta.fmt === 'ffa' ? +idx : +idx % 2, amount: a, confirmed });
 }
@@ -960,8 +1241,9 @@ async function payMine() {
   const b = (RS.bets || {})[UID];
   if (!b || !b.confirmed || b.paid || paying) return;
   paying = true;
+  const betRef = rref('bets/' + UID);
   const ok = await CC.spendGems(b.amount | 0);
-  await R.update(rref('bets/' + UID), ok ? { paid: true } : { failed: true });
+  await R.update(betRef, ok ? { paid: true } : { failed: true });
 }
 async function abortMine() {
   const b = (RS.bets || {})[UID]; say(m('abort'));
@@ -971,23 +1253,26 @@ async function abortMine() {
 }
 async function fillBots() {
   if (!HOST || RS.phase !== 'lobby') return;
+  if (serverGame) return requestMove('fill');
   await R.runTransaction(rref('seats'), s => { s = s || {}; for (let i = 0; i < RS.meta.k; i++) if (!s[i]) s[i] = { bot: true, nick: m('bot', i) }; return s; });
 }
 function toBetting(check) {
   if (!HOST) { say(m('wait')); return; }
   if (check && Object.keys(RS.seats || {}).length < RS.meta.k) { say(m('needSeats')); return; }
+  if (serverGame) return requestMove('open');
   R.update(rref(), { phase: 'betting', bets: null, shares: null, claimed: null, payoutDone: null, state: null, hands: null, actions: null });
 }
-function pub(msg, isStart) {
+function pub(events, isStart) {
   if (!ROOM || !HOST || !G) return;
   const hands = {}; G.p.forEach(p => { if (p.uid) hands[p.uid] = p.hand; });
   R.update(rref(), { hands, state: {
-    names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), fin: G.fin,
+    order: G.order, names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), fin: G.fin,
     trump: G.trump, deckN: G.deck.length, table: G.table.map(x => ({ a: x.a, d: x.d || null, by: x.by })), atk: G.atk, def: G.def, act: G.act,
-    taking: G.taking ? 1 : 0, tk: G.lastTook ? 1 : 0, over: G.over ? 1 : 0, result: G.result || null, msg, start: isStart ? 1 : 0, ver: Date.now() + Math.random(), gid: G.gid,
+    taking: G.taking ? 1 : 0, tk: G.lastTook ? 1 : 0, over: G.over ? 1 : 0, result: G.result || null, events, msg: eventText(events, '', true), start: isStart ? 1 : 0, ver: Date.now() + Math.random(), gid: G.gid,
     timer: tm ? { seat: tm.seat, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } });
 }
 function doAct(a) {
+  if (serverGame && ROOM) return requestMove('move', { action: a, ver: RS.state.ver, gid: G.gid });
   if (ROOM && !HOST) R.set(rref('actions/' + UID), { a: a.a, i: a.i == null ? -1 : a.i, s: a.s == null ? -1 : a.s, n: Date.now() + Math.random() });
   else act(ME, a);
 }
@@ -1000,24 +1285,39 @@ function onActions(all) {
   });
 }
 function applyPublic() {
-  const st = RS.state; if (HOST || !st || !RS.meta) return;
-  const me = Object.keys(RS.seats || {}).find(k => RS.seats[k].uid === UID); ME = me == null ? 0 : +me;
+  const st = RS.state; if (dealer() || !st || !RS.meta || !st.names || !st.trump) return;
+  if (RS.resumeGid) {
+    if (!RS.handReady || !RS.phase) return;
+    if (st.gid !== RS.resumeGid || st.over) { leaveLocal(); notice('gameOver'); return; }
+  }
+  const me = Object.keys(RS.seats || {}).find(k => RS.seats[k].uid === UID);
+  if (me == null) return;
+  ME = +me;
   cur = { fmt: RS.meta.fmt, lv: RS.meta.lv, mode: RS.meta.mode || 'throw' };
-  G = { p: st.names.map((nm, i) => ({ id: i, name: nm, team: cur.fmt === 'ffa' ? i : i % 2, bot: !!st.bots[i], out: !!st.out[i], hand: i === ME ? MYHAND : new Array(st.cnt[i]).fill(0) })),
+  G = { order: publicOrder(st.order, st.names.length), p: st.names.map((nm, i) => ({ id: i, name: nm, team: cur.fmt === 'ffa' ? i : i % 2, bot: !!st.bots[i], out: !!st.out[i], count: st.cnt[i], hand: i === ME ? MYHAND : new Array(st.cnt[i]).fill(0) })),
     deck: new Array(st.deckN || 0).fill(0), trump: st.trump, tSuit: st.trump.suit, table: (st.table || []).map(x => ({ a: x.a, d: x.d || null, by: x.by })),
     atk: st.atk, def: st.def, act: st.act, taking: !!st.taking, lastTook: !!st.tk, over: !!st.over, fin: st.fin || [], notes: [], result: st.result || null, gid: st.gid };
   $('setup').hidden = true; $('room').hidden = true; $('game').hidden = false;
-  render(st.msg);
-  if (st.ver !== lastVer) { lastVer = st.ver; if (st.start) CC.greet('Дурак'); say(st.msg, !!st.start); }
+  const version = st.gid + ':' + st.ver;
+  if (version !== lastVer && noticeKey === 'rejoined') notice('');
+  showEvents(st.events, !!st.start, version !== lastVer, st.msg);
+  lastVer = version;
+  if (RS.resumeGid) {
+    RS.resumeGid = null;
+    if (noticeKey !== 'noStorage') notice('rejoined');
+    $('game').focus();
+    if (RS.shares) claim();
+  }
   const tt = st.timer;
   if (tt && !G.over) {
-    if (!tm || tm.key !== tt.id) { tm = { seat: tt.seat, key: tt.id, until: Date.now() + tt.left }; runTick(); if (G.p[tt.seat]) say(m('tmrStart', G.p[tt.seat].name, 60), true); }
+    if (!tm || tm.key !== tt.id) { tm = { seat: tt.seat, key: tt.id, until: tt.until || Date.now() + tt.left }; runTick(); if (G.p[tt.seat]) say(m('tmrStart', playerName(G.p[tt.seat]), 60), true); }
     showTimer();
   } else if (tm) stopTimer(false);
   if (G.over && G.result && overDone !== st.gid) {
     overDone = st.gid;
-    const me2 = G.p[ME], r = G.result, res = r.draw ? 'draw' : (cur.fmt === 'ffa' ? (me2.out ? 'win' : 'lose') : (me2.team === r.wt ? 'win' : 'lose'));
-    $('end').hidden = false; $('b-again').hidden = true; endSound(res); reward(res);
+    const res = myResult();
+    $('end').hidden = false; $('b-again').hidden = !HOST; endSound(res);
+    if (!serverGame) reward(res);
   }
 }
 async function settleOnline() {
@@ -1033,19 +1333,21 @@ async function settleOnline() {
 }
 async function claim() {
   const sh = RS.shares || {}, b = (RS.bets || {})[UID];
-  if (claimed || !b || !b.paid || !Object.keys(sh).length) return;
+  if (RS.resumeGid || claimed || !b || !b.paid || !Object.keys(sh).length) return;
   claimed = true;
-  const amt = sh[UID] | 0; addNet(amt - (b.amount | 0));
+  const amt = sh[UID] | 0, uid = UID;
+  const t = await R.runTransaction(rref('claimed/' + UID), v => v ? undefined : true).catch(() => null);
+  if (!t) { claimed = false; notice('roomRetry'); return; }
+  if (!t.committed || CC.auth.currentUser?.uid !== uid) return;
+  addNet(amt - (b.amount | 0));
   if (!amt) { say(m('payLose'), true); return; }
-  const t = await R.runTransaction(rref('claimed/' + UID), v => v ? undefined : true);
-  if (!t.committed) return;
   await CC.addGems(amt);
   say((RS.state && RS.state.result && RS.state.result.draw) ? m('payBack', amt) : m('payWin', amt), true);
 }
-$('b-create').onclick = createRoom; $('b-join').onclick = joinRoom; $('b-leave').onclick = leaveRoom;
+$('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom(); $('b-leave').onclick = leaveRoom;
 $('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
 $('b-bet').onclick = () => writeBet(true); $('i-bet').onchange = () => writeBet(false);
-if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid) { statsUid = uid; loadStats(); } if (ROOM) uiRoom(); });
+if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (serverGame || statsUid !== uid) { statsUid = uid; loadStats(); } if (ROOM) uiRoom(); });
 // ---------- швидкі фрази: бабли, емоційна озвучка, відповіді ботів ----------
 const PH = [[0.85, 0.92], [1.25, 1.08], [1.15, 1.05], [0.9, 0.82], [1.18, 1.12], [1.22, 1.0], [0.8, 0.88], [1.05, 1.1], [0.92, 0.95], [1.12, 1.0]].map(([p, r], i) => ({ id: i + 1, p, r }));
 const phText = id => m('p' + id);
@@ -1064,7 +1366,7 @@ function drawBubbles() {
   Array.from(document.querySelectorAll('.bub')).forEach(x => x.remove());
   Object.keys(BUB).forEach(k => {
     if (BUB[k].until < Date.now()) { delete BUB[k]; return; }
-    const host = +k === ME ? $('me-tag') : document.querySelector(`#opps [data-seat="${k}"]`); if (!host) return;
+    const host = document.querySelector(`#opps [data-seat="${k}"]`); if (!host) return;
     const b = document.createElement('div'); b.className = 'bub'; b.setAttribute('aria-hidden', 'true'); b.textContent = BUB[k].text; host.appendChild(b);
   });
 }
@@ -1122,7 +1424,7 @@ function updateChatBtn() {
 }
 function renderChat() {
   const log = $('chat-log'); log.innerHTML = '';
-  CHAT.slice(-40).forEach(x => { const li = document.createElement('li'); li.textContent = `${x.nickname}: ${x.q ? phText(x.q) : x.text}`; log.appendChild(li); });
+  CHAT.slice(-40).forEach(x => { const li = document.createElement('li'); li.textContent = `${x.bot ? m('bot', x.seat) : x.nickname}: ${x.q ? phText(x.q) : x.text}`; log.appendChild(li); });
   log.scrollTop = log.scrollHeight;
 }
 function onChat(v) {
@@ -1133,7 +1435,7 @@ function onChat(v) {
 function handleMsg(x) {
   const mine = x.uid && x.uid === UID;
   if (!mine && $('chat-panel').hidden) { unread++; updateChatBtn(); }
-  if (x.q) { if (PH[x.q - 1]) { showPhrase(+x.seat, x.q, !!x.bot); if (HOST && !x.bot) botReply(+x.seat, x.q); } return; }
+  if (x.q) { if (PH[x.q - 1]) { showPhrase(+x.seat, x.q, !!x.bot); if (dealer() && !x.bot) botReply(+x.seat, x.q); } return; }
   if (mine) return;
   sfx('chat'); say(`${x.nickname}. ${x.text}`, true);
 }
@@ -1155,7 +1457,7 @@ function loadStats() {
 }
 async function saveStats() {
   try { localStorage.setItem(SK(), JSON.stringify(ST)); } catch (e) {}
-  if (CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/durakStats'), ST); } catch (e) {} }
+  if (!serverGame && CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/durakStats'), ST); } catch (e) {} }
 }
 function addResult(mode, res, gems, net) {
   const s = ST[mode]; s.played++;
@@ -1187,6 +1489,37 @@ $('b-xfer').onclick = () => { if (selI === null) return; const i = selI; selI = 
 statsUid = CC.user ? CC.user.uid : 'guest'; loadStats();
 
 applyLang();
+$('back').addEventListener('click', e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  if ((G && !G.over) || RS.phase === 'play') {
+    const key = !ROOM ? 'exitSolo' : dealer() ? 'exitHost' : 'exitGuest';
+    if (!window.confirm(m(key))) { e.preventDefault(); $('back').focus(); }
+  }
+});
+
+// Перший виклик спостерігача надходить після відновлення сесії Firebase Auth.
+CC.auth.onAuthStateChanged(user => {
+  generation++;
+  signedIn = user?.uid || '';
+  if (serverGame) watchReceipts(signedIn);
+  if (ROOM && UID !== signedIn) leaveLocal(true);
+  if (!signedIn) notice('');
+  if (!signedIn) { statsUid = 'guest'; loadStats(); }
+  restoreRoom();
+});
+R.onValue(R.ref(R.db, '.info/connected'), snap => {
+  online = snap.val() === true;
+  if (online) { if (ROOM) armPresence(); else restoreRoom(); }
+});
+window.addEventListener('pagehide', () => {
+  suspended = true; generation++; clearTimeout(retryTimer);
+  if (ROOM && !dealer() && (RS.phase === 'play' || RS.resumeGid)) leaveLocal(true);
+});
+window.addEventListener('pageshow', e => {
+  if (!e.persisted) return;
+  suspended = false;
+  restoreRoom();
+});
 </script>
 </body>
 </html>

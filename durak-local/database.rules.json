@@ -1,0 +1,62 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "receipts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$gid": {
+          "seen": {
+            ".write": "auth != null && auth.uid === $uid && data.parent().exists() && newData.val() === true"
+          }
+        }
+      }
+    },
+    "rooms": {
+      "durak": {
+        "$code": {
+          "host": {
+            ".read": "auth != null"
+          },
+          "phase": {
+            ".read": "auth != null"
+          },
+          "meta": {
+            ".read": "auth != null"
+          },
+          "seats": {
+            ".read": "auth != null",
+            "$i": {
+              "connected": {
+                ".write": "auth != null && data.parent().child(\"uid\").val() === auth.uid && newData.isBoolean()"
+              }
+            }
+          },
+          "state": {
+            ".read": "auth != null"
+          },
+          "gid": {
+            ".read": "auth != null"
+          },
+          "bets": {
+            ".read": "auth != null"
+          },
+          "chat": {
+            ".read": "auth != null",
+            "$id": {
+              ".write": "auth != null && !data.exists() && newData.child(\"uid\").val() === auth.uid && newData.child(\"text\").isString() && newData.child(\"text\").val().length <= 200 && !newData.child(\"bot\").exists() && root.child(\"rooms/durak\").child($code).child(\"seats\").child(newData.child(\"seat\").val() + \"\").child(\"uid\").val() === auth.uid"
+            }
+          },
+          "hands": {
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid"
+            }
+          }
+        }
+      }
+    }
+  }
+}

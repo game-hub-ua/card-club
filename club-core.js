@@ -18,11 +18,13 @@ if (isLocal) {
   document.body.prepend(notice);
 }
 
+// Isolated Durak test server. Never use production or the shared emulator as fallback.
+const durakLab = location.origin === 'http://127.0.0.1:18080';
 const firebaseConfig = isLocal ? {
   apiKey: 'demo-game-club',
   authDomain: 'demo-game-club.firebaseapp.com',
   projectId: 'demo-game-club',
-  databaseURL: 'http://127.0.0.1:9000?ns=demo-game-club-default-rtdb'
+  databaseURL: 'http://127.0.0.1:' + (durakLab ? 19042 : 9000) + '?ns=demo-game-club-default-rtdb'
 } : {
   apiKey: "AIzaSyCiZ5a69IJl7x-joISiPQhHT2ugalF4tE0",
   authDomain: "card-club-81276.firebaseapp.com",
@@ -34,9 +36,9 @@ const firebaseConfig = isLocal ? {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-if (isLocal) connectAuthEmulator(auth, 'http://127.0.0.1:9099');
+if (isLocal) connectAuthEmulator(auth, durakLab ? 'http://127.0.0.1:19099' : 'http://127.0.0.1:9099');
 const db = getDatabase(app);
-if (isLocal) connectDatabaseEmulator(db, '127.0.0.1', 9000);
+if (isLocal) connectDatabaseEmulator(db, '127.0.0.1', durakLab ? 19042 : 9000);
 auth.languageCode = 'uk';
 
 const C = { user: null, profile: null, DAILY: [5, 10, 10, 15, 20, 30, 50], PROMO_LIMIT: 3 };
@@ -161,6 +163,7 @@ C.voiceInfo = () => {
 };
 C.testVoice = () => { if (S.voice === 'off') return false; C.say(T('vTest')); return true; };
 
+let narrationVersion = 0;
 let live = null, vQ = [], vBusy = false, greetUntil = 0, srT = null;
 function ensureLive() {
   if (live) return live;
@@ -177,7 +180,8 @@ function pickVoice(g) {
   const hit = pool.find(v => g === 'f' ? F.test(v.name) : (!F.test(v.name) && M.test(v.name)));
   return { v: hit || pool[0] || null, shift: !hit };
 }
-function vNext() {
+function vNext(version) {
+  if (version !== narrationVersion) return;
   const t = vQ.shift(); if (!t) { vBusy = false; return; }
   vBusy = true;
   try {
@@ -185,19 +189,31 @@ function vNext() {
     u.lang = VOICE_LANG[C.getLang()]; u.rate = 1.05; u.volume = Math.max(0, Math.min(1, (S.vol == null ? 80 : S.vol) / 100));
     if (p.v) { u.voice = p.v; u.lang = p.v.lang; }
     if (p.shift) u.pitch = g === 'f' ? 1.25 : 0.7;
-    u.onend = u.onerror = vNext; speechSynthesis.speak(u);
+    u.onend = u.onerror = () => vNext(version); speechSynthesis.speak(u);
   } catch (e) { vBusy = false; }
 }
 // Повідомлення читається скрінрідером через aria-live="polite" із паузою 400 мс, а диктор (TTS) починає ще пізніше.
-C.say = (t, queued) => {
+C.say = (t, queued, greeting = false) => {
   if (!t) return;
   if (!queued) C.lastPhrase = t;
   const el = ensureLive();
   if (!queued) { el.textContent = ''; clearTimeout(srT); srT = setTimeout(() => { el.textContent = t; }, 400); }
   if (S.voice === 'off' || !('speechSynthesis' in window)) return;
   if (!queued && Date.now() > greetUntil) { vQ = []; speechSynthesis.cancel(); vBusy = false; }
+  if (greeting) greetUntil = Date.now() + 9000;
   vQ.push(t);
-  if (!vBusy) { vBusy = true; setTimeout(vNext, 900); }
+  if (!vBusy) {
+    vBusy = true;
+    const version = narrationVersion;
+    setTimeout(() => vNext(version), 900);
+  }
+};
+// При зміні мови не читаємо стару чергу новим голосом.
+C.clearNarration = () => {
+  narrationVersion++;
+  clearTimeout(srT);
+  vQ = []; vBusy = false; greetUntil = 0;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
 };
 const GREET = { uk: 'Раді вас вітати у грі {0}! Хочу побажати удачі!', en: 'Welcome to the game {0}! Good luck!', ru: 'Рады приветствовать вас в игре {0}! Желаю удачи!', de: 'Willkommen im Spiel {0}! Viel Glück!' };
 C.greet = game => { if (S.voice === 'off') return; C.say(GREET[C.getLang()].replace('{0}', game)); greetUntil = Date.now() + 9000; };
@@ -382,6 +398,11 @@ C.logout = async () => { try { await signOut(auth); return ok(['logoutOk']); } c
 onAuthStateChanged(auth, async user => {
   C.user = user; themeAuthChanged(user);
   if (user) {
+    if (durakLab) {
+      try { await C.durakCommand({ op: 'profile' }); } catch (e) { C.say(errMsg(e)); }
+      if (auth.currentUser?.uid !== user.uid) return;
+      watch(user.uid); emit('auth', user); return;
+    }
     try { await ensureProfile(user); await applyGoogleNick(user); } catch (e) { C.say(errMsg(e)); }
     watch(user.uid); ensurePromos();
   } else { if (unwatch) unwatch(); unwatch = null; C.profile = null; }
@@ -682,4 +703,13 @@ function initTheme() {
 
 applyColor(S.color); initTheme();
 C.auth = auth; C.db = db;
+if (durakLab) C.durakCommand = async input => {
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch('/command', {
+    method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(input)
+  });
+  if (!response.ok) throw Error('Local referee: ' + response.status);
+  return response.json();
+};
 window.ClubCore = C;
