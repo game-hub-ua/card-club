@@ -688,9 +688,36 @@ C.getTheme = () => C.isThemeOwned(S.theme) ? S.theme : 'system';
 C.getPreview = () => previewId;
 const prefersDark = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
 C.resolveTheme = id => id === 'system' ? (prefersDark() ? 'dark' : 'light') : id;
+let favicon;
+function updateFavicon(theme) {
+  const { acc, bgd, txt } = C.PALETTES[theme];
+  // A dark edge keeps the light theme's accent legible at 16 pixels.
+  const outline = theme === 'light' ? `<use href="#mark" stroke="${txt}" stroke-width="3"/>` : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <rect width="16" height="16" rx="3" fill="${bgd}"/>
+  <defs><path id="mark" d="M5 5 2 8l3 3m4.5-7-3 8M11 5l3 3-3 3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></defs>
+  ${outline}<use href="#mark" stroke="${acc}" stroke-width="1.75"/>
+</svg>`;
+  const href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  if (!favicon) {
+    favicon = document.createElement('link');
+    favicon.rel = 'icon';
+    favicon.type = 'image/svg+xml';
+    favicon.sizes = 'any';
+    favicon.href = href;
+    document.head.appendChild(favicon);
+  } else if (favicon.href !== href) {
+    favicon.href = href;
+  }
+}
 function applyTheme() {
   const pref = previewId || C.getTheme(), res = C.resolveTheme(pref), r = document.documentElement;
   r.setAttribute('data-theme', res); r.setAttribute('data-theme-pref', pref); r.style.colorScheme = res === 'light' ? 'light' : 'dark';
+  let hasAccount = !!auth.currentUser;
+  if (!authReady && !hasAccount) {
+    try { hasAccount = !!localStorage.getItem(UID_KEY); } catch (e) {}
+  }
+  updateFavicon(previewId || hasAccount ? res : C.resolveTheme('system'));
   emit('theme', { pref, resolved: res, preview: !!previewId });
 }
 C.setTheme = id => {
@@ -733,7 +760,10 @@ function initTheme() {
   st.textContent = Object.entries(C.PALETTES).map(([id, p]) => `:root[data-theme="${id}"]{${Object.entries(names).map(([k, v]) => `${v}:${p[k]}`).join(';')}}`).join('\n');
   document.head.appendChild(st);
   if (window.matchMedia) {
-    const mq = matchMedia('(prefers-color-scheme: dark)'), on = () => { if ((previewId || C.getTheme()) === 'system') applyTheme(); };
+    const mq = matchMedia('(prefers-color-scheme: dark)'), on = () => {
+      if ((previewId || C.getTheme()) === 'system') applyTheme();
+      else if (!previewId && !auth.currentUser) updateFavicon(C.resolveTheme('system'));
+    };
     if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
   }
   applyTheme();
