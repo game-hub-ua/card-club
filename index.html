@@ -118,6 +118,12 @@
   /* довідка */
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.68); display:grid; place-items:center; z-index:60; padding:16px; }
   .modal > div { background:var(--panel); border:2px solid var(--acc); border-radius:16px; padding:18px; width:min(560px,100%); max-height:90vh; overflow:auto; }
+  #voice-choice { background:var(--panel); color:var(--txt); border:2px solid var(--acc); border-radius:16px; padding:18px; width:min(560px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; }
+  #voice-choice::backdrop { background:rgba(0,0,0,.68); }
+  #voice-choice h2 { margin-top:0; }
+  #voice-choice .row { align-items:stretch; }
+  #voice-choice .btn { flex:1 1 210px; min-height:44px; white-space:normal; }
+  #voice-choice .btn svg { flex:none; }
   .keys { display:grid; grid-template-columns:auto 1fr; gap:8px 14px; margin:10px 0; } .keys dt { font-weight:800; white-space:nowrap; } .keys dd { margin:0; }
   /* підвал */
   .foot { border-top:1px solid var(--card-bd); background:var(--nav); } .foot-in { max-width:1180px; margin:0 auto; padding:16px; display:flex; flex-wrap:wrap; gap:12px 24px; justify-content:space-between; align-items:center; color:var(--mut); font-size:14px; }
@@ -294,7 +300,7 @@
         <section class="card sec2" id="sec-voice" aria-labelledby="h-voice">
           <h2 id="h-voice" tabindex="-1" data-k="hVoice"></h2>
           <div class="cols">
-            <div><label for="s-voice" data-k="lVoice"></label><select id="s-voice"><option value="f" data-k="vF"></option><option value="m" data-k="vM"></option><option value="off" data-k="vOff"></option></select></div>
+            <div><label for="s-voice" data-k="lVoice"></label><select id="s-voice"><option value="" disabled data-k="voiceChoiceSelect"></option><option value="f" data-k="vF"></option><option value="m" data-k="vM"></option><option value="off" data-k="vOff"></option></select></div>
             <div><label for="s-vol"><span data-k="vVol"></span>: <output id="s-vol-o"></output></label><input type="range" id="s-vol" min="0" max="100" step="5"></div>
             <div><span class="sub" id="sfx-l" data-k="vSfx"></span><div class="row"><button type="button" class="sw" id="sw-sfx" role="switch" aria-checked="true" aria-labelledby="sfx-l"></button></div></div>
             <div><span class="sub" id="mus-l" data-k="vMusic"></span><div class="row"><button type="button" class="sw" id="sw-music" role="switch" aria-checked="true" aria-labelledby="mus-l"></button></div></div>
@@ -350,6 +356,26 @@
   <button type="button" id="pv-back" class="btn sec sm" data-k="pvBack"></button>
 </div>
 
+<dialog id="voice-choice" aria-labelledby="voice-choice-title" aria-describedby="voice-choice-description voice-choice-note">
+  <h2 id="voice-choice-title" tabindex="-1" autofocus data-k="voiceChoiceTitle"></h2>
+  <p id="voice-choice-description" data-k="voiceChoiceDescription"></p>
+  <div class="row">
+    <button id="voice-enable" type="button" class="btn sec">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+      </svg>
+      <span data-k="voiceChoiceEnable"></span>
+    </button>
+    <button id="voice-disable" type="button" class="btn sec">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+        <path d="m3 3 18 18"/>
+      </svg>
+      <span data-k="voiceChoiceDisable"></span>
+    </button>
+  </div>
+  <p id="voice-choice-note" class="sub" data-k="voiceChoiceNote"></p>
+</dialog>
 <div id="help" class="modal" hidden>
   <div role="dialog" aria-modal="true" aria-labelledby="help-h">
     <h2 id="help-h" tabindex="-1" data-k="hHelp"></h2>
@@ -415,6 +441,11 @@ const CATS = ['card', 'board', 'eco', 'party'], CAT_KEY = { card: 'cCard', board
 const X = {
   uk: {
     skip: `До основного вмісту`, logo: `ІГРОВИЙ КЛУБ`, nHome: `Головна`, nGames: `Ігри`, nShop: `Магазин`, nSet: `Налаштування`, navAria: `Головне меню`, bHelp: `Довідка`, login: `Увійти`, mOut: `Вийти`, meMenuAria: `Меню профілю`, loading: `Завантаження…`,
+    voiceChoiceTitle: `Вбудований диктор`,
+    voiceChoiceSelect: `Оберіть голос диктора`,
+    voiceChoiceDescription: `Вбудований диктор Game Club озвучує ігрові події та сповіщення. Якщо ви користуєтеся VoiceOver, NVDA, JAWS, TalkBack або іншим екранним диктором, радимо вимкнути вбудований диктор сайту, щоб уникнути накладання мовлення.`,
+    voiceChoiceEnable: `Увімкнути диктор`, voiceChoiceDisable: `Вимкнути диктор`,
+    voiceChoiceNote: `Змінити свій вибір можна в розділі «Налаштування → Голос диктора та звук».`,
     go_home: `Головна. Профіль і статистика.`, go_games: `Ігри. Каталог ігор.`, go_shop: `Магазин тем оформлення.`, go_settings: `Налаштування.`,
     copy: `© Ігровий клуб {0}. Усі права захищено.`, fnavAria: `Розділи сайту`, langAria: `Мова інтерфейсу`, lvl: `LVL {0}`, close: `Закрити`,
     hAuth: `Вхід і реєстрація`, tLogin: `Вхід`, tReg: `Реєстрація`, lNick: `Нікнейм (2–12 символів)`, lIdLogin: `Нікнейм, пошта або телефон`, lIdReg: `Пошта або телефон (необовʼязково)`, lPw: `Пароль (мінімум 6 символів)`, bLogin: `Увійти`, bReg: `Зареєструватися`, lCode: `Код із SMS`, bCode: `Підтвердити код`,
@@ -441,6 +472,11 @@ const X = {
   },
   en: {
     skip: `Skip to main content`, logo: `GAME CLUB`, nHome: `Home`, nGames: `Games`, nShop: `Shop`, nSet: `Settings`, navAria: `Main menu`, bHelp: `Help`, login: `Sign in`, mOut: `Sign out`, meMenuAria: `Profile menu`, loading: `Loading…`,
+    voiceChoiceTitle: `Built-in narrator`,
+    voiceChoiceSelect: `Choose a narrator voice`,
+    voiceChoiceDescription: `The Game Club built-in narrator reads game events and notifications aloud. If you use VoiceOver, NVDA, JAWS, TalkBack, or another screen reader, we recommend turning off the site’s built-in narrator to avoid overlapping speech.`,
+    voiceChoiceEnable: `Turn on narrator`, voiceChoiceDisable: `Turn off narrator`,
+    voiceChoiceNote: `You can change your choice in “Settings → Narrator voice and sound”.`,
     go_home: `Home. Profile and statistics.`, go_games: `Games. Game catalog.`, go_shop: `Theme shop.`, go_settings: `Settings.`,
     copy: `© Game Club {0}. All rights reserved.`, fnavAria: `Site sections`, langAria: `Interface language`, lvl: `LVL {0}`, close: `Close`,
     hAuth: `Sign in and register`, tLogin: `Sign in`, tReg: `Register`, lNick: `Nickname (2–12 characters)`, lIdLogin: `Nickname, email or phone`, lIdReg: `Email or phone (optional)`, lPw: `Password (at least 6 characters)`, bLogin: `Sign in`, bReg: `Register`, lCode: `SMS code`, bCode: `Confirm code`,
@@ -467,6 +503,11 @@ const X = {
   },
   ru: {
     skip: `К основному содержимому`, logo: `ИГРОВОЙ КЛУБ`, nHome: `Главная`, nGames: `Игры`, nShop: `Магазин`, nSet: `Настройки`, navAria: `Главное меню`, bHelp: `Справка`, login: `Войти`, mOut: `Выйти`, meMenuAria: `Меню профиля`, loading: `Загрузка…`,
+    voiceChoiceTitle: `Встроенный диктор`,
+    voiceChoiceSelect: `Выберите голос диктора`,
+    voiceChoiceDescription: `Встроенный диктор Game Club озвучивает игровые события и уведомления. Если вы пользуетесь VoiceOver, NVDA, JAWS, TalkBack или другим экранным диктором, рекомендуем отключить встроенный диктор сайта, чтобы избежать наложения речи.`,
+    voiceChoiceEnable: `Включить диктор`, voiceChoiceDisable: `Отключить диктор`,
+    voiceChoiceNote: `Изменить свой выбор можно в разделе «Настройки → Голос диктора и звук».`,
     go_home: `Главная. Профиль и статистика.`, go_games: `Игры. Каталог игр.`, go_shop: `Магазин тем оформления.`, go_settings: `Настройки.`,
     copy: `© Игровой клуб {0}. Все права защищены.`, fnavAria: `Разделы сайта`, langAria: `Язык интерфейса`, lvl: `LVL {0}`, close: `Закрыть`,
     hAuth: `Вход и регистрация`, tLogin: `Вход`, tReg: `Регистрация`, lNick: `Никнейм (2–12 символов)`, lIdLogin: `Никнейм, почта или телефон`, lIdReg: `Почта или телефон (необязательно)`, lPw: `Пароль (минимум 6 символов)`, bLogin: `Войти`, bReg: `Зарегистрироваться`, lCode: `Код из SMS`, bCode: `Подтвердить код`,
@@ -493,6 +534,11 @@ const X = {
   },
   de: {
     skip: `Zum Hauptinhalt`, logo: `SPIELCLUB`, nHome: `Start`, nGames: `Spiele`, nShop: `Shop`, nSet: `Einstellungen`, navAria: `Hauptmenü`, bHelp: `Hilfe`, login: `Anmelden`, mOut: `Abmelden`, meMenuAria: `Profilmenü`, loading: `Wird geladen…`,
+    voiceChoiceTitle: `Integrierter Sprecher`,
+    voiceChoiceSelect: `Sprecherstimme auswählen`,
+    voiceChoiceDescription: `Der integrierte Sprecher von Game Club liest Spielereignisse und Benachrichtigungen vor. Wenn du VoiceOver, NVDA, JAWS, TalkBack oder einen anderen Screenreader verwendest, empfehlen wir, den integrierten Sprecher der Website auszuschalten, damit sich die Sprachausgaben nicht überlagern.`,
+    voiceChoiceEnable: `Sprecher einschalten`, voiceChoiceDisable: `Sprecher ausschalten`,
+    voiceChoiceNote: `Du kannst deine Auswahl unter „Einstellungen → Sprecherstimme und Ton“ ändern.`,
     go_home: `Start. Profil und Statistik.`, go_games: `Spiele. Spielekatalog.`, go_shop: `Themen-Shop.`, go_settings: `Einstellungen.`,
     copy: `© Spielclub {0}. Alle Rechte vorbehalten.`, fnavAria: `Seitenbereiche`, langAria: `Oberflächensprache`, lvl: `LVL {0}`, close: `Schließen`,
     hAuth: `Anmeldung und Registrierung`, tLogin: `Anmelden`, tReg: `Registrieren`, lNick: `Spitzname (2–12 Zeichen)`, lIdLogin: `Spitzname, E-Mail oder Telefon`, lIdReg: `E-Mail oder Telefon (optional)`, lPw: `Passwort (mindestens 6 Zeichen)`, bLogin: `Anmelden`, bReg: `Registrieren`, lCode: `SMS-Code`, bCode: `Code bestätigen`,
@@ -816,7 +862,8 @@ function renderSettings(full) {
   if (full) resetStaged();
   paintAv($('s-av'), nick || '?', C.getAvatar()); $('s-lvl').textContent = u && p ? m('lvl', C.levelInfo(p).level) : ''; $('s-nickmini').textContent = nick; $('s-mailmini').textContent = (p && p.contact) || '';
   $('b-slogout').parentElement.hidden = !u; $('s-guest').hidden = !!u; $('s-profbody').hidden = !u;
-  $('s-voice').value = s.voice; $('s-vol').value = s.vol; $('s-vol-o').textContent = s.vol + '%'; $('s-mvol').value = s.musicVol; $('s-mvol-o').textContent = s.musicVol + '%';
+  $('s-voice').value = s.voicePreferenceConfirmed ? s.voice : ''; $('s-voice').disabled = !C.voiceSettingsReady();
+  $('s-vol').value = s.vol; $('s-vol-o').textContent = s.vol + '%'; $('s-mvol').value = s.musicVol; $('s-mvol-o').textContent = s.musicVol + '%';
   $('sw-sfx').setAttribute('aria-checked', String(s.sfx !== false)); $('sw-music').setAttribute('aria-checked', String(s.music !== false));
   $('s-colors').innerHTML = COLORS.map(([hx, k]) => `<button type="button" class="dot" style="background:${hx}" data-col="${hx}" aria-pressed="${s.color === hx}" aria-label="${esc(m(k))}"></button>`).join('');
   if (/^#[0-9a-f]{6}$/i.test(s.color || '')) $('s-color').value = s.color;
@@ -883,13 +930,14 @@ let helpBack = null;
 const HELP = [['1', 'hkHome'], ['2', 'hkGames'], ['3', 'hkShop'], ['4', 'hkSet'], ['G', 'hkG'], ['X', 'hkX'], ['F  /', 'hkF'], ['D', 'hkD'], ['P', 'hkP'], ['R', 'hkR'], ['H', 'hkH'], ['← →', 'hkArr'], ['Esc', 'hkEsc']];
 function buildHelp() { $('help-keys').innerHTML = HELP.map(([k, t]) => `<dt><kbd class="kb">${esc(k)}</kbd></dt><dd>${esc(m(t))}</dd>`).join(''); }
 function openHelp() { helpBack = document.activeElement; $('help').hidden = false; $('help-h').focus(); }
-function closeHelp() { $('help').hidden = true; if (helpBack && helpBack.focus) helpBack.focus(); }
+function closeHelp() { $('help').hidden = true; if (helpBack && helpBack.focus) helpBack.focus(); syncVoiceChoice(); }
 $('b-help').onclick = () => { if (modalOpen()) closeHelp(); else openHelp(); };
 $('help-x').onclick = closeHelp;
 $('help').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); $('help-x').focus(); } });
 $('help').addEventListener('click', e => { if (e.target === $('help')) closeHelp(); });
 $('skip').onclick = () => $('main').focus();
 document.addEventListener('keydown', e => {
+  if (voiceChoice.open) return;
   if (e.code === 'Escape') {
     if (modalOpen()) { e.preventDefault(); closeHelp(); } else if (!$('me-menu').hidden) { e.preventDefault(); closeMenu(true); } else if (!rp.hidden) { e.preventDefault(); setReset(false, true); }
     return;
@@ -926,13 +974,48 @@ function applyLang() {
 }
 qa('.flang [data-lang]').forEach(b => b.addEventListener('click', () => C.setLang(b.dataset.lang)));
 C.on('lang', applyLang);
-C.on('profile', renderAll); C.on('avatar', renderAll); C.on('theme', renderAll);
+const voiceChoice = $('voice-choice');
+const deferredVoiceChoice = new Set();
+const voiceOwner = () => C.user?.uid ?? null;
+let voiceFocusBack;
+function closeVoiceChoice() {
+  voiceChoice.close();
+  const target = voiceFocusBack?.isConnected && !voiceFocusBack.closest('[hidden]') && voiceFocusBack !== document.body
+    ? voiceFocusBack : $('h-' + curView());
+  target?.focus();
+}
+function syncVoiceChoice() {
+  const ready = routed && C.voiceSettingsReady();
+  const show = ready && !C.settings().voicePreferenceConfirmed && !deferredVoiceChoice.has(voiceOwner());
+  if (show && !voiceChoice.open && !modalOpen()) {
+    voiceFocusBack = document.activeElement;
+    voiceChoice.showModal();
+  } else if (!show && voiceChoice.open) {
+    closeVoiceChoice();
+  }
+}
+$('voice-enable').onclick = () => C.setVoice(C.settings().voice === 'm' ? 'm' : 'f');
+$('voice-disable').onclick = () => C.setVoice('off');
+voiceChoice.addEventListener('cancel', e => {
+  e.preventDefault();
+  deferredVoiceChoice.add(voiceOwner());
+  closeVoiceChoice();
+});
+voiceChoice.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const first = $('voice-enable'), last = $('voice-disable');
+  if (e.shiftKey && document.activeElement !== last) { e.preventDefault(); last.focus(); }
+  if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+C.on('voice', () => { if (curView() === 'settings') renderSettings(); syncVoiceChoice(); });
+C.on('profile', () => { renderAll(); syncVoiceChoice(); });
+C.on('avatar', renderAll); C.on('theme', renderAll);
 window.addEventListener('online', renderAll); window.addEventListener('offline', renderAll);
 let routed = false;
 function boot() {
   authSeen = true;
   if (!routed) { routed = true; if (!VIEWS.includes(location.hash.slice(1))) history.replaceState(null, '', '#home'); show(curView(), false); } else renderAll();
-  renderTop();
+  renderTop(); syncVoiceChoice();
 }
 C.on('auth', boot);
 setTimeout(() => { if (!authSeen) boot(); }, 4000);

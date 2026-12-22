@@ -1356,7 +1356,8 @@ const phText = id => m('p' + id);
 const VL = { uk: 'uk-UA', en: 'en-US', ru: 'ru-RU', de: 'de-DE' };
 function speakEmo(text, pitch, rate, botSeat) {
   try {
-    const s = CC.settings(); if (s.voice === 'off' || !('speechSynthesis' in window)) return;
+    if (!CC.canSpeak()) return;
+    const s = CC.settings();
     const u = new SpeechSynthesisUtterance(clean(text)), shift = botSeat >= 0 ? (botSeat % 2 ? 0.22 : -0.18) : 0;
     u.lang = VL[CC.getLang()]; u.pitch = Math.max(0.1, Math.min(2, pitch + shift)); u.rate = rate; u.volume = Math.max(0, Math.min(1, (s.vol == null ? 80 : s.vol) / 100));
     const vi = CC.voiceInfo(), v = vi && vi.name ? speechSynthesis.getVoices().find(x => x.name === vi.name) : null; if (v) u.voice = v;

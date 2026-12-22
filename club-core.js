@@ -121,11 +121,28 @@ const ok = (m, extra) => { const message = Array.isArray(m) ? T(...m) : m; C.say
 const fail = m => { const message = Array.isArray(m) ? T(...m) : m; C.say(message); return { ok: false, message, code: Array.isArray(m) ? m[0] : '' }; };
 
 // ---------- спільні налаштування, колір столу, диктор ----------
-let S = { voice: 'f', color: '', theme: 'system', vol: 80, sfx: true, music: true, musicVol: 60 };
-try { Object.assign(S, JSON.parse(localStorage.getItem('club_settings') || '{}')); } catch (e) {}
-function saveSettings() {
-  try { localStorage.setItem('club_settings', JSON.stringify(S)); } catch (e) {}
-  if (auth.currentUser) update(ref(db, 'users/' + auth.currentUser.uid + '/settings'), { voice: S.voice, color: S.color, theme: S.theme, vol: S.vol, sfx: S.sfx, music: S.music, musicVol: S.musicVol }).catch(() => {});
+const validVoice = v => ['f', 'm', 'off'].includes(v);
+let S = { voice: 'f', voicePreferenceConfirmed: false, color: '', theme: 'system', vol: 80, sfx: true, music: true, musicVol: 60 };
+function readLocalSettings() {
+  try { return JSON.parse(localStorage.getItem('club_settings')); } catch (e) { return null; }
+}
+Object.assign(S, readLocalSettings());
+const voiceSettings = st => ({
+  voice: validVoice(st?.voice) ? st.voice : 'f',
+  voicePreferenceConfirmed: validVoice(st?.voice) && st.voicePreferenceConfirmed === true
+});
+let guestVoice = voiceSettings(S), settingsUid;
+function cacheSettings(guestChoice = false) {
+  // Keep the guest preference across account switches. Firebase supplies account preferences.
+  if (!guestChoice) guestVoice = voiceSettings(readLocalSettings() ?? guestVoice);
+  try {
+    localStorage.setItem('club_settings', JSON.stringify({ ...S, ...guestVoice }));
+    if (settingsUid) localStorage.setItem('club_settings_' + settingsUid, JSON.stringify(S));
+  } catch (e) {}
+}
+function saveSettings(changes = { color: S.color, theme: S.theme, vol: S.vol, sfx: S.sfx, music: S.music, musicVol: S.musicVol }) {
+  cacheSettings(settingsUid === null && 'voice' in changes);
+  if (C.voiceSettingsReady() && settingsUid) update(ref(db, 'users/' + settingsUid + '/settings'), changes).catch(e => C.say(errMsg(e)));
 }
 const THEME_KEYS = ['--bg', '--bg-d', '--border', '--mut', '--panel', '--box', '--sec'];
 // Колір столу завжди пишеться в --table-felt; палітру сторінки (--bg тощо) він перекриває лише в іграх, але не на головній (html[data-page]).
@@ -146,7 +163,19 @@ function applyColor(hexColor) {
 }
 C.COLORS = [['Зелений', '#064e3b'], ['Синій', '#0c4a6e'], ['Бордовий', '#7f1d1d'], ['Фіолетовий', '#4c1d95'], ['Сірий', '#1f2937'], ['Коричневий', '#78350f']];
 C.settings = () => Object.assign({}, S);
-C.setVoice = v => { S.voice = ['f', 'm', 'off'].includes(v) ? v : 'f'; saveSettings(); if (S.voice === 'off') { vQ = []; if ('speechSynthesis' in window) speechSynthesis.cancel(); } else C.say(T(S.voice === 'm' ? 'vM' : 'vF')); };
+C.voiceSettingsReady = () => settingsUid === (auth.currentUser?.uid ?? null);
+C.canSpeak = () => C.voiceSettingsReady() && S.voicePreferenceConfirmed === true && S.voice !== 'off' && 'speechSynthesis' in window;
+C.setVoice = v => {
+  if (!C.voiceSettingsReady() || !validVoice(v)) return false;
+  const preference = { voice: v, voicePreferenceConfirmed: true };
+  Object.assign(S, preference);
+  if (settingsUid === null) guestVoice = preference;
+  if (v === 'off') stopSpeech();
+  saveSettings(preference);
+  emit('voice', preference);
+  if (v !== 'off') C.say(T(v === 'm' ? 'vM' : 'vF'));
+  return true;
+};
 C.setTableColor = c => { S.color = c || ''; applyColor(S.color); saveSettings(); };
 C.setSetting = (k, v) => {
   if (k === 'vol' || k === 'musicVol') S[k] = Math.max(0, Math.min(100, Math.round(+v) || 0));
@@ -159,7 +188,7 @@ C.voiceInfo = () => {
   const all = speechSynthesis.getVoices(), p = pickVoice(S.voice === 'm' ? 'm' : 'f');
   return { supported: true, total: all.length, count: all.filter(v => v.lang.toLowerCase().startsWith(C.getLang())).length, name: p.v ? p.v.name : '', shifted: p.shift };
 };
-C.testVoice = () => { if (S.voice === 'off') return false; C.say(T('vTest')); return true; };
+C.testVoice = () => { if (!C.canSpeak()) return false; C.say(T('vTest')); return true; };
 
 let narrationVersion = 0;
 let live = null, vQ = [], vBusy = false, greetUntil = 0, srT = null;
@@ -179,7 +208,7 @@ function pickVoice(g) {
   return { v: hit || pool[0] || null, shift: !hit };
 }
 function vNext(version) {
-  if (version !== narrationVersion) return;
+  if (version !== narrationVersion || !C.canSpeak()) return;
   const t = vQ.shift(); if (!t) { vBusy = false; return; }
   vBusy = true;
   try {
@@ -196,8 +225,8 @@ C.say = (t, queued, greeting = false) => {
   if (!queued) C.lastPhrase = t;
   const el = ensureLive();
   if (!queued) { el.textContent = ''; clearTimeout(srT); srT = setTimeout(() => { el.textContent = t; }, 400); }
-  if (S.voice === 'off' || !('speechSynthesis' in window)) return;
-  if (!queued && Date.now() > greetUntil) { vQ = []; speechSynthesis.cancel(); vBusy = false; }
+  if (!C.canSpeak()) return;
+  if (!queued && Date.now() > greetUntil) stopSpeech();
   if (greeting) greetUntil = Date.now() + 9000;
   vQ.push(t);
   if (!vBusy) {
@@ -207,14 +236,17 @@ C.say = (t, queued, greeting = false) => {
   }
 };
 // При зміні мови не читаємо стару чергу новим голосом.
-C.clearNarration = () => {
+function stopSpeech() {
   narrationVersion++;
-  clearTimeout(srT);
   vQ = []; vBusy = false; greetUntil = 0;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+C.clearNarration = () => {
+  clearTimeout(srT);
+  stopSpeech();
 };
 const GREET = { uk: 'Раді вас вітати у грі {0}! Хочу побажати удачі!', en: 'Welcome to the game {0}! Good luck!', ru: 'Рады приветствовать вас в игре {0}! Желаю удачи!', de: 'Willkommen im Spiel {0}! Viel Glück!' };
-C.greet = game => { if (S.voice === 'off') return; C.say(GREET[C.getLang()].replace('{0}', game)); greetUntil = Date.now() + 9000; };
+C.greet = game => C.say(GREET[C.getLang()].replace('{0}', game), false, true);
 
 // ---------- профіль у Realtime Database: users/{uid} ----------
 let pendingNick = '', unwatch = null;
@@ -236,7 +268,7 @@ async function ensureProfile(user) {
     return {
       nickname: pendingNick || '', contact, gems: 50 + guest, welcomeBonusClaimed: true, guestMigrated: guest > 0,
       games: 0, wins: 0, draws: 0, losses: 0, streak: 0, createdAt: Date.now(),
-      dailyStreak: { day: 0, last: '' }, dailyPromos: { date: '', count: 0 }, settings: { voice: S.voice, color: S.color, theme: S.theme }
+      dailyStreak: { day: 0, last: '' }, dailyPromos: { date: '', count: 0 }, settings: { ...voiceSettings(), color: S.color, theme: S.theme }
     };
   });
   if (guest > 0) { try { localStorage.setItem('club_guest_done', '1'); } catch (e) {} }
@@ -244,14 +276,19 @@ async function ensureProfile(user) {
 function watch(uid) {
   if (unwatch) unwatch();
   unwatch = onValue(ref(db, 'users/' + uid), s => {
+    if (auth.currentUser?.uid !== uid) return;
     C.profile = s.val();
     const st = C.profile && C.profile.settings;
+    const wasSpeaking = C.canSpeak();
+    settingsUid = C.profile ? uid : undefined;
+    Object.assign(S, voiceSettings(st));
+    if (wasSpeaking && !C.canSpeak()) stopSpeech();
     if (st) {
-      S.voice = st.voice || S.voice; if (typeof st.color === 'string') { S.color = st.color; applyColor(S.color); }
+      if (typeof st.color === 'string') { S.color = st.color; applyColor(S.color); }
       if (typeof st.theme === 'string') S.theme = st.theme;
       ['vol', 'musicVol'].forEach(k => { if (typeof st[k] === 'number') S[k] = st[k]; }); ['sfx', 'music'].forEach(k => { if (typeof st[k] === 'boolean') S[k] = st[k]; });
-      try { localStorage.setItem('club_settings', JSON.stringify(S)); } catch (e) {}
     }
+    cacheSettings();
     syncOwned(); applyTheme();
     emit('profile', C.profile);
   }, e => C.say(errMsg(e)));
@@ -394,11 +431,19 @@ C.resetPassword = async email => {
 C.logout = async () => { try { await signOut(auth); return ok(['logoutOk']); } catch (e) { return fail(errMsg(e)); } };
 
 onAuthStateChanged(auth, async user => {
+  if (unwatch) unwatch();
+  unwatch = null;
+  settingsUid = user ? undefined : null;
+  stopSpeech();
+  Object.assign(S, user ? voiceSettings() : voiceSettings(readLocalSettings() ?? guestVoice));
+  C.profile = null;
   C.user = user; themeAuthChanged(user);
+  emit('voice', voiceSettings(S));
   if (user) {
     try { await ensureProfile(user); await applyGoogleNick(user); } catch (e) { C.say(errMsg(e)); }
+    if (auth.currentUser?.uid !== user.uid) return;
     watch(user.uid); ensurePromos();
-  } else { if (unwatch) unwatch(); unwatch = null; C.profile = null; }
+  }
   emit('auth', user);
 });
 
