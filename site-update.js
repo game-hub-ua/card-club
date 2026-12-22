@@ -37,6 +37,7 @@
   let checking = false, opening = false, interacted = false, mounted = false;
   const language = () => window.ClubCore?.getLang() || document.documentElement.lang;
   const labels = () => translations[language()] || translations.uk;
+  const voiceChoiceOpen = () => !!document.querySelector('#voice-choice[open]');
 
   for (const event of ['pointerdown', 'keydown', 'input', 'click']) {
     document.addEventListener(event, () => { interacted = true; }, { capture: true });
@@ -47,7 +48,7 @@
 
   function render() {
     if (!mounted) return;
-    const visible = pending && !dismissed.has(pending) && !document.hidden;
+    const visible = pending && !dismissed.has(pending) && !document.hidden && !voiceChoiceOpen();
     if (!visible) {
       panel.hidden = true;
       status.textContent = '';
@@ -86,7 +87,7 @@
       if (!response.ok) throw new Error('HTML unavailable');
       const html = new DOMParser().parseFromString(await response.text(), 'text/html');
       if (html.querySelector(marker)?.content !== version) throw new Error('HTML propagation pending');
-      if (pending !== version || document.hidden || (automatic && interacted)) return;
+      if (pending !== version || document.hidden || (automatic && (interacted || voiceChoiceOpen()))) return;
       location.replace(target);
       return true;
     } catch {
@@ -150,6 +151,8 @@
     document.body.append(status, panel);
     mounted = true;
     new MutationObserver(render).observe(document.documentElement, { attributeFilter: ['lang'] });
+    const voiceChoice = document.getElementById('voice-choice');
+    if (voiceChoice) new MutationObserver(render).observe(voiceChoice, { attributeFilter: ['open'] });
     render();
   }, { once: true });
   setInterval(() => check(), 5 * 60 * 1000);
