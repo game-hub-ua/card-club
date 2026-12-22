@@ -102,6 +102,9 @@
     @media(max-width:800px){.layout{grid-template-columns:1fr}.topbar{align-items:flex-start}.topstats{width:100%;margin:0}.field-grid{grid-template-columns:1fr}.casino-boxes{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:520px){.vitals-hud{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hero-scene{grid-template-columns:1fr 110px;min-height:230px;padding:14px}.hero-art{max-height:170px}.scene-copy h2{font-size:1.1rem}.scene-copy p{font-size:.9rem}.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;width:100%;margin:0;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);border-top:1px solid var(--border);scroll-snap-type:x mandatory}.tab{scroll-snap-align:start}.game-wrap{padding:10px 10px 86px}}
   </style>
+<meta name="club-build" content="development">
+<link rel="stylesheet" href="../site-update.css">
+<script defer src="../site-update.js" data-game></script>
 </head>
 <body class="system">
   <div id="app" class="app">
@@ -854,6 +857,8 @@
       startMenu();
     }
     init();
+    window.clubUpdateBusy = () =>
+      !!casinoPrizes || !$('dialogOverlay').classList.contains('hidden');
   </script>
 </body>
 </html>

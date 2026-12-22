@@ -1,0 +1,35 @@
+#club-update[hidden] { display: none; }
+#club-update {
+  position: fixed;
+  z-index: 1000;
+  inset-inline-end: .75rem;
+  inset-block-end: .75rem;
+  max-inline-size: calc(100% - 1.5rem);
+  box-sizing: border-box;
+  padding: .75rem;
+  border: 1px solid var(--border, #64748b);
+  border-radius: .75rem;
+  background: var(--panel, #202638);
+  color: var(--txt, #fff);
+  box-shadow: 0 4px 16px #0006;
+}
+#club-update p { margin: 0 0 .5rem; }
+#club-update button {
+  margin-inline-end: .5rem;
+  min-height: 2.75rem;
+  padding: .4rem .75rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  background: var(--btn, #323c53);
+  color: var(--btn-txt, #fff);
+  font: inherit;
+  cursor: pointer;
+}
+#club-update button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+#club-update-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

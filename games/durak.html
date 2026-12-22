@@ -68,6 +68,9 @@
   table { width:100%; border-collapse:collapse; } th,td { border:1px solid var(--border); padding:6px 8px; text-align:left; }
   [hidden] { display:none !important; }
 </style>
+<meta name="club-build" content="development">
+<link rel="stylesheet" href="../site-update.css">
+<script defer src="../site-update.js" data-game></script>
 </head>
 <body>
 <main id="main">
@@ -179,7 +182,7 @@
 
 <script type="module" src="../club-core.js"></script>
 <script type="module">
-import { SUITS, newGame, rules } from './durak-engine.mjs?v=2';
+import { SUITS, newGame, rules } from './durak-engine.mjs';
 import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 const CC = window.ClubCore || null, $ = id => document.getElementById(id);
 const LANGS = ['uk', 'en', 'ru', 'de'];
@@ -1521,6 +1524,8 @@ window.addEventListener('pageshow', e => {
   suspended = false;
   restoreRoom();
 });
+window.clubUpdateBusy = () =>
+  connecting || (!ROOM && !G && !!savedRoom()) || (ROOM && !['lobby', 'over', 'aborted'].includes(RS.phase)) || !!(G && !G.over);
 </script>
 </body>
 </html>

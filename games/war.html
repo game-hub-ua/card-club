@@ -43,6 +43,9 @@
   #chat-log { list-style:none; padding:0; margin:8px 0; max-height:200px; overflow:auto; background:var(--box); border-radius:8px; } #chat-log li { padding:4px 8px; overflow-wrap:anywhere; }
   [hidden] { display:none !important; }
 </style>
+<meta name="club-build" content="development">
+<link rel="stylesheet" href="../site-update.css">
+<script defer src="../site-update.js" data-game></script>
 </head>
 <body>
 <main id="main">
@@ -1353,6 +1356,13 @@ $('o-auto').onchange = () => { try { localStorage.setItem('war_auto', $('o-auto'
 $('o-narr').onchange = () => { try { localStorage.setItem('war_narr', $('o-narr').value); } catch (e) {} };
 document.addEventListener('keydown', e => { if (e.code === 'Escape' && autoOn) { e.preventDefault(); setAuto(false); } });
 fillPlayers(false); applyLang();
+window.clubUpdateBusy = () => {
+  if (G && !G.over) return true;
+  if (!ROOM) return false;
+  // Online War keeps the room in "play" even after the game ends.
+  if (RS.phase === 'play') return !G;
+  return !['lobby', 'over', 'aborted'].includes(RS.phase);
+};
 </script>
 </body>
 </html>
