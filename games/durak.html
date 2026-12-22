@@ -27,7 +27,7 @@
   .finance { margin:0 0 6px; color:var(--txt); font-size:14px; }
   .finance-win { font-weight:700; color:color-mix(in srgb, var(--ok, #34d399) 72%, var(--txt)); }
   .finance-lose { font-weight:700; color:color-mix(in srgb, var(--dng) 72%, var(--txt)); }
-  .finance-spoken { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .opps { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; padding:0; list-style:none; }
   .opp { position:relative; flex:1 1 108px; min-width:0; overflow-wrap:anywhere; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:8px 6px; text-align:center; }
   .opp small, .opp strong { display:block; }
@@ -96,6 +96,7 @@
   </section>
 
   <div id="room-notice" role="status"></div>
+  <div id="end-announcements" class="visually-hidden" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
   <section id="setup" aria-labelledby="h-setup">
     <h1 id="h-setup" tabindex="-1">Дурак</h1>
     <label for="o-fmt" data-k="fmt"></label>
@@ -142,7 +143,7 @@
     </div>
     <p id="finance" class="finance" hidden>
       <span aria-hidden="true"><span id="finance-bets"></span><span id="finance-result"></span></span>
-      <span id="finance-spoken" class="finance-spoken"></span>
+      <span id="finance-spoken" class="visually-hidden"></span>
     </p>
     <div id="status" class="status"></div>
     <p id="timer" class="status" role="timer" hidden></p>
@@ -500,12 +501,24 @@ function eventText(events, fallback = '', legacy = false) {
 }
 
 let currentEvents = [], oldMessage = '', rewardParts = [], lastAnnouncement = null;
+let narratedEndGid = null;
 const rewardText = () => rewardParts.map(part => m(...part)).join(' ');
 function messageText() {
   const fallback = G.over && G.result ? m(myResult()) : oldMessage;
   return eventText(currentEvents, fallback);
 }
 const statusText = () => [messageText(), rewardText()].filter(Boolean).join(' ');
+function announceOnlineEnd(text) {
+  // Keep each screen reader update in the live region while the narrator queues it.
+  const entry = document.createElement('div');
+  entry.textContent = text;
+  $('end-announcements').append(entry);
+  CC.say(text, true);
+}
+function clearEndAnnouncements() {
+  $('end-announcements').replaceChildren();
+  narratedEndGid = null;
+}
 function showEvents(events, start, announce = true, fallback = '') {
   currentEvents = events;
   oldMessage = typeof fallback === 'string' ? fallback : '';
@@ -513,6 +526,16 @@ function showEvents(events, start, announce = true, fallback = '') {
   const text = statusText();
   render(text);
   const opening = financeOpening();
+  if (narratedEndGid !== null && narratedEndGid !== G.gid) clearEndAnnouncements();
+  if (ROOM && G.over) {
+    if (announce && text && narratedEndGid !== G.gid) {
+      narratedEndGid = G.gid;
+      lastAnnouncement = CC.lastPhrase = clean(text);
+      announceOnlineEnd(lastAnnouncement);
+    }
+    if (opening) announceOnlineEnd(clean(opening));
+    return;
+  }
   const spoken = [announce ? text : '', opening].filter(Boolean).join(' ');
   if (!spoken) return;
   lastAnnouncement = clean(spoken);
@@ -1031,7 +1054,9 @@ function financeOpening() {
 function refreshFinance() {
   renderFinance();
   const opening = financeOpening();
-  if (opening) say(opening);
+  if (!opening) return;
+  if (G?.over) announceOnlineEnd(clean(opening));
+  else say(opening);
 }
 
 // У сховищі немає карт чи стану гри. Дані про місце завжди читаємо з Firebase.
@@ -1221,6 +1246,7 @@ function leaveLocal(preserve = false) {
   disarmPresence(); stopTimer(false); notice('');
   if (releaseTab) { releaseTab(); releaseTab = null; }
   ROOM = null; HOST = false; RS = {}; G = null; selI = null; ME = 0; MYHAND = []; resetSeries();
+  clearEndAnnouncements();
   if (!preserve) finance = null;
   renderFinance();
   $('g-hand').textContent = ''; $('opps').textContent = ''; $('status').textContent = '';
@@ -1445,7 +1471,7 @@ async function claim() {
     ? { key: refund ? 'financeBack' : 'financeWin', amount: amt, style: refund ? '' : 'finance-win' }
     : { key: 'financeLose', amount: b.amount | 0, style: 'finance-lose' };
   renderFinance();
-  say(financeText(round.result.key, round.result.amount, true) + '.');
+  announceOnlineEnd(clean(financeText(round.result.key, round.result.amount, true)) + '.');
 }
 $('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom(); $('b-leave').onclick = leaveRoom;
 $('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
