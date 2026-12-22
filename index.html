@@ -132,8 +132,8 @@
   @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
 </style>
 <meta name="club-build" content="development">
+<script src="./site-update.js"></script>
 <link rel="stylesheet" href="./site-update.css">
-<script defer src="./site-update.js"></script>
 </head>
 <body>
 <button type="button" class="btn sec skip" id="skip" data-k="skip"></button>
@@ -371,8 +371,9 @@
   </div>
 </div></footer>
 
-<script type="module" src="./club-core.js"></script>
 <script type="module">
+if ((await window.clubUpdateReady) !== false) {
+await import('./club-core.js');
 const C = window.ClubCore;
 const $ = id => document.getElementById(id), qa = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -936,6 +937,7 @@ function boot() {
 C.on('auth', boot);
 setTimeout(() => { if (!authSeen) boot(); }, 4000);
 applyLang();
+}
 </script>
 </body>
 </html>

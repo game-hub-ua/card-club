@@ -30,31 +30,24 @@
   const later = document.createElement('button');
   update.type = later.type = 'button';
   panel.append(title, error, update, later);
-  document.body.append(status, panel);
 
   const dismissed = new Set();
   const announced = new Set();
   let pending, failed, focusBefore;
-  let checking = false, opening = false, interacted = false, firstCheck = true;
+  let checking = false, opening = false, interacted = false, mounted = false;
   const language = () => window.ClubCore?.getLang() || document.documentElement.lang;
   const labels = () => translations[language()] || translations.uk;
-  const busy = () => script.hasAttribute('data-game') && (window.clubUpdateBusy?.() ?? true);
 
   for (const event of ['pointerdown', 'keydown', 'input', 'click']) {
-    document.addEventListener(event, () => { interacted = true; }, { once: true, capture: true });
+    document.addEventListener(event, () => { interacted = true; }, { capture: true });
   }
   panel.addEventListener('focusin', event => {
     if (!panel.contains(event.relatedTarget)) focusBefore = event.relatedTarget;
   });
 
-  function isDismissed(version) {
-    if (dismissed.has(version)) return true;
-    try { return sessionStorage.getItem('club-update-dismissed:' + version) === '1'; }
-    catch { return false; }
-  }
-
   function render() {
-    const visible = pending && !isDismissed(pending) && !document.hidden && !busy();
+    if (!mounted) return;
+    const visible = pending && !dismissed.has(pending) && !document.hidden;
     if (!visible) {
       panel.hidden = true;
       status.textContent = '';
@@ -78,22 +71,24 @@
     if (!error.hidden && status.textContent !== unavailable) status.textContent = unavailable;
   }
 
-  async function goToVersion(version, automatic) {
-    if (opening || busy() || document.hidden) return;
+  async function goToVersion(version, automatic, signal = AbortSignal.timeout(5000)) {
+    if (opening || document.hidden) return;
     opening = true;
     failed = null;
     try {
       const target = new URL(location.href);
+      target.searchParams.set('v', version);
       target.searchParams.set('club-build', version);
       target.searchParams.set('club-refresh', Date.now().toString(36));
 
       // Check this exact HTML URL before leaving the working page.
-      const response = await fetch(target, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      const response = await fetch(target, { cache: 'no-store', signal });
       if (!response.ok) throw new Error('HTML unavailable');
       const html = new DOMParser().parseFromString(await response.text(), 'text/html');
       if (html.querySelector(marker)?.content !== version) throw new Error('HTML propagation pending');
-      if (pending !== version || busy() || document.hidden || (automatic && interacted)) return;
+      if (pending !== version || document.hidden || (automatic && interacted)) return;
       location.replace(target);
+      return true;
     } catch {
       if (!automatic) failed = version;
     } finally {
@@ -102,15 +97,14 @@
     }
   }
 
-  async function check() {
-    if (checking || document.hidden) return;
-    const initial = firstCheck;
-    firstCheck = false;
+  async function check(initial = false) {
+    if (checking || (!initial && document.hidden)) return;
     checking = true;
     try {
       const url = new URL(manifest);
       url.searchParams.set('_', Date.now().toString(36));
-      const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      const signal = AbortSignal.timeout(5000);
+      const response = await fetch(url, { cache: 'no-store', signal });
       if (!response.ok) return;
       const { version } = await response.json();
       if (!isVersion(version)) return;
@@ -121,8 +115,8 @@
       const request = new URL(location.href).searchParams;
       const attempted = request.get('club-build');
       const recentlyReloaded = Date.now() - parseInt(request.get('club-refresh'), 36) < 30000;
-      if (initial && pending && attempted !== pending && !recentlyReloaded && !interacted && !isDismissed(pending)) {
-        await goToVersion(pending, true);
+      if (initial && pending && attempted !== pending && !recentlyReloaded && !interacted) {
+        if (await goToVersion(pending, true, signal)) return false;
       }
       render();
     } catch {
@@ -138,7 +132,6 @@
   later.addEventListener('click', () => {
     if (!pending) return;
     dismissed.add(pending);
-    try { sessionStorage.setItem('club-update-dismissed:' + pending, '1'); } catch {}
     render();
     if (focusBefore?.isConnected) focusBefore.focus();
   });
@@ -146,9 +139,19 @@
     render();
     if (!document.hidden) check();
   });
-  window.addEventListener('pageshow', event => { if (event.persisted) check(); });
-  setInterval(check, 5 * 60 * 1000);
-  // Games expose their existing state. A pending notice appears after play ends.
-  setInterval(() => { if (pending) render(); }, 1000);
-  check();
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    dismissed.clear();
+    announced.clear();
+    interacted = false;
+    check(true);
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    document.body.append(status, panel);
+    mounted = true;
+    new MutationObserver(render).observe(document.documentElement, { attributeFilter: ['lang'] });
+    render();
+  }, { once: true });
+  setInterval(() => check(), 5 * 60 * 1000);
+  window.clubUpdateReady = check(true);
 })();

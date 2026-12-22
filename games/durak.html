@@ -68,9 +68,6 @@
   table { width:100%; border-collapse:collapse; } th,td { border:1px solid var(--border); padding:6px 8px; text-align:left; }
   [hidden] { display:none !important; }
 </style>
-<meta name="club-build" content="development">
-<link rel="stylesheet" href="../site-update.css">
-<script defer src="../site-update.js" data-game></script>
 </head>
 <body>
 <main id="main">
@@ -1524,8 +1521,6 @@ window.addEventListener('pageshow', e => {
   suspended = false;
   restoreRoom();
 });
-window.clubUpdateBusy = () =>
-  connecting || (!ROOM && !G && !!savedRoom()) || (ROOM && !['lobby', 'over', 'aborted'].includes(RS.phase)) || !!(G && !G.over);
 </script>
 </body>
 </html>

@@ -1,18 +1,26 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, extname, join } from 'node:path';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, posix } from 'node:path';
 
 const version = process.env.GITHUB_SHA || execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (!/^[a-f0-9]{40}$/.test(version)) throw new Error('Expected a full Git commit SHA.');
 
 const output = process.argv[2] || 'dist';
-const pages = ['index.html', 'games/durak.html', 'games/war.html', 'games/magnate.html'];
-const assets = ['club-core.js', 'site-update.js', 'site-update.css', 'games/durak-engine.mjs'];
-const versionedNames = new Map(assets.map(path => {
-  const name = path.split('/').at(-1);
-  const extension = extname(name);
-  return [name, name.slice(0, -extension.length) + '.' + version + extension];
-}));
+const textExtensions = /\.(?:html?|css|m?js|svg|webmanifest)$/i;
+const assetExtensions = /\.(?:json|avif|gif|ico|jpe?g|png|webp|mp3|m4a|ogg|opus|wav|mp4|webm|otf|ttf|woff2?)$/i;
+const privateName = /(?:^|[./_-])(?:auth|backup|config|credentials?|debug|dump|firebase|local|node_modules|package(?:-lock)?|private|secrets?|service-?accounts?|tokens?)(?:$|[./_-])/i;
+
+// Git supplies the inventory. Only the public root files and public trees can be published.
+const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0');
+const files = new Set();
+for (const path of tracked) {
+  const inPublicTree = /^(?:games|assets)\//.test(path);
+  if (path.includes('/') && !inPublicTree) continue;
+  if (path.split('/').some(part => part.startsWith('.')) || privateName.test(path)) continue;
+  if (!textExtensions.test(path) && !assetExtensions.test(path)) continue;
+  if (!inPublicTree && /\.json$/i.test(path)) continue;
+  if ((await lstat(path)).isFile()) files.add(path);
+}
 
 async function write(path, contents) {
   const destination = join(output, path);
@@ -20,23 +28,43 @@ async function write(path, contents) {
   await writeFile(destination, contents);
 }
 
-function versionReferences(source) {
-  return source.replace(/(["'])(\.\.?\/(?:[\w-]+\/)*)([\w-]+\.[\w]+)\1/g,
-    (reference, quote, path, name) => {
-      const versioned = versionedNames.get(name);
-      return versioned ? quote + path + versioned + quote : reference;
-    });
+function versionReference(reference, from) {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/|#|\?)/i.test(reference)) return reference;
+  const [address, fragment = ''] = reference.split(/(?=#)/, 2);
+  const [path, query = ''] = address.split(/\?(.*)/s, 2);
+  let decoded;
+  try { decoded = decodeURIComponent(path); } catch { return reference; }
+  if (!files.has(posix.normalize(posix.join(posix.dirname(from), decoded)))) return reference;
+  const params = new URLSearchParams(query);
+  params.set('v', version);
+  return path + '?' + params + fragment;
 }
 
-for (const path of assets) {
-  const name = path.split('/').at(-1);
-  await write(path.slice(0, -name.length) + versionedNames.get(name),
-    versionReferences(await readFile(path, 'utf8')));
+function versionReferences(source, from) {
+  return source
+    .replace(/(["'])([^\s"'<>]+)\1/g,
+      (_, quote, url) => quote + versionReference(url, from) + quote)
+    .replace(/(\burl\(\s*)([^"'()\s]+)(\s*\))/gi,
+      (_, start, url, end) => start + versionReference(url, from) + end)
+    .replace(/(\b(?:href|src|poster)=)([^"'\s`<>]+)/gi,
+      (_, attribute, url) => attribute + versionReference(url, from))
+    .replace(/(\b(?:srcset|imagesrcset)=)(["'])(.*?)\2/gi,
+      (attribute, name, quote, list) => {
+        if (/\bdata:/i.test(list)) return attribute;
+        return name + quote + list.replace(/(^|,)\s*([^,\s]+)/g,
+          (_, separator, url) => separator + ' ' + versionReference(url, from)).trimStart() + quote;
+      });
 }
-for (const page of pages) {
-  const html = await readFile(page, 'utf8');
-  const marker = 'name="club-build" content="development"';
-  if (!html.includes(marker)) throw new Error('Missing build marker in ' + page);
-  await write(page, versionReferences(html.replace(marker, 'name="club-build" content="' + version + '"')));
+
+const marker = 'name="club-build" content="development"';
+for (const path of files) {
+  if (!textExtensions.test(path)) {
+    await write(path, await readFile(path));
+    continue;
+  }
+  const source = await readFile(path, 'utf8');
+  if (path === 'index.html' && !source.includes(marker)) throw new Error('Missing catalog build marker.');
+  const stamped = path === 'index.html' ? source.replace(marker, 'name="club-build" content="' + version + '"') : source;
+  await write(path, versionReferences(stamped, path));
 }
 await write('version.json', JSON.stringify({ version }) + '\n');
