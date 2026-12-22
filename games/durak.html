@@ -24,6 +24,10 @@
   .trump-indicator { padding:2px 8px; border:1px solid #c9c1b5; border-radius:8px; background:#fbf8f1; color:#16181d; font-size:30px; font-weight:800; line-height:1.2; white-space:nowrap; }
   .trump-indicator.red { color:#a20e21; }
   .deck-indicator { padding:4px 8px; border-radius:8px; background:var(--box); color:var(--txt); font-size:14px; }
+  .finance { margin:0 0 6px; color:var(--txt); font-size:14px; }
+  .finance-win { font-weight:700; color:color-mix(in srgb, var(--ok, #34d399) 72%, var(--txt)); }
+  .finance-lose { font-weight:700; color:color-mix(in srgb, var(--dng) 72%, var(--txt)); }
+  .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .opps { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; padding:0; list-style:none; }
   .opp { position:relative; flex:1 1 108px; min-width:0; overflow-wrap:anywhere; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:8px 6px; text-align:center; }
   .opp small, .opp strong { display:block; }
@@ -32,6 +36,7 @@
   .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
   .opp.out { background:color-mix(in srgb, var(--bg-d) 89%, var(--txt)); border-color:color-mix(in srgb, var(--border) 40%, var(--bg-d)); }
   .opp strong { color:var(--acc); font-size:.9em; }
+  .opp-description { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .bub { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); background:#fff; color:#111; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; width:max-content; max-width:100%; box-shadow:0 4px 12px rgba(0,0,0,.4); z-index:6; }
   .bub::after { content:''; position:absolute; top:100%; left:50%; margin-left:-6px; border:6px solid transparent; border-top-color:#fff; }
   .phr { display:flex; gap:6px; overflow-x:auto; padding:4px 0 8px; scrollbar-width:thin; } .phr button { flex:0 0 auto; min-height:40px; padding:4px 12px; font-size:14px; white-space:nowrap; }
@@ -91,6 +96,7 @@
   </section>
 
   <div id="room-notice" role="status"></div>
+  <div id="end-announcements" class="visually-hidden" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
   <section id="setup" aria-labelledby="h-setup">
     <h1 id="h-setup" tabindex="-1">Дурак</h1>
     <label for="o-fmt" data-k="fmt"></label>
@@ -128,13 +134,17 @@
   </section>
 
   <section id="game" tabindex="-1" hidden aria-label="Дурак">
-    <div class="info">
+    <div class="info" id="game-info">
       <span id="i-mode"></span>
       <div class="deck-info">
         <span id="i-deck" class="deck-indicator"></span>
         <span id="i-trump" class="trump-indicator" role="img"></span>
       </div>
     </div>
+    <p id="finance" class="finance" hidden>
+      <span aria-hidden="true"><span id="finance-bets"></span><span id="finance-result"></span></span>
+      <span id="finance-spoken" class="visually-hidden"></span>
+    </p>
     <div id="status" class="status"></div>
     <p id="timer" class="status" role="timer" hidden></p>
     <ol id="opps" class="opps" role="list" data-aria="turnOrder"></ol>
@@ -188,6 +198,7 @@ let lang = CC.getLang();
 // ---------- переклади ----------
 const X = {
   uk: { turnOrder: 'Порядок гри, починаючи з вас', yourTurn: 'Ваш хід', toAct: 'Зараз ходить', mayAdd: 'Може підкинути', waiting: 'Очікує',
+    playerCardsOne: '{0} карта', playerCardsFew: '{0} карти', playerCardsOther: '{0} карт',
     gameOver: 'Гру завершено.', back: '← До каталогу', repeat: 'Повторити', rules: 'Правила', table: 'Стіл', fmt: 'Формат', ffa: 'Кожен за себе', t22: 'Команди 2×2', t33: 'Команди 3×3', bots: 'Кількість ботів', deck: 'Колода', diff: 'Складність', easy: 'Легкий', medium: 'Середній', hard: 'Важкий', start: 'Почати гру', again: 'Нова гра', menu: 'Налаштування', bito: 'Бито', take: 'Забрати', close: 'Закрити', n24: '24 карти (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карти (2–Туз)',
     hand: 'Ваші карти', tbl: 'Карти на столі', acts: 'Кнопки дій', dk: 'Колода: {0}', tp: 'Козир: {0}', you: 'Ви', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козир', ra: 'атакує', rd: 'захищається', ro: 'вийшов', cn: 'карт: {0}',
     hi: 'Раді вас вітати у грі Дурак! Хочу побажати удачі!', deckUp: 'Колоду змінено на {0} карт, щоб усім вистачило карт.', trump: 'Козир: {0}.',
@@ -204,6 +215,7 @@ const X = {
       'Хто ходить першим. У першій партії — власник наймолодшого козиря. Реванш («Нова гра» без зміни налаштувань): першим ходить переможець (або гравець команди-переможця) і атакує того, хто програв. Зміна налаштувань або вихід у каталог скидає серію.',
       'Клавіші. H — правила, R — повторити останню фразу, T — озвучити стіл. ←/→ — карти в руці по колу, ↑/↓ — між зонами: рука, кнопки дій, стіл. Enter або пробіл — активувати.'] },
   en: { turnOrder: 'Turn order starting with you', yourTurn: 'Your turn', toAct: 'To move', mayAdd: 'May add cards', waiting: 'Waiting',
+    playerCardsOne: '{0} card', playerCardsOther: '{0} cards',
     gameOver: 'Game over.', back: '← Back to catalog', repeat: 'Repeat', rules: 'Rules', table: 'Table', fmt: 'Format', ffa: 'Free for all', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Number of bots', deck: 'Deck', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', start: 'Start game', again: 'New game', menu: 'Settings', bito: 'Done', take: 'Take', close: 'Close', n24: '24 cards (9–Ace)', n36: '36 cards (6–Ace)', n52: '52 cards (2–Ace)',
     hand: 'Your cards', tbl: 'Cards on the table', acts: 'Action buttons', dk: 'Deck: {0}', tp: 'Trump: {0}', you: 'You', bot: 'Bot {0}', tm: 'team {0}', tr: 'trump', ra: 'attacks', rd: 'defends', ro: 'out', cn: 'cards: {0}',
     hi: 'Welcome to the game Durak! Good luck!', deckUp: 'The deck was changed to {0} cards so that everyone gets enough cards.', trump: 'Trump: {0}.',
@@ -220,6 +232,7 @@ const X = {
       'Who goes first. In the first game: the owner of the lowest trump. Rematch ("New game" with unchanged settings): the winner (or a player of the winning team) goes first and attacks the loser. Changing settings or leaving to the catalog resets the series.',
       'Keys. H — rules, R — repeat the last phrase, T — read out the table. ←/→ — cards in hand in a loop, ↑/↓ — between zones: hand, action buttons, table. Enter or Space — activate.'] },
   ru: { turnOrder: 'Порядок игры, начиная с вас', yourTurn: 'Ваш ход', toAct: 'Сейчас ходит', mayAdd: 'Может подкинуть', waiting: 'Ожидает',
+    playerCardsOne: '{0} карта', playerCardsFew: '{0} карты', playerCardsOther: '{0} карт',
     gameOver: 'Игра завершена.', back: '← В каталог', repeat: 'Повторить', rules: 'Правила', table: 'Стол', fmt: 'Формат', ffa: 'Каждый сам за себя', t22: 'Команды 2×2', t33: 'Команды 3×3', bots: 'Количество ботов', deck: 'Колода', diff: 'Сложность', easy: 'Лёгкий', medium: 'Средний', hard: 'Тяжёлый', start: 'Начать игру', again: 'Новая игра', menu: 'Настройки', bito: 'Бито', take: 'Взять', close: 'Закрыть', n24: '24 карты (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карты (2–Туз)',
     hand: 'Ваши карты', tbl: 'Карты на столе', acts: 'Кнопки действий', dk: 'Колода: {0}', tp: 'Козырь: {0}', you: 'Вы', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козырь', ra: 'атакует', rd: 'защищается', ro: 'вышел', cn: 'карт: {0}',
     hi: 'Рады приветствовать вас в игре Дурак! Желаю удачи!', deckUp: 'Колода изменена на {0} карт, чтобы всем хватило карт.', trump: 'Козырь: {0}.',
@@ -236,6 +249,7 @@ const X = {
       'Кто ходит первым. В первой партии — владелец младшего козыря. Реванш («Новая игра» без смены настроек): первым ходит победитель (или игрок команды-победителя) и атакует проигравшего. Смена настроек или выход в каталог сбрасывает серию.',
       'Клавиши. H — правила, R — повторить последнюю фразу, T — озвучить стол. ←/→ — карты в руке по кругу, ↑/↓ — между зонами: рука, кнопки действий, стол. Enter или пробел — действие.'] },
   de: { turnOrder: 'Spielreihenfolge ab Ihnen', yourTurn: 'Sie sind am Zug', toAct: 'Am Zug', mayAdd: 'Darf zulegen', waiting: 'Wartet',
+    playerCardsOne: '{0} Karte', playerCardsOther: '{0} Karten',
     gameOver: 'Spiel beendet.', back: '← Zum Katalog', repeat: 'Wiederholen', rules: 'Regeln', table: 'Tisch', fmt: 'Format', ffa: 'Jeder für sich', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Anzahl der Bots', deck: 'Kartenspiel', diff: 'Schwierigkeit', easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', start: 'Spiel starten', again: 'Neues Spiel', menu: 'Einstellungen', bito: 'Fertig', take: 'Aufnehmen', close: 'Schließen', n24: '24 Karten (9–Ass)', n36: '36 Karten (6–Ass)', n52: '52 Karten (2–Ass)',
     hand: 'Ihre Karten', tbl: 'Karten auf dem Tisch', acts: 'Aktionsschaltflächen', dk: 'Stapel: {0}', tp: 'Trumpf: {0}', you: 'Sie', bot: 'Bot {0}', tm: 'Team {0}', tr: 'Trumpf', ra: 'greift an', rd: 'verteidigt', ro: 'raus', cn: 'Karten: {0}',
     hi: 'Willkommen im Spiel Durak! Viel Glück!', deckUp: 'Das Kartenspiel wurde auf {0} Karten geändert, damit alle genug Karten bekommen.', trump: 'Trumpf: {0}.',
@@ -253,10 +267,10 @@ const X = {
       'Tasten. H — Regeln, R — letzte Ansage wiederholen, T — Tisch vorlesen. ←/→ — Handkarten im Kreis, ↑/↓ — zwischen den Bereichen: Hand, Aktionsschaltflächen, Tisch. Enter oder Leertaste — auslösen.'] }
 };
 const X2 = {
-  uk: { online: 'Онлайн-кімната', create: 'Створити кімнату', join: 'Увійти за кодом', code: 'Код кімнати (6 цифр)', codeBad: 'Код має містити рівно 6 цифр.', noRoom: 'Кімнату не знайдено, вона заповнена або гра вже почалась.', roomCode: 'Код кімнати: {0}. Місць: {1}.', seat: 'Місце {0}: {1}', free: 'вільно', botFill: 'Заповнити ботами', toBets: 'Перейти до ставок', needSeats: 'Спершу заповніть усі місця.', betT: 'Ставки', bet: 'Ваша ставка (від 1 до {0} алмазів)', betOk: 'Підтвердити ставку', betBad: 'Ставка має бути від 1 до {0} алмазів.', betNote: '{0}: ставка {1}, {2}.', conf: 'підтверджено', notConf: 'не підтверджено', pot: 'Банк: {0} алмазів.', leave: 'Вийти з кімнати', payWin: 'Ви отримали {0} алмазів із банку.', payBack: 'Вашу ставку {0} алмазів повернуто.', payLose: 'Ставку програно.', abort: 'Не вдалося списати ставки. Усі ставки повернуто.', joined: 'До кімнати приєднався {0}.', wait: 'Очікуємо рішення хоста.', paying: 'Усі ставки підтверджено, списуємо алмази.' },
-  en: { online: 'Online room', create: 'Create room', join: 'Join by code', code: 'Room code (6 digits)', codeBad: 'The code must be exactly 6 digits.', noRoom: 'Room not found, full, or the game has already started.', roomCode: 'Room code: {0}. Seats: {1}.', seat: 'Seat {0}: {1}', free: 'free', botFill: 'Fill with bots', toBets: 'Go to bets', needSeats: 'Fill all seats first.', betT: 'Bets', bet: 'Your bet (1 to {0} diamonds)', betOk: 'Confirm bet', betBad: 'The bet must be from 1 to {0} diamonds.', betNote: '{0}: bet {1}, {2}.', conf: 'confirmed', notConf: 'not confirmed', pot: 'Pot: {0} diamonds.', leave: 'Leave room', payWin: 'You received {0} diamonds from the pot.', payBack: 'Your bet of {0} diamonds was returned.', payLose: 'You lost your bet.', abort: 'Could not charge the bets. All bets were returned.', joined: '{0} joined the room.', wait: 'Waiting for the host.', paying: 'All bets confirmed, charging diamonds.' },
-  ru: { online: 'Онлайн-комната', create: 'Создать комнату', join: 'Войти по коду', code: 'Код комнаты (6 цифр)', codeBad: 'Код должен состоять ровно из 6 цифр.', noRoom: 'Комната не найдена, заполнена или игра уже началась.', roomCode: 'Код комнаты: {0}. Мест: {1}.', seat: 'Место {0}: {1}', free: 'свободно', botFill: 'Заполнить ботами', toBets: 'Перейти к ставкам', needSeats: 'Сначала заполните все места.', betT: 'Ставки', bet: 'Ваша ставка (от 1 до {0} алмазов)', betOk: 'Подтвердить ставку', betBad: 'Ставка должна быть от 1 до {0} алмазов.', betNote: '{0}: ставка {1}, {2}.', conf: 'подтверждена', notConf: 'не подтверждена', pot: 'Банк: {0} алмазов.', leave: 'Выйти из комнаты', payWin: 'Вы получили {0} алмазов из банка.', payBack: 'Ваша ставка {0} алмазов возвращена.', payLose: 'Ставка проиграна.', abort: 'Не удалось списать ставки. Все ставки возвращены.', joined: 'В комнату вошёл {0}.', wait: 'Ждём решения хоста.', paying: 'Все ставки подтверждены, списываем алмазы.' },
-  de: { online: 'Online-Raum', create: 'Raum erstellen', join: 'Mit Code beitreten', code: 'Raumcode (6 Ziffern)', codeBad: 'Der Code muss genau 6 Ziffern haben.', noRoom: 'Raum nicht gefunden, voll oder das Spiel hat schon begonnen.', roomCode: 'Raumcode: {0}. Plätze: {1}.', seat: 'Platz {0}: {1}', free: 'frei', botFill: 'Mit Bots füllen', toBets: 'Zu den Einsätzen', needSeats: 'Füllen Sie zuerst alle Plätze.', betT: 'Einsätze', bet: 'Ihr Einsatz (1 bis {0} Diamanten)', betOk: 'Einsatz bestätigen', betBad: 'Der Einsatz muss zwischen 1 und {0} Diamanten liegen.', betNote: '{0}: Einsatz {1}, {2}.', conf: 'bestätigt', notConf: 'nicht bestätigt', pot: 'Pot: {0} Diamanten.', leave: 'Raum verlassen', payWin: 'Sie haben {0} Diamanten aus dem Pot erhalten.', payBack: 'Ihr Einsatz von {0} Diamanten wurde zurückgegeben.', payLose: 'Einsatz verloren.', abort: 'Die Einsätze konnten nicht abgebucht werden. Alle Einsätze wurden zurückgegeben.', joined: '{0} ist dem Raum beigetreten.', wait: 'Warten auf den Host.', paying: 'Alle Einsätze bestätigt, Diamanten werden abgebucht.' }
+  uk: { online: 'Онлайн-кімната', create: 'Створити кімнату', join: 'Увійти за кодом', code: 'Код кімнати (6 цифр)', codeBad: 'Код має містити рівно 6 цифр.', noRoom: 'Кімнату не знайдено, вона заповнена або гра вже почалась.', roomCode: 'Код кімнати: {0}. Місць: {1}.', seat: 'Місце {0}: {1}', free: 'вільно', botFill: 'Заповнити ботами', toBets: 'Перейти до ставок', needSeats: 'Спершу заповніть усі місця.', betT: 'Ставки', bet: 'Ваша ставка (від 1 до {0} алмазів)', betOk: 'Підтвердити ставку', betBad: 'Ставка має бути від 1 до {0} алмазів.', betNote: '{0}: ставка {1}, {2}.', conf: 'підтверджено', notConf: 'не підтверджено', pot: 'Банк: {0} алмазів.', leave: 'Вийти з кімнати', abort: 'Не вдалося списати ставки. Усі ставки повернуто.', joined: 'До кімнати приєднався {0}.', wait: 'Очікуємо рішення хоста.', paying: 'Усі ставки підтверджено, списуємо алмази.' },
+  en: { online: 'Online room', create: 'Create room', join: 'Join by code', code: 'Room code (6 digits)', codeBad: 'The code must be exactly 6 digits.', noRoom: 'Room not found, full, or the game has already started.', roomCode: 'Room code: {0}. Seats: {1}.', seat: 'Seat {0}: {1}', free: 'free', botFill: 'Fill with bots', toBets: 'Go to bets', needSeats: 'Fill all seats first.', betT: 'Bets', bet: 'Your bet (1 to {0} diamonds)', betOk: 'Confirm bet', betBad: 'The bet must be from 1 to {0} diamonds.', betNote: '{0}: bet {1}, {2}.', conf: 'confirmed', notConf: 'not confirmed', pot: 'Pot: {0} diamonds.', leave: 'Leave room', abort: 'Could not charge the bets. All bets were returned.', joined: '{0} joined the room.', wait: 'Waiting for the host.', paying: 'All bets confirmed, charging diamonds.' },
+  ru: { online: 'Онлайн-комната', create: 'Создать комнату', join: 'Войти по коду', code: 'Код комнаты (6 цифр)', codeBad: 'Код должен состоять ровно из 6 цифр.', noRoom: 'Комната не найдена, заполнена или игра уже началась.', roomCode: 'Код комнаты: {0}. Мест: {1}.', seat: 'Место {0}: {1}', free: 'свободно', botFill: 'Заполнить ботами', toBets: 'Перейти к ставкам', needSeats: 'Сначала заполните все места.', betT: 'Ставки', bet: 'Ваша ставка (от 1 до {0} алмазов)', betOk: 'Подтвердить ставку', betBad: 'Ставка должна быть от 1 до {0} алмазов.', betNote: '{0}: ставка {1}, {2}.', conf: 'подтверждена', notConf: 'не подтверждена', pot: 'Банк: {0} алмазов.', leave: 'Выйти из комнаты', abort: 'Не удалось списать ставки. Все ставки возвращены.', joined: 'В комнату вошёл {0}.', wait: 'Ждём решения хоста.', paying: 'Все ставки подтверждены, списываем алмазы.' },
+  de: { online: 'Online-Raum', create: 'Raum erstellen', join: 'Mit Code beitreten', code: 'Raumcode (6 Ziffern)', codeBad: 'Der Code muss genau 6 Ziffern haben.', noRoom: 'Raum nicht gefunden, voll oder das Spiel hat schon begonnen.', roomCode: 'Raumcode: {0}. Plätze: {1}.', seat: 'Platz {0}: {1}', free: 'frei', botFill: 'Mit Bots füllen', toBets: 'Zu den Einsätzen', needSeats: 'Füllen Sie zuerst alle Plätze.', betT: 'Einsätze', bet: 'Ihr Einsatz (1 bis {0} Diamanten)', betOk: 'Einsatz bestätigen', betBad: 'Der Einsatz muss zwischen 1 und {0} Diamanten liegen.', betNote: '{0}: Einsatz {1}, {2}.', conf: 'bestätigt', notConf: 'nicht bestätigt', pot: 'Pot: {0} Diamanten.', leave: 'Raum verlassen', abort: 'Die Einsätze konnten nicht abgebucht werden. Alle Einsätze wurden zurückgegeben.', joined: '{0} ist dem Raum beigetreten.', wait: 'Warten auf den Host.', paying: 'Alle Einsätze bestätigt, Diamanten werden abgebucht.' }
 };
 const RX = {
   uk: 'Онлайн-кімнати та ставки. Хост створює кімнату з 6-значним кодом, інші входять за кодом; вільні місця до старту можна заповнити ботами. Перед роздачею відкривається фаза ставок: кожен живий гравець ставить від 1 до свого балансу (максимум 1000 алмазів), боти ставлять 0. Ставки списуються, коли всі підтвердили. У «Кожен за себе» весь банк забирає переможець. У командах 2×2 і 3×3 перемагає команда, у якої ВСІ гравці вийшли, а банк ділиться між її живими гравцями за порядком виходу: ваги 2/1 (двоє) або 3/2/1 (троє), залишок округлення отримує перший. При нічиїй ставки повертаються.',
@@ -410,7 +424,13 @@ const personal = {
     raSelf: 'Sie greifen an', rdSelf: 'Sie verteidigen', roSelf: 'Ausgeschieden', mayAddSelf: 'Sie dürfen zulegen', waitingSelf: 'Sie warten'
   }
 };
-LANGS.forEach(l => { Object.assign(X[l], X2[l], X3[l], X4[l], personal[l], roomMessages[l]); X[l].rulesArr.push(RX[l], RT[l], RSORT[l], RM[l], RP[l]); });
+const financeMessages = {
+  uk: { financeBet: 'Ваша ставка: {0}', financePot: 'Загальний банк: {0}', financeWin: 'Виграш: {0}', financeLose: 'Програш: {0}', financeBack: 'Повернено: {0}', financeOne: 'алмаз', financeFew: 'алмази', financeMany: 'алмазів' },
+  en: { financeBet: 'Your bet: {0}', financePot: 'Total pot: {0}', financeWin: 'Winnings: {0}', financeLose: 'Loss: {0}', financeBack: 'Refunded: {0}', financeOne: 'diamond', financeMany: 'diamonds' },
+  ru: { financeBet: 'Ваша ставка: {0}', financePot: 'Общий банк: {0}', financeWin: 'Выигрыш: {0}', financeLose: 'Проигрыш: {0}', financeBack: 'Возвращено: {0}', financeOne: 'алмаз', financeFew: 'алмаза', financeMany: 'алмазов' },
+  de: { financeBet: 'Ihr Einsatz: {0}', financePot: 'Gesamter Pot: {0}', financeWin: 'Gewinn: {0}', financeLose: 'Verlust: {0}', financeBack: 'Zurückerstattet: {0}', financeOne: 'Diamant', financeMany: 'Diamanten' }
+};
+LANGS.forEach(l => { Object.assign(X[l], X2[l], X3[l], X4[l], personal[l], roomMessages[l], financeMessages[l]); X[l].rulesArr.push(RX[l], RT[l], RSORT[l], RM[l], RP[l]); });
 
 CC.addI18n(X);
 const m = (k, ...a) => CC.t(k, ...a);
@@ -481,20 +501,44 @@ function eventText(events, fallback = '', legacy = false) {
 }
 
 let currentEvents = [], oldMessage = '', rewardParts = [], lastAnnouncement = null;
+let narratedEndGid = null;
 const rewardText = () => rewardParts.map(part => m(...part)).join(' ');
 function messageText() {
   const fallback = G.over && G.result ? m(myResult()) : oldMessage;
   return eventText(currentEvents, fallback);
 }
 const statusText = () => [messageText(), rewardText()].filter(Boolean).join(' ');
+function announceOnlineEnd(text) {
+  // Keep each screen reader update in the live region while the narrator queues it.
+  const entry = document.createElement('div');
+  entry.textContent = text;
+  $('end-announcements').append(entry);
+  CC.say(text, true);
+}
+function clearEndAnnouncements() {
+  $('end-announcements').replaceChildren();
+  narratedEndGid = null;
+}
 function showEvents(events, start, announce = true, fallback = '') {
   currentEvents = events;
   oldMessage = typeof fallback === 'string' ? fallback : '';
   rewardParts = [];
   const text = statusText();
   render(text);
-  if (!announce || !text) return;
-  lastAnnouncement = clean(text);
+  const opening = financeOpening();
+  if (narratedEndGid !== null && narratedEndGid !== G.gid) clearEndAnnouncements();
+  if (ROOM && G.over) {
+    if (announce && text && narratedEndGid !== G.gid) {
+      narratedEndGid = G.gid;
+      lastAnnouncement = CC.lastPhrase = clean(text);
+      announceOnlineEnd(lastAnnouncement);
+    }
+    if (opening) announceOnlineEnd(clean(opening));
+    return;
+  }
+  const spoken = [announce ? text : '', opening].filter(Boolean).join(' ');
+  if (!spoken) return;
+  lastAnnouncement = clean(spoken);
   CC.say(lastAnnouncement, false, start);
 }
 
@@ -647,10 +691,13 @@ function cardSvg(c, large) {
 const cardHtml = c => cardSvg(c, cardLabelToggle.checked);
 document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
 function renderPlayers() {
+  const plurals = new Intl.PluralRules(lang);
   $('opps').innerHTML = gameRules().orderFrom(ME).map(id => {
     const p = G.p[id], turn = !G.over && !p.out && id === G.act;
-    const team = teamL(p);
-    const self = ROOM && id === ME ? ' (' + m('you') + ')' : '';
+    const isSelf = id === ME;
+    const name = playerName(p);
+    const team = cur.fmt === 'ffa' ? '' : m('tm', p.team ? 'B' : 'A');
+    const self = ROOM && isSelf ? ' (' + m('you') + ')' : '';
     let roleKey = '';
     if (p.out) roleKey = 'ro';
     else if (!G.over) {
@@ -658,12 +705,20 @@ function renderPlayers() {
       else if (id === G.atk) roleKey = 'ra';
       else roleKey = turn ? 'mayAdd' : 'waiting';
     }
-    const role = roleKey && m(id === ME ? roleKey + 'Self' : roleKey);
+    const role = roleKey && m(isSelf ? roleKey + 'Self' : roleKey);
+    const turnText = turn ? m(isSelf ? 'yourTurn' : 'toAct') : '';
+    const count = p.count ?? p.hand.length;
+    const plural = plurals.select(count);
+    const cardText = p.out ? '' : m(plural === 'one' ? 'playerCardsOne' : plural === 'few' ? 'playerCardsFew' : 'playerCardsOther', count);
+    const description = [isSelf ? m('you') : name, team, cardText, role, turnText].filter(Boolean).join('. ') + '.';
     return `<li class="opp${p.out ? ' out' : ''}${turn ? ' turn' : ''}" data-seat="${id}">
-      <b>${esc(playerName(p))}${self}</b>${team ? '<small>' + team + '</small>' : ''}
-      ${p.out ? '' : '<small>' + m('cn', p.count ?? p.hand.length) + '</small>'}
-      ${role ? '<small class="role">' + role + '</small>' : ''}
-      ${turn ? '<strong>' + m(id === ME ? 'yourTurn' : 'toAct') + '</strong>' : ''}
+      <span class="opp-description">${esc(description)}</span>
+      <div aria-hidden="true">
+        <b>${esc(name)}${self}</b>${team ? '<small> (' + team + ')</small>' : ''}
+        ${p.out ? '' : '<small>' + m('cn', count) + '</small>'}
+        ${role ? '<small class="role">' + role + '</small>' : ''}
+        ${turnText ? '<strong>' + turnText + '</strong>' : ''}
+      </div>
     </li>`;
   }).join('');
 }
@@ -684,6 +739,7 @@ function render(msg) {
   trump.classList.toggle('red', color === 'red');
   trump.setAttribute('aria-label', m('tp', fc(G.trump)));
   $('i-deck').textContent = m('dk', G.deck.length);
+  renderFinance();
   renderPlayers();
   const t = $('g-tbl'); t.innerHTML = ''; t.setAttribute('aria-label', m('tbl'));
   const me = G.p[ME], myDef = G.def === ME && G.act === ME && !G.over, open = G.table.filter(x => !x.d).length;
@@ -891,6 +947,7 @@ function applyLang() {
     if (CC.lastPhrase === lastAnnouncement) CC.lastPhrase = lastAnnouncement = clean(messageText());
   }
   if (ROOM) uiRoom();
+  renderFinance();
 }
 $('o-lng').onchange = e => CC.setLang(e.target.value);
 CC.on('lang', applyLang);
@@ -956,6 +1013,51 @@ const nick = () => (CC.profile && CC.profile.nickname) || 'Player';
 const cfgNow = () => ({ fmt: $('o-fmt').value, bots: +$('o-bots').value, deck: +$('o-deck').value, lv: $('o-lv').value, mode: $('o-mode').value });
 const balance = () => Math.min(1000, (CC.profile && CC.profile.gems) || 0);
 const humans = () => Object.values(RS.seats || {}).filter(x => x && x.uid);
+let finance = null;
+
+function financeText(key, amount, spoken) {
+  const plural = spoken && new Intl.PluralRules(lang).select(amount);
+  const unit = spoken ? m(plural === 'one' ? 'financeOne' : plural === 'few' ? 'financeFew' : 'financeMany') : '💎';
+  return m(key, amount + ' ' + unit);
+}
+function financeBets(spoken) {
+  return [financeText('financeBet', finance.bet, spoken), financeText('financePot', finance.pot, spoken)].join(spoken ? '. ' : ' · ');
+}
+function renderFinance() {
+  if (ROOM && G && !RS.resumeGid && finance?.gid !== G.gid) {
+    finance = { gid: G.gid, announced: RS.resumedGid === G.gid };
+  }
+  if (ROOM && G && finance?.gid === G.gid && finance.bet == null && (RS.phase === 'play' || RS.phase === 'over')) {
+    const bets = RS.bets || {};
+    const players = G.p.filter(p => !p.bot).map(p => RS.seats?.[p.id]?.uid);
+    if (bets[UID]?.paid && players.every(uid => uid && bets[uid]?.paid)) {
+      finance.bet = bets[UID].amount | 0;
+      finance.pot = players.reduce((total, uid) => total + (bets[uid].amount | 0), 0);
+    }
+  }
+  const row = $('finance');
+  const anchor = ROOM && !G ? $('room-code') : $('game-info');
+  if (anchor.nextElementSibling !== row) anchor.after(row);
+  row.hidden = !ROOM || finance?.bet == null || !!RS.resumeGid;
+  if (row.hidden) return;
+  const result = finance.result;
+  $('finance-bets').textContent = financeBets(false);
+  $('finance-result').textContent = result ? ' · ' + financeText(result.key, result.amount, false) : '';
+  $('finance-result').className = result?.style || '';
+  $('finance-spoken').textContent = financeBets(true) + (result ? '. ' + financeText(result.key, result.amount, true) : '');
+}
+function financeOpening() {
+  if ($('finance').hidden || finance.announced) return '';
+  finance.announced = true;
+  return financeBets(true) + '.';
+}
+function refreshFinance() {
+  renderFinance();
+  const opening = financeOpening();
+  if (!opening) return;
+  if (G?.over) announceOnlineEnd(clean(opening));
+  else say(opening);
+}
 
 // У сховищі немає карт чи стану гри. Дані про місце завжди читаємо з Firebase.
 const ROOM_KEY = 'durak_room';
@@ -1108,6 +1210,7 @@ function joinRoom(savedCode) {
 }
 function enterRoom(code, host, resumeGid) {
   if (ROOM || unsub.length) return;
+  if (!resumeGid) finance = null;
   snd.myTurn = false;
   ROOM = code; HOST = host; RS = { resumeGid }; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; resetSeries();
   rememberRoom();
@@ -1125,7 +1228,7 @@ function enterRoom(code, host, resumeGid) {
     if (prev) Object.values(RS.seats).forEach(x => { if (x.uid && !Object.values(prev).some(y => y.uid === x.uid)) say(m('joined', x.nick)); });
     uiRoom(); setupPresence(); syncPresence(); if (!HOST && RS.state) applyPublic();
   });
-  L('bets', v => { RS.bets = v || {}; uiBets(); if (RS.shares) claim(); });
+  L('bets', v => { RS.bets = v || {}; uiBets(); refreshFinance(); claim(); });
   L('state', v => { RS.state = v; if (!HOST && v) applyPublic(); });
   L('hands/' + UID, v => { MYHAND = v || []; RS.handReady = true; if (!HOST && RS.state) applyPublic(); });
   L('shares', v => { RS.shares = v || {}; claim(); });
@@ -1143,6 +1246,9 @@ function leaveLocal(preserve = false) {
   disarmPresence(); stopTimer(false); notice('');
   if (releaseTab) { releaseTab(); releaseTab = null; }
   ROOM = null; HOST = false; RS = {}; G = null; selI = null; ME = 0; MYHAND = []; resetSeries();
+  clearEndAnnouncements();
+  if (!preserve) finance = null;
+  renderFinance();
   $('g-hand').textContent = ''; $('opps').textContent = ''; $('status').textContent = '';
   CHAT = []; unread = 0; $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); updateChatBtn();
   $('room').hidden = true; $('game').hidden = true; $('setup').hidden = false; $('h-setup').focus();
@@ -1198,6 +1304,7 @@ function onPhase() {
     if (HOST && !startedG) { startedG = true; start(series.seriesActive); }
   }
   uiRoom();
+  refreshFinance();
 }
 function uiRoom() {
   if (!ROOM || !RS.meta) return;
@@ -1305,10 +1412,11 @@ function applyPublic() {
   showEvents(st.events, !!st.start, version !== lastVer, st.msg);
   lastVer = version;
   if (RS.resumeGid) {
+    RS.resumedGid = G.gid;
     RS.resumeGid = null;
     if (noticeKey !== 'noStorage') notice('rejoined');
     $('game').focus();
-    if (RS.shares) claim();
+    refreshFinance();
   }
   const tt = st.timer;
   if (tt && !G.over) {
@@ -1321,13 +1429,20 @@ function applyPublic() {
     $('end').hidden = false; $('b-again').hidden = true; endSound(res);
     reward(res);
   }
+  claim();
+}
+function paidFinishers(game, bets, uidAt) {
+  return game.result.draw ? [] : game.fin.map(id => {
+    const uid = uidAt(id);
+    return uid && bets[uid]?.paid && (cur.fmt === 'ffa' || game.p[id].team === game.result.wt) ? uid : null;
+  }).filter(Boolean);
 }
 async function settleOnline() {
   const bets = RS.bets || {}, paid = G.p.filter(p => p.uid && bets[p.uid] && bets[p.uid].paid);
   if (!paid.length) return;
-  const pot = paid.reduce((t, p) => t + (bets[p.uid].amount | 0), 0), r = G.result, ffa = cur.fmt === 'ffa';
+  const pot = paid.reduce((t, p) => t + (bets[p.uid].amount | 0), 0), ffa = cur.fmt === 'ffa';
   let shares = {};
-  const winners = r.draw ? [] : G.fin.filter(id => G.p[id].uid && bets[G.p[id].uid] && bets[G.p[id].uid].paid && (ffa || G.p[id].team === r.wt)).map(id => G.p[id].uid);
+  const winners = paidFinishers(G, bets, id => G.p[id].uid);
   if (winners.length) shares = CC.splitPotByFinishOrder(pot, ffa ? [winners[0]] : winners);
   else paid.forEach(p => { shares[p.uid] = bets[p.uid].amount | 0; });
   const t = await R.runTransaction(rref('payoutDone'), v => v ? undefined : true);
@@ -1335,16 +1450,28 @@ async function settleOnline() {
 }
 async function claim() {
   const sh = RS.shares || {}, b = (RS.bets || {})[UID];
-  if (RS.resumeGid || claimed || !b || !b.paid || !Object.keys(sh).length) return;
+  if (RS.resumeGid || claimed || !G?.over || !G.result || !b?.paid || !Object.keys(sh).length) return;
   claimed = true;
   const amt = sh[UID] | 0, uid = UID;
+  const session = RS, round = finance, gid = G.gid;
+  const refund = !paidFinishers(G, RS.bets, id => RS.seats?.[id]?.uid).length;
   const t = await R.runTransaction(rref('claimed/' + UID), v => v ? undefined : true).catch(() => null);
-  if (!t) { claimed = false; notice('roomRetry'); return; }
+  if (!t) {
+    if (session === RS && G?.gid === gid) { claimed = false; notice('roomRetry'); }
+    return;
+  }
   if (!t.committed || CC.auth.currentUser?.uid !== uid) return;
   addNet(amt - (b.amount | 0));
-  if (!amt) { say(m('payLose'), true); return; }
-  await CC.addGems(amt);
-  say((RS.state && RS.state.result && RS.state.result.draw) ? m('payBack', amt) : m('payWin', amt), true);
+  if (amt) {
+    const payment = await CC.addGems(amt).catch(() => null);
+    if (!payment?.committed) return;
+  }
+  if (!round || finance !== round || session !== RS || CC.auth.currentUser?.uid !== uid) return;
+  round.result = amt
+    ? { key: refund ? 'financeBack' : 'financeWin', amount: amt, style: refund ? '' : 'finance-win' }
+    : { key: 'financeLose', amount: b.amount | 0, style: 'finance-lose' };
+  renderFinance();
+  announceOnlineEnd(clean(financeText(round.result.key, round.result.amount, true)) + '.');
 }
 $('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom(); $('b-leave').onclick = leaveRoom;
 $('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
