@@ -32,6 +32,7 @@
   .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
   .opp.out { background:color-mix(in srgb, var(--bg-d) 89%, var(--txt)); border-color:color-mix(in srgb, var(--border) 40%, var(--bg-d)); }
   .opp strong { color:var(--acc); font-size:.9em; }
+  .opp-description { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .bub { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); background:#fff; color:#111; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; width:max-content; max-width:100%; box-shadow:0 4px 12px rgba(0,0,0,.4); z-index:6; }
   .bub::after { content:''; position:absolute; top:100%; left:50%; margin-left:-6px; border:6px solid transparent; border-top-color:#fff; }
   .phr { display:flex; gap:6px; overflow-x:auto; padding:4px 0 8px; scrollbar-width:thin; } .phr button { flex:0 0 auto; min-height:40px; padding:4px 12px; font-size:14px; white-space:nowrap; }
@@ -188,6 +189,7 @@ let lang = CC.getLang();
 // ---------- переклади ----------
 const X = {
   uk: { turnOrder: 'Порядок гри, починаючи з вас', yourTurn: 'Ваш хід', toAct: 'Зараз ходить', mayAdd: 'Може підкинути', waiting: 'Очікує',
+    playerCardsOne: '{0} карта', playerCardsFew: '{0} карти', playerCardsOther: '{0} карт',
     gameOver: 'Гру завершено.', back: '← До каталогу', repeat: 'Повторити', rules: 'Правила', table: 'Стіл', fmt: 'Формат', ffa: 'Кожен за себе', t22: 'Команди 2×2', t33: 'Команди 3×3', bots: 'Кількість ботів', deck: 'Колода', diff: 'Складність', easy: 'Легкий', medium: 'Середній', hard: 'Важкий', start: 'Почати гру', again: 'Нова гра', menu: 'Налаштування', bito: 'Бито', take: 'Забрати', close: 'Закрити', n24: '24 карти (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карти (2–Туз)',
     hand: 'Ваші карти', tbl: 'Карти на столі', acts: 'Кнопки дій', dk: 'Колода: {0}', tp: 'Козир: {0}', you: 'Ви', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козир', ra: 'атакує', rd: 'захищається', ro: 'вийшов', cn: 'карт: {0}',
     hi: 'Раді вас вітати у грі Дурак! Хочу побажати удачі!', deckUp: 'Колоду змінено на {0} карт, щоб усім вистачило карт.', trump: 'Козир: {0}.',
@@ -204,6 +206,7 @@ const X = {
       'Хто ходить першим. У першій партії — власник наймолодшого козиря. Реванш («Нова гра» без зміни налаштувань): першим ходить переможець (або гравець команди-переможця) і атакує того, хто програв. Зміна налаштувань або вихід у каталог скидає серію.',
       'Клавіші. H — правила, R — повторити останню фразу, T — озвучити стіл. ←/→ — карти в руці по колу, ↑/↓ — між зонами: рука, кнопки дій, стіл. Enter або пробіл — активувати.'] },
   en: { turnOrder: 'Turn order starting with you', yourTurn: 'Your turn', toAct: 'To move', mayAdd: 'May add cards', waiting: 'Waiting',
+    playerCardsOne: '{0} card', playerCardsOther: '{0} cards',
     gameOver: 'Game over.', back: '← Back to catalog', repeat: 'Repeat', rules: 'Rules', table: 'Table', fmt: 'Format', ffa: 'Free for all', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Number of bots', deck: 'Deck', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', start: 'Start game', again: 'New game', menu: 'Settings', bito: 'Done', take: 'Take', close: 'Close', n24: '24 cards (9–Ace)', n36: '36 cards (6–Ace)', n52: '52 cards (2–Ace)',
     hand: 'Your cards', tbl: 'Cards on the table', acts: 'Action buttons', dk: 'Deck: {0}', tp: 'Trump: {0}', you: 'You', bot: 'Bot {0}', tm: 'team {0}', tr: 'trump', ra: 'attacks', rd: 'defends', ro: 'out', cn: 'cards: {0}',
     hi: 'Welcome to the game Durak! Good luck!', deckUp: 'The deck was changed to {0} cards so that everyone gets enough cards.', trump: 'Trump: {0}.',
@@ -220,6 +223,7 @@ const X = {
       'Who goes first. In the first game: the owner of the lowest trump. Rematch ("New game" with unchanged settings): the winner (or a player of the winning team) goes first and attacks the loser. Changing settings or leaving to the catalog resets the series.',
       'Keys. H — rules, R — repeat the last phrase, T — read out the table. ←/→ — cards in hand in a loop, ↑/↓ — between zones: hand, action buttons, table. Enter or Space — activate.'] },
   ru: { turnOrder: 'Порядок игры, начиная с вас', yourTurn: 'Ваш ход', toAct: 'Сейчас ходит', mayAdd: 'Может подкинуть', waiting: 'Ожидает',
+    playerCardsOne: '{0} карта', playerCardsFew: '{0} карты', playerCardsOther: '{0} карт',
     gameOver: 'Игра завершена.', back: '← В каталог', repeat: 'Повторить', rules: 'Правила', table: 'Стол', fmt: 'Формат', ffa: 'Каждый сам за себя', t22: 'Команды 2×2', t33: 'Команды 3×3', bots: 'Количество ботов', deck: 'Колода', diff: 'Сложность', easy: 'Лёгкий', medium: 'Средний', hard: 'Тяжёлый', start: 'Начать игру', again: 'Новая игра', menu: 'Настройки', bito: 'Бито', take: 'Взять', close: 'Закрыть', n24: '24 карты (9–Туз)', n36: '36 карт (6–Туз)', n52: '52 карты (2–Туз)',
     hand: 'Ваши карты', tbl: 'Карты на столе', acts: 'Кнопки действий', dk: 'Колода: {0}', tp: 'Козырь: {0}', you: 'Вы', bot: 'Бот {0}', tm: 'команда {0}', tr: 'козырь', ra: 'атакует', rd: 'защищается', ro: 'вышел', cn: 'карт: {0}',
     hi: 'Рады приветствовать вас в игре Дурак! Желаю удачи!', deckUp: 'Колода изменена на {0} карт, чтобы всем хватило карт.', trump: 'Козырь: {0}.',
@@ -236,6 +240,7 @@ const X = {
       'Кто ходит первым. В первой партии — владелец младшего козыря. Реванш («Новая игра» без смены настроек): первым ходит победитель (или игрок команды-победителя) и атакует проигравшего. Смена настроек или выход в каталог сбрасывает серию.',
       'Клавиши. H — правила, R — повторить последнюю фразу, T — озвучить стол. ←/→ — карты в руке по кругу, ↑/↓ — между зонами: рука, кнопки действий, стол. Enter или пробел — действие.'] },
   de: { turnOrder: 'Spielreihenfolge ab Ihnen', yourTurn: 'Sie sind am Zug', toAct: 'Am Zug', mayAdd: 'Darf zulegen', waiting: 'Wartet',
+    playerCardsOne: '{0} Karte', playerCardsOther: '{0} Karten',
     gameOver: 'Spiel beendet.', back: '← Zum Katalog', repeat: 'Wiederholen', rules: 'Regeln', table: 'Tisch', fmt: 'Format', ffa: 'Jeder für sich', t22: 'Teams 2×2', t33: 'Teams 3×3', bots: 'Anzahl der Bots', deck: 'Kartenspiel', diff: 'Schwierigkeit', easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', start: 'Spiel starten', again: 'Neues Spiel', menu: 'Einstellungen', bito: 'Fertig', take: 'Aufnehmen', close: 'Schließen', n24: '24 Karten (9–Ass)', n36: '36 Karten (6–Ass)', n52: '52 Karten (2–Ass)',
     hand: 'Ihre Karten', tbl: 'Karten auf dem Tisch', acts: 'Aktionsschaltflächen', dk: 'Stapel: {0}', tp: 'Trumpf: {0}', you: 'Sie', bot: 'Bot {0}', tm: 'Team {0}', tr: 'Trumpf', ra: 'greift an', rd: 'verteidigt', ro: 'raus', cn: 'Karten: {0}',
     hi: 'Willkommen im Spiel Durak! Viel Glück!', deckUp: 'Das Kartenspiel wurde auf {0} Karten geändert, damit alle genug Karten bekommen.', trump: 'Trumpf: {0}.',
@@ -647,10 +652,13 @@ function cardSvg(c, large) {
 const cardHtml = c => cardSvg(c, cardLabelToggle.checked);
 document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
 function renderPlayers() {
+  const plurals = new Intl.PluralRules(lang);
   $('opps').innerHTML = gameRules().orderFrom(ME).map(id => {
     const p = G.p[id], turn = !G.over && !p.out && id === G.act;
-    const team = teamL(p);
-    const self = ROOM && id === ME ? ' (' + m('you') + ')' : '';
+    const isSelf = id === ME;
+    const name = playerName(p);
+    const team = cur.fmt === 'ffa' ? '' : m('tm', p.team ? 'B' : 'A');
+    const self = ROOM && isSelf ? ' (' + m('you') + ')' : '';
     let roleKey = '';
     if (p.out) roleKey = 'ro';
     else if (!G.over) {
@@ -658,12 +666,20 @@ function renderPlayers() {
       else if (id === G.atk) roleKey = 'ra';
       else roleKey = turn ? 'mayAdd' : 'waiting';
     }
-    const role = roleKey && m(id === ME ? roleKey + 'Self' : roleKey);
+    const role = roleKey && m(isSelf ? roleKey + 'Self' : roleKey);
+    const turnText = turn ? m(isSelf ? 'yourTurn' : 'toAct') : '';
+    const count = p.count ?? p.hand.length;
+    const plural = plurals.select(count);
+    const cardText = p.out ? '' : m(plural === 'one' ? 'playerCardsOne' : plural === 'few' ? 'playerCardsFew' : 'playerCardsOther', count);
+    const description = [isSelf ? m('you') : name, team, cardText, role, turnText].filter(Boolean).join('. ') + '.';
     return `<li class="opp${p.out ? ' out' : ''}${turn ? ' turn' : ''}" data-seat="${id}">
-      <b>${esc(playerName(p))}${self}</b>${team ? '<small>' + team + '</small>' : ''}
-      ${p.out ? '' : '<small>' + m('cn', p.count ?? p.hand.length) + '</small>'}
-      ${role ? '<small class="role">' + role + '</small>' : ''}
-      ${turn ? '<strong>' + m(id === ME ? 'yourTurn' : 'toAct') + '</strong>' : ''}
+      <span class="opp-description">${esc(description)}</span>
+      <div aria-hidden="true">
+        <b>${esc(name)}${self}</b>${team ? '<small> (' + team + ')</small>' : ''}
+        ${p.out ? '' : '<small>' + m('cn', count) + '</small>'}
+        ${role ? '<small class="role">' + role + '</small>' : ''}
+        ${turnText ? '<strong>' + turnText + '</strong>' : ''}
+      </div>
     </li>`;
   }).join('');
 }
