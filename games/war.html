@@ -413,7 +413,7 @@ let warRandom = Math.random, warSession = null, warBusy = false;
 const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(warRandom() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const nearest = (n, a) => a.reduce((b, x) => (Math.abs(x - n) < Math.abs(b - n) || (Math.abs(x - n) === Math.abs(b - n) && x > b)) ? x : b, a[0]);
 const mkDeck = n => { const d = []; for (const [s, sym, col] of SUITS) for (let v = n === 36 ? 6 : 2; v <= 14; v++) d.push({ id: s + v, v, suit: s, sym, col }); return shuf(d); };
-let G = null, cur = null, botT = null, ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, refunding = false, claimed = false, prevBets = {}, lastVer = null, overDone = null, presIdx = null;
+let G = null, cur = null, botT = null, ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, claimed = false, prevBets = {}, lastVer = null, overDone = null, presIdx = null;
 const botCtl = p => !!(p.bot || p.sub);
 const alive = () => G.p.filter(p => !p.out);
 const cfgNow = () => ({ deck: +$('o-deck').value, k: +$('o-pl').value, lv: +$('o-lv').value });
@@ -530,22 +530,22 @@ async function start(resumeId = null) {
   render(msg); warSpeak([warPrefs().greet?m('hi'):null,warPrefs().round?m('rnd',G.rounds):null].filter(Boolean).join(' ')); pub(msg, true); botTimer();
   if(G.over) onOver(); else $('b-flip').focus();
 }
-function step(msg, before) { warEffects(before); if(!G.over && G.need.find(i=>!G.acted.includes(i))===ME)warPlay('turn',.3); render(msg); say(msg, true); pub(msg); if (G.over) onOver(); botTimer(); }
-function onOver() {
+function step(msg, before) { warEffects(before); if(!G.over && G.need.find(i=>!G.acted.includes(i))===ME)warPlay('turn',.3); render(msg); say(msg, true); const final = pub(msg); if (G.over) onOver(final); botTimer(); }
+function onOver(final) {
   if (overDone === G.gid) return; overDone = G.gid;
   const res = myRes(); if(res==='lose')warEvent('lose');
   $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST); ($('b-again').hidden ? $('b-menu') : $('b-again')).focus();
   if (warSession && !ROOM) warBusy=true;
   const { gid, resultUid } = G;
-  reward(res).then(t => {
+  Promise.resolve(final).then(result => {
+    if (G?.gid !== gid || (RS.stakes && HOST && !result?.committed)) return '';
+    return reward(res);
+  }).then(t => {
     if (t && G?.gid === gid && (CC.auth.currentUser?.uid ?? null) === resultUid) {
       $('status').textContent += ' ' + t; say(t, true);
     }
   }).finally(()=>{warBusy=false;});
-  if (ROOM && HOST) {
-    if (RS.stakes) RS.finishing = CC.stakes.finish(RS.stakes, gid).catch(() => null);
-    settleOnline();
-  }
+  if (ROOM && HOST && !RS.stakes) settleOnline();
 }
 function botTimer() {
   clearTimeout(botT);
@@ -854,7 +854,7 @@ async function joinRoom() {
   } catch (e) { say(m('noRoom')); }
 }
 function enterRoom(code, host, stakes) {
-  ROOM = code; HOST = host; RS = { stakes }; presIdx = null; stopTimer(false); startedG = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; chatFirst = true; chatSeen = {};
+  ROOM = code; HOST = host; RS = { stakes }; presIdx = null; stopTimer(false); startedG = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; chatFirst = true; chatSeen = {};
   $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true; $('chat').hidden = false;
   L('meta', v => { RS.meta = v; uiRoom(); });
   const receiveSeats = v => {
@@ -875,7 +875,8 @@ function enterRoom(code, host, stakes) {
       RS.round = round; RS.phase = round?.phase; RS.bets = round?.bets || {};
       if (round) refreshSeats();
       if (changed || !round) onPhase();
-      else { uiBets(); claim(); }
+      else uiBets();
+      if (RS.stakes === stakes) { claim(); if (RS.rematch) toBetting(false); }
     });
   } else {
     L('phase', v => { RS.phase = v; onPhase(); });
@@ -898,16 +899,19 @@ function leaveLocal() {
   $('setup').hidden = false; $('h-setup').focus();
 }
 async function leaveRoom() {
-  const session = RS; session.leaving = true;
+  const session = RS, host = HOST; session.leaving = true;
   try {
     if (RS.stakes) {
-      if (presIdx != null) R.set(presRef(), false).catch(() => {});
-      await CC.stakes.leave(session.stakes, HOST, session.round?.id);
+      if (!host && presIdx != null) R.set(presRef(), false).catch(() => {});
+      await CC.stakes.leave(session.stakes, host, session.round?.id);
     } else if (HOST) await R.set(rref(), null);
     else if (RS.phase === 'lobby') await R.runTransaction(rref('seats'), s => { if (s) Object.keys(s).forEach(k => { if (s[k] && s[k].uid === UID) delete s[k]; }); return s; });
     else if (presIdx != null) await R.set(R.ref(R.db, `rooms/war/${ROOM}/seats/${presIdx}/connected`), false);
-  } catch (e) {}
+  } catch (e) {
+    if (session.stakes && host && session === RS) { session.leaving = false; say(warError()); return false; }
+  }
   if (session === RS) leaveLocal();
+  return true;
 }
 // присутність: прапорець connected у seats/{i}/connected, скидається через onDisconnect
 const presRef = () => rref(RS.stakes ? 'stakePresence/' + UID : 'seats/' + presIdx + '/connected');
@@ -931,8 +935,14 @@ function onPhase() {
   const ph = RS.phase;
   if (ph == null) { if (RS.seen || RS.stakes) leaveLocal(); return; }
   RS.seen = true;
-  if (ph === 'betting') { startedG = false; refunding = false; claimed = false; overDone = null; prevBets = {}; G = null; stopTimer(false); $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
-  if (ph === 'aborted' && !RS.stakes) abortMine();
+  if (ph === 'betting') { startedG = false; claimed = false; overDone = null; prevBets = {}; G = null; stopTimer(false); $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
+  if (ph === 'aborted') {
+    const wasPlaying = !!G;
+    stopTimer(false); clearTimeout(botT); G = null;
+    $('game').hidden = true; $('end').hidden = true; $('room').hidden = false;
+    if (wasPlaying) $('h-room').focus();
+    say(CC.stakes.cancelledMessage());
+  }
   if (ph === 'play') {
     if (RS.stakes && HOST && RS.round.startedBy !== RS.stakes.clientId) HOST = false;
     $('room').hidden = true;
@@ -951,7 +961,8 @@ function uiRoom() {
   for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? x.nick + (x.bot ? ' (bot)' : '') : m('free')); ul.appendChild(li); }
   $('host-ctl').hidden = !(HOST && ph === 'lobby');
   $('betbox').hidden = !(ph === 'betting' || ph === 'paying');
-  $('room-msg').textContent = (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
+  $('room-msg').textContent = ph === 'aborted' ? CC.stakes.cancelledMessage()
+    : (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
   $('l-bet').textContent = m('bet', balance());
   uiBets();
 }
@@ -989,18 +1000,6 @@ function payMine() {
     if (session.stakeRetry) return;
     session.stakeRetry = setTimeout(() => { session.stakeRetry = null; if (RS === session) payMine(); }, 1200);
   });
-  if (session.phase === 'aborted' && !refunding && Object.values(session.bets).every(b => b.failed || b.refunded || b.cancelled)) {
-    refunding = true;
-    say(m('abort'));
-  }
-}
-async function abortMine() {
-  const b = (RS.bets || {})[UID]; say(m('abort'));
-  if (!b || !b.paid || b.refunded || refunding) return;
-  refunding = true;
-  const uid = UID;
-  await R.update(rref('bets/' + uid), { refunded: true });
-  if (CC.auth.currentUser?.uid === uid) await CC.addGems(b.amount | 0);
 }
 async function fillBots() {
   if (!HOST || RS.phase !== 'lobby') return;
@@ -1017,23 +1016,35 @@ async function toBetting(check) {
   try {
     const final = await session.finishing;
     if (session !== RS || session.leaving) return;
-    const round = final?.committed ? final.snapshot.val() : session.round;
-    session.rematch = round?.phase === 'over' && !CC.stakes.canRematch(round.id, session.shares, session.claims);
+    const round = session.round?.phase === 'over' ? session.round : (final?.snapshot.val()?.stakeRound || session.round);
+    if (final && !final.committed) return;
+    session.rematch = round?.phase === 'over' && !CC.stakes.canRematch(round, session.shares, session.claims);
     if (!session.rematch) await CC.stakes.open(session.stakes, round);
   } catch (e) { if (session === RS) say(warError()); }
   finally { session.opening = false; }
 }
 function pub(msg, isStart) {
-  if (!ROOM || !HOST || !G) return;
-  R.update(rref(), { state: {
+  if (!ROOM || !HOST || !G || RS.leaving) return;
+  if (RS.stakes && RS.phase !== 'play') return RS.finishing;
+  const state = {
     names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), fin: G.fin,
     table: G.table.map(t => ({ by: t.by, up: t.up ? 1 : 0, c: t.up ? t.c : null })), stage: G.stage, need: G.need, acted: G.acted, rounds: G.rounds,
     over: G.over ? 1 : 0, result: G.result || null, msg, start: isStart ? 1 : 0, ver: Date.now() + Math.random(), gid: G.gid,
-    timer: tm ? { ids: tm.ids, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } }).catch(() => {});
+    timer: tm ? { ids: tm.ids, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null };
+  if (RS.stakes && G.over) {
+    const session = RS;
+    const { shares, refund } = settlementPlan();
+    session.finishing ??= CC.stakes.finish(session.stakes, state, shares, refund).catch(() => {
+      if (session === RS) say(warError());
+      return null;
+    });
+    return session.finishing;
+  }
+  R.update(rref(), { state }).catch(() => {});
 }
 function applyPublic() {
   const st = RS.state; if (HOST || !st || !RS.meta) return;
-  if (RS.stakes && (st.gid !== RS.round?.id || !RS.seats)) return;
+  if (RS.stakes && (st.gid !== RS.round?.id || !RS.seats || !['play', 'over'].includes(RS.phase))) return;
   const me = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); ME = me == null ? 0 : +me;
   cur = { k: RS.meta.k, deck: RS.meta.deck, lv: RS.meta.lv };
   G = { gid: st.gid, lv: cur.lv, p: st.names.map((nm, i) => ({ id: i, name: nm, bot: !!st.bots[i], out: !!st.out[i], hand: new Array(st.cnt[i] | 0).fill(0) })),
@@ -1049,15 +1060,18 @@ function applyPublic() {
   } else if (tm) stopTimer(false);
   if (G.over && G.result) onOver();
 }
-async function settleOnline() {
+function settlementPlan() {
   const bets = RS.bets || {}, paid = G.p.filter(p => p.uid && bets[p.uid] && bets[p.uid].paid);
-  if (!paid.length) return;
   const pot = paid.reduce((t, p) => t + (bets[p.uid].amount | 0), 0), r = G.result, w = r.w >= 0 ? G.p[r.w] : null;
   const shares = {};
-  if (!r.draw && w && w.uid && bets[w.uid] && bets[w.uid].paid) shares[w.uid] = pot;
-  else paid.forEach(p => { shares[p.uid] = bets[p.uid].amount | 0; });
-  if (RS.stakes && G.settlementStarted) return;
-  if (RS.stakes) G.settlementStarted = true;
+  const refund = r.draw || !w?.uid || !bets[w.uid]?.paid;
+  if (refund) paid.forEach(p => { shares[p.uid] = bets[p.uid].amount | 0; });
+  else shares[w.uid] = pot;
+  return { shares, refund };
+}
+async function settleOnline() {
+  const { shares } = settlementPlan();
+  if (!Object.keys(shares).length) return;
   const sharesRef = rref('shares');
   const t = await R.runTransaction(rref('payoutDone'), v => v ? undefined : true);
   if (t.committed) await R.set(sharesRef, shares);
@@ -1065,7 +1079,7 @@ async function settleOnline() {
 async function claim() {
   const sh = RS.shares || {}, b = (RS.bets || {})[UID];
   if (claimed || !b || !b.paid || !Object.keys(sh).length) return;
-  if (RS.stakes && (!G?.over || G.gid !== RS.round?.id)) return;
+  if (RS.stakes && (RS.phase !== 'over' || RS.round.refund || !G?.over || G.gid !== RS.round.id)) return;
   claimed = true;
   const uid = UID, session = RS, gid = G?.gid, r = G?.result, seat = ME;
   const amt = sh[uid] | 0; addNet(amt - (b.amount | 0), uid).catch(() => {});
@@ -1196,6 +1210,14 @@ function voiceOff(silent) {
 
 // ---------- підключення подій ----------
 $('b-create').onclick = createRoom; $('b-join').onclick = joinRoom; $('b-leave').onclick = leaveRoom;
+$('back').addEventListener('click', async e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0 ||
+      !HOST || !RS.stakes || !['paying', 'play'].includes(RS.phase)) return;
+  e.preventDefault();
+  if (RS.leaving || !window.confirm(CC.stakes.leavePrompt())) return;
+  const url = $('back').href;
+  if (await leaveRoom()) location.assign(url);
+});
 $('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
 $('b-bet').onclick = () => writeBet(true); $('i-bet').onchange = () => writeBet(false);
 $('b-chat').onclick = () => { const p = $('chat-panel'); p.hidden = !p.hidden; $('b-chat').setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) $('chat-in').focus(); };

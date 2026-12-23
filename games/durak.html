@@ -578,14 +578,16 @@ function onMove(events) {
   reactOver(res);
   stopTimer(false); if (overDone !== G.gid) { overDone = G.gid; endSound(res); }
   showEvents(events); $('end').hidden = !!ROOM && !HOST; if (!$('end').hidden) $('b-again').focus();
-  if (ROOM) {
-    if (RS.stakes) RS.finishing = CC.stakes.finish(RS.stakes, G.gid).catch(() => null);
-    else R.set(rref('phase'), 'over');
+  if (ROOM && !RS.stakes) {
+    R.set(rref('phase'), 'over');
     R.set(rref('series'), series); settleOnline();
   }
-  pub(events);
+  const final = pub(events);
   const { gid, resultUid } = G;
-  reward(res).then(parts => {
+  Promise.resolve(final).then(result => {
+    if (G?.gid !== gid || (RS.stakes && !result?.committed)) return [];
+    return reward(res);
+  }).then(parts => {
     if (G?.gid !== gid || (CC.auth.currentUser?.uid ?? null) !== resultUid || !parts.length) return;
     rewardParts = parts;
     render(statusText());
@@ -1005,7 +1007,7 @@ document.addEventListener('keydown', e => {
 
 // ---------- онлайн-кімнати rooms/durak/{code} ----------
 const R = CC.rtdb;
-let ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, refunding = false, claimed = false, prevBets = {}, lastVer = null, MYHAND = [], overDone = null, presIdx = null;
+let ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, claimed = false, prevBets = {}, lastVer = null, MYHAND = [], overDone = null, presIdx = null;
 const rref = p => R.ref(R.db, 'rooms/durak/' + ROOM + (p ? '/' + p : ''));
 function L(p, f) {
   const session = RS;
@@ -1225,7 +1227,7 @@ function enterRoom(code, host, resumeGid, stakes) {
   if (ROOM || unsub.length) return;
   if (!resumeGid) finance = null;
   snd.myTurn = false;
-  ROOM = code; HOST = host; RS = { resumeGid, stakes }; presIdx = null; stopTimer(false); startedG = false; refunding = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; resetSeries();
+  ROOM = code; HOST = host; RS = { resumeGid, stakes }; presIdx = null; stopTimer(false); startedG = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; resetSeries();
   rememberRoom();
   $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true;
   CHAT = []; chatSeen = {}; chatFirst = true; unread = 0; updateChatBtn();
@@ -1255,7 +1257,8 @@ function enterRoom(code, host, resumeGid, stakes) {
       if (round) refreshSeats();
       if (session !== RS) return;
       if (changed || !round) onPhase();
-      else { uiBets(); refreshFinance(); claim(); }
+      else { uiBets(); refreshFinance(); }
+      claim(); if (RS.rematch) toBetting(false);
     });
   } else {
     L('phase', v => { RS.phase = v; onPhase(); });
@@ -1288,16 +1291,19 @@ function leaveLocal(preserve = false) {
   $('room').hidden = true; $('game').hidden = true; $('setup').hidden = false; $('h-setup').focus();
 }
 async function leaveRoom() {
-  const session = RS; session.leaving = true;
+  const session = RS, host = HOST; session.leaving = true;
   try {
     if (RS.stakes) {
-      if (presIdx != null) R.set(presRef(), false).catch(() => {});
-      await CC.stakes.leave(session.stakes, HOST, session.round?.id);
+      if (!host && presIdx != null) R.set(presRef(), false).catch(() => {});
+      await CC.stakes.leave(session.stakes, host, session.round?.id);
     } else if (HOST) await R.set(rref(), null);
     else if (RS.phase === 'lobby') await R.runTransaction(rref('seats'), s => { if (s) Object.keys(s).forEach(k => { if (s[k] && s[k].uid === UID) delete s[k]; }); return s; });
     else if (presIdx != null) await R.set(R.ref(R.db, `rooms/durak/${ROOM}/seats/${presIdx}/connected`), false);
-  } catch (e) {}
+  } catch (e) {
+    if (session.stakes && host && session === RS) { session.leaving = false; notice('roomRetry'); return false; }
+  }
   if (session === RS) leaveLocal();
+  return true;
 }
 const presRef = () => rref(RS.stakes ? 'stakePresence/' + UID : 'seats/' + presIdx + '/connected');
 function armPresence() {
@@ -1331,8 +1337,14 @@ function onPhase() {
   }
   if (ph === 'over' || (ph === 'aborted' && !RS.stakes)) forgetRoom(ROOM, UID);
   if (ph !== 'play' && noticeKey !== 'noStorage') notice('');
-  if (ph === 'betting') { startedG = false; refunding = false; claimed = false; overDone = null; prevBets = {}; G = null; $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
-  if (ph === 'aborted' && !RS.stakes) abortMine();
+  if (ph === 'betting') { startedG = false; claimed = false; overDone = null; prevBets = {}; G = null; $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
+  if (ph === 'aborted') {
+    const wasPlaying = !!G;
+    stopTimer(false); clearTimeout(botT); G = null; finance = null;
+    $('game').hidden = true; $('end').hidden = true; $('room').hidden = false;
+    if (wasPlaying) $('h-room').focus();
+    say(CC.stakes.cancelledMessage());
+  }
   if (ph === 'play') {
     if (RS.stakes && HOST && RS.round.startedBy !== RS.stakes.clientId) HOST = false;
     rememberRoom();
@@ -1353,7 +1365,8 @@ function uiRoom() {
   for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? (x.bot ? m('bot', i) : x.nick) : m('free')); ul.appendChild(li); }
   $('host-ctl').hidden = !(HOST && ph === 'lobby');
   $('betbox').hidden = !(ph === 'betting' || ph === 'paying');
-  $('room-msg').textContent = (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
+  $('room-msg').textContent = ph === 'aborted' ? CC.stakes.cancelledMessage()
+    : (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
   $('l-bet').textContent = m('bet', balance());
   uiBets();
 }
@@ -1391,18 +1404,6 @@ function payMine() {
     if (session.stakeRetry) return;
     session.stakeRetry = setTimeout(() => { session.stakeRetry = null; if (RS === session) payMine(); }, 1200);
   });
-  if (session.phase === 'aborted' && !refunding && Object.values(session.bets).every(b => b.failed || b.refunded || b.cancelled)) {
-    refunding = true;
-    say(m('abort'));
-  }
-}
-async function abortMine() {
-  const b = (RS.bets || {})[UID]; say(m('abort'));
-  if (!b || !b.paid || b.refunded || refunding) return;
-  refunding = true;
-  const uid = UID;
-  await R.update(rref('bets/' + uid), { refunded: true });
-  if (CC.auth.currentUser?.uid === uid) await CC.addGems(b.amount | 0);
 }
 async function fillBots() {
   if (!HOST || RS.phase !== 'lobby') return;
@@ -1419,20 +1420,32 @@ async function toBetting(check) {
   try {
     const final = await session.finishing;
     if (session !== RS || session.leaving) return;
-    const round = final?.committed ? final.snapshot.val() : session.round;
-    session.rematch = round?.phase === 'over' && !CC.stakes.canRematch(round.id, session.shares, session.claims);
+    const round = session.round?.phase === 'over' ? session.round : (final?.snapshot.val()?.stakeRound || session.round);
+    if (final && !final.committed) return;
+    session.rematch = round?.phase === 'over' && !CC.stakes.canRematch(round, session.shares, session.claims);
     if (!session.rematch) await CC.stakes.open(session.stakes, round);
   } catch (e) { if (session === RS) notice('roomRetry'); }
   finally { session.opening = false; }
 }
 function pub(events, isStart) {
-  if (!ROOM || !HOST || !G) return;
+  if (!ROOM || !HOST || !G || RS.leaving) return;
+  if (RS.stakes && RS.phase !== 'play') return RS.finishing;
   const hands = {}; G.p.forEach(p => { if (p.uid) hands[p.uid] = p.hand; });
-  R.update(rref(), { hands, state: {
+  const state = {
     order: G.order, names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), fin: G.fin,
     trump: G.trump, deckN: G.deck.length, table: G.table.map(x => ({ a: x.a, d: x.d || null, by: x.by })), atk: G.atk, def: G.def, act: G.act, lim: G.lim,
     taking: G.taking ? 1 : 0, tk: G.lastTook ? 1 : 0, over: G.over ? 1 : 0, result: G.result || null, events, msg: eventText(events, '', true), start: isStart ? 1 : 0, ver: Date.now() + Math.random(), gid: G.gid,
-    timer: tm ? { seat: tm.seat, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } });
+    timer: tm ? { seat: tm.seat, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null };
+  if (RS.stakes && G.over) {
+    const session = RS;
+    const { shares, refund } = settlementPlan();
+    session.finishing ??= CC.stakes.finish(session.stakes, state, shares, refund, { hands, series }).catch(() => {
+      if (session === RS) notice('roomRetry');
+      return null;
+    });
+    return session.finishing;
+  }
+  R.update(rref(), { hands, state });
 }
 function doAct(a) {
   if (ROOM && !HOST) R.set(rref('actions/' + UID), { a: a.a, i: a.i == null ? -1 : a.i, s: a.s == null ? -1 : a.s, n: Date.now() + Math.random() });
@@ -1448,7 +1461,7 @@ function onActions(all) {
 }
 function applyPublic() {
   const st = RS.state; if (HOST || !st || !RS.meta || !st.names || !st.trump) return;
-  if (RS.stakes && st.gid !== RS.round?.id) return;
+  if (RS.stakes && (st.gid !== RS.round?.id || !['play', 'over'].includes(RS.phase))) return;
   if (RS.resumeGid) {
     if (!RS.handReady || !RS.phase) return;
     if (st.gid !== RS.resumeGid || st.over) { leaveLocal(); notice('gameOver'); return; }
@@ -1493,26 +1506,39 @@ function paidFinishers(game, bets, uidAt) {
     return uid && bets[uid]?.paid && (cur.fmt === 'ffa' || game.p[id].team === game.result.wt) ? uid : null;
   }).filter(Boolean);
 }
-async function settleOnline() {
+function settlementPlan() {
   const bets = RS.bets || {}, paid = G.p.filter(p => p.uid && bets[p.uid] && bets[p.uid].paid);
-  if (!paid.length) return;
   const pot = paid.reduce((t, p) => t + (bets[p.uid].amount | 0), 0), ffa = cur.fmt === 'ffa';
   let shares = {};
   const winners = paidFinishers(G, bets, id => G.p[id].uid);
   if (winners.length) shares = CC.splitPotByFinishOrder(pot, ffa ? [winners[0]] : winners);
   else paid.forEach(p => { shares[p.uid] = bets[p.uid].amount | 0; });
-  if (RS.stakes && G.settlementStarted) return;
-  if (RS.stakes) G.settlementStarted = true;
+  return { shares, refund: !winners.length };
+}
+async function settleOnline() {
+  const { shares } = settlementPlan();
+  if (!Object.keys(shares).length) return;
   const sharesRef = rref('shares');
   const t = await R.runTransaction(rref('payoutDone'), v => v ? undefined : true);
   if (t.committed) await R.set(sharesRef, shares);
 }
 async function claim() {
   const sh = RS.shares || {}, b = (RS.bets || {})[UID];
-  if (RS.resumeGid || claimed || !G?.over || !G.result || !b?.paid || !Object.keys(sh).length) return;
-  claimed = true;
+  if (RS.resumeGid || claimed || !G?.over || !G.result || !b?.paid) return;
   const amt = sh[UID] | 0, uid = UID;
   const session = RS, round = finance, gid = G.gid;
+  if (session.stakes) {
+    if (session.phase !== 'over' || session.round.id !== gid) return;
+    if (session.round.refund) {
+      if (!b.refunded || round?.gid !== gid) return;
+      claimed = true;
+      round.result = { key: 'financeBack', amount: b.amount, style: '' };
+      renderFinance();
+      return;
+    }
+  }
+  if (!Object.keys(sh).length) return;
+  claimed = true;
   const claimRef = rref(session.stakes ? `claimed/${gid}/${uid}` : 'claimed/' + uid);
   const refund = !paidFinishers(G, RS.bets, id => RS.seats?.[id]?.uid).length;
   const t = await R.runTransaction(claimRef, v => v ? undefined : true).catch(() => null);
@@ -1686,8 +1712,15 @@ $('b-xfer').onclick = () => { if (selI === null) return; const i = selI; selI = 
 loadStats();
 
 applyLang();
-$('back').addEventListener('click', e => {
-  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+$('back').addEventListener('click', async e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  if (HOST && RS.stakes && ['paying', 'play'].includes(RS.phase)) {
+    e.preventDefault();
+    if (RS.leaving || !window.confirm(CC.stakes.leavePrompt())) return;
+    const url = $('back').href;
+    if (await leaveRoom()) location.assign(url);
+    return;
+  }
   if ((G && !G.over) || RS.phase === 'play') {
     const key = !ROOM ? 'exitSolo' : HOST ? 'exitHost' : 'exitGuest';
     if (!window.confirm(m(key))) { e.preventDefault(); $('back').focus(); }

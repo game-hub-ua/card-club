@@ -101,6 +101,9 @@ const CM = {
   promoPending: ['Триває активація коду {0}. Повторіть цей код або зачекайте.', 'Code {0} is being processed. Enter it again or wait.', 'Идёт активация кода {0}. Повторите этот код или подождите.', 'Code {0} wird verarbeitet. Geben Sie ihn erneut ein oder warten Sie.'],
   promoError: ['Не вдалося перевірити або завершити активацію. Спробуйте ще раз.', 'Could not check or complete the activation. Try again.', 'Не удалось проверить или завершить активацию. Попробуйте ещё раз.', 'Die Aktivierung konnte nicht geprüft oder abgeschlossen werden. Versuchen Sie es erneut.'],
   promoRecovered: ['Активацію коду {0} завершено. Плюс {1} алмазів.', 'Activation of code {0} completed. Plus {1} diamonds.', 'Активация кода {0} завершена. Плюс {1} алмазов.', 'Code {0} wurde aktiviert. Plus {1} Diamanten.'],
+  stakeRefunded: ['Ставку повернено. Плюс {0} алмазів.', 'Stake refunded. Plus {0} diamonds.', 'Ставка возвращена. Плюс {0} алмазов.', 'Einsatz zurückerstattet. Plus {0} Diamanten.'],
+  stakeCancelled: ['Гру скасовано.', 'The game was cancelled.', 'Игра отменена.', 'Die Partie wurde abgebrochen.'],
+  stakeLeave: ['Вийти й скасувати гру?', 'Leave and cancel the game?', 'Выйти и отменить игру?', 'Partie verlassen und abbrechen?'],
   vM: ['Чоловічий голос диктора.', 'Male narrator voice.', 'Мужской голос диктора.', 'Männliche Sprecherstimme.'],
   vF: ['Жіночий голос диктора.', 'Female narrator voice.', 'Женский голос диктора.', 'Weibliche Sprecherstimme.'],
   vTest: ['Це перевірка голосу диктора.', 'This is a narrator voice test.', 'Это проверка голоса диктора.', 'Das ist ein Test der Sprecherstimme.']
@@ -293,6 +296,7 @@ function watch(uid) {
     }
     cacheSettings();
     syncOwned(); applyTheme();
+    syncStakeRefunds(uid, C.profile?.gemOperations);
     emit('profile', C.profile);
   }, e => C.say(errMsg(e)));
 }
@@ -444,6 +448,7 @@ onAuthStateChanged(auth, async user => {
   unwatch = null;
   if (unwatchPromoConnection) unwatchPromoConnection();
   unwatchPromoConnection = null;
+  clearStakeRefunds();
   settingsUid = user ? undefined : null;
   stopSpeech();
   Object.assign(S, user ? voiceSettings() : voiceSettings(readLocalSettings() ?? guestVoice));
@@ -734,6 +739,8 @@ C.applyGemOperation = async (operationId, delta, stake) => {
 const stakeRoomRef = ({ game, room }, child = '') => ref(db, `rooms/${game}/${room}${child ? '/' + child : ''}`);
 const validStake = amount => Number.isSafeInteger(amount) && amount >= 1 && amount <= 1000;
 const stakePlayers = round => Object.values(round.seats || {}).filter(seat => seat?.uid);
+const stakeRefundDue = round => round.phase === 'aborted' || (round.phase === 'over' && round.refund === true);
+const stakeOperationId = ({ game, room }, id) => `stake-${game}-${room}-${id}`;
 function stakePhase(round) {
   const players = stakePlayers(round);
   if (!round.id || !players.length) return;
@@ -750,16 +757,30 @@ function stakeTransaction(context, change, child = 'stakeRound') {
 }
 async function settleStake(context, round) {
   const { uid, game, room } = context;
-  const { id, phase } = round;
-  const amount = round.bets[uid].amount;
-  const result = await C.applyGemOperation(`stake-${game}-${room}-${id}`, -amount, {
-    uid, game, room, round: id, cancel: phase === 'aborted'
+  const { id } = round;
+  const expectedAmount = round.bets?.[uid]?.amount;
+  if (!stakeRefundDue(round)) {
+    // A delayed client may still hold a paying snapshot after the host has cancelled.
+    const checked = await stakeTransaction(context, current => current);
+    const current = checked.snapshot.val();
+    if (!checked.committed || current?.id !== id) return;
+    if (current.phase !== 'paying' && !stakeRefundDue(current)) return;
+    round = current;
+  }
+  const bet = round.bets?.[uid];
+  if (!bet?.confirmed || !validStake(bet.amount) || bet.amount !== expectedAmount) return;
+  const cancel = stakeRefundDue(round);
+  const amount = bet.amount;
+  const operationId = stakeOperationId(context, id);
+  const result = await C.applyGemOperation(operationId, -amount, {
+    uid, game, room, round: id, cancel
   });
   if (!result.committed || !result.state) throw new Error('stake-not-confirmed');
-  await stakeTransaction(context, current => {
+  if (result.state === 'refunded' && !result.alreadyApplied && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount);
+  const published = await stakeTransaction(context, current => {
     const bet = current?.bets?.[uid];
     if (current?.id !== id || bet?.amount !== amount || !bet.confirmed) return;
-    if (!['paying', 'aborted'].includes(current.phase)) return;
+    if (current.phase !== 'paying' && !stakeRefundDue(current)) return;
     const flags = {
       paid: { paid: true },
       refunded: { paid: true, refunded: true },
@@ -767,11 +788,91 @@ async function settleStake(context, round) {
       cancelled: { cancelled: true }
     }[result.state];
     // Merge flags so a delayed paid notification cannot undo an already published refund.
-    if (Object.keys(flags).every(key => bet[key])) return;
+    if (Object.keys(flags).every(key => bet[key])) return current;
     return { ...current, bets: { ...current.bets, [uid]: { ...bet, ...flags } } };
   });
+  if (result.state === 'refunded' && published.committed) await closeStakeRefund(uid, 'op_' + operationId);
+}
+const stakeRefundWatches = new Map();
+function announceStakeRefund(uid, amount) {
+  const message = T('stakeRefunded', amount);
+  let status = document.getElementById('stake-refunds');
+  if (!status) {
+    status = document.createElement('div');
+    status.id = 'stake-refunds';
+    status.setAttribute('role', 'status');
+    document.body.prepend(status);
+  }
+  setTimeout(() => {
+    if (auth.currentUser?.uid !== uid || !status.isConnected) return;
+    const line = document.createElement('p');
+    line.textContent = message;
+    status.append(line);
+    C.say(message, true);
+  }, 50);
+}
+function clearStakeRefunds() {
+  for (const watch of stakeRefundWatches.values()) {
+    watch.stop();
+    clearTimeout(watch.retry);
+  }
+  stakeRefundWatches.clear();
+  document.getElementById('stake-refunds')?.remove();
+}
+function closeStakeRefund(uid, key) {
+  return runTransaction(ref(db, `users/${uid}/gemOperations/${key}`), entry => {
+    if (auth.currentUser?.uid !== uid) return;
+    if (entry === null) return null;
+    if (['paid', 'refunded'].includes(entry.state) && !entry.refundSettled) return { ...entry, refundSettled: true };
+  }, { applyLocally: false });
+}
+function syncStakeRefunds(uid, operations = {}) {
+  const pending = Object.entries(operations || {}).filter(([key, entry]) =>
+    ['paid', 'refunded'].includes(entry?.state) && !entry.refundSettled && validStake(-entry.delta) &&
+    ['durak', 'war'].includes(entry.game) && /^\d{6}$/.test(entry.room) &&
+    /^[a-z0-9-]{36}$/i.test(entry.round) && key === 'op_' + stakeOperationId(entry, entry.round)
+  );
+  const keys = new Set(pending.map(([key]) => key));
+  for (const [key, watch] of stakeRefundWatches) {
+    if (keys.has(key)) continue;
+    watch.stop(); clearTimeout(watch.retry); stakeRefundWatches.delete(key);
+  }
+  for (const [key, entry] of pending) {
+    if (stakeRefundWatches.has(key)) continue;
+    const context = { game: entry.game, room: entry.room, uid };
+    const watch = { busy: false };
+    stakeRefundWatches.set(key, watch);
+    const recover = async () => {
+      const round = watch.round;
+      if (!round?.id || watch.busy || auth.currentUser?.uid !== uid || stakeRefundWatches.get(key) !== watch) return;
+      const bet = round.bets?.[uid];
+      const cancelled = round.id === entry.round && stakeRefundDue(round) && bet?.confirmed && bet.amount === -entry.delta;
+      const closed = round.phase === 'over' && !round.refund && round.id === entry.round;
+      const replaced = round.id !== entry.round;
+      if (!cancelled && !closed && !replaced) return;
+      watch.busy = true;
+      try {
+        if (cancelled) await settleStake(context, round);
+        else if (closed) await closeStakeRefund(uid, key);
+        else {
+          const checked = await stakeTransaction(context, current => current);
+          const latest = checked.snapshot.val();
+          if (checked.committed && latest?.id && latest.id !== entry.round) await closeStakeRefund(uid, key);
+        }
+      } catch (e) {
+        if (stakeRefundWatches.get(key) === watch) watch.retry = setTimeout(recover, 2000);
+      } finally { watch.busy = false; }
+    };
+    watch.stop = onValue(stakeRoomRef(context, 'stakeRound'), snapshot => {
+      watch.round = snapshot.val();
+      clearTimeout(watch.retry);
+      recover();
+    }, () => {});
+  }
 }
 C.stakes = {
+  cancelledMessage: () => T('stakeCancelled'),
+  leavePrompt: () => T('stakeLeave'),
   context: (game, room, uid) => ({ game, room, uid, clientId: crypto.randomUUID() }),
   create(context, meta, nick) {
     const uid = context.uid, created = Date.now();
@@ -806,15 +907,16 @@ C.stakes = {
       const round = room?.stakeRound;
       if (round?.host !== context.uid || round.id !== expected.id || round.phase !== expected.phase) return;
       if (!['lobby', 'over'].includes(round.phase) || Object.keys(round.seats || {}).length !== room.meta?.k) return;
-      if (round.phase === 'over' && !C.stakes.canRematch(round.id, room.shares, room.claimed)) return;
+      if (round.phase === 'over' && !C.stakes.canRematch(round, room.shares, room.claimed)) return;
       // Reset the previous game and publish the fresh round as a single room write.
       return { ...room, shares: null, payoutDone: null, state: null, hands: null, actions: null,
         stakeRound: { host: round.host, seats: round.seats, phase: 'betting', id } };
     }, '');
   },
-  canRematch(id, shares, claims) {
+  canRematch(round, shares, claims) {
+    if (round.refund) return Object.values(round.bets || {}).every(bet => bet.refunded);
     const payouts = Object.entries(shares || {});
-    return payouts.length > 0 && payouts.every(([uid, amount]) => amount <= 0 || claims?.[id]?.[uid]);
+    return payouts.length > 0 && payouts.every(([uid, amount]) => amount <= 0 || claims?.[round.id]?.[uid]);
   },
   bet(context, id, amount, confirmed) {
     if (!validStake(amount)) return Promise.resolve();
@@ -839,15 +941,18 @@ C.stakes = {
     const bet = round.bets?.[context.uid];
     if (!bet?.confirmed || !validStake(bet.amount) || context.paying) return;
     const due = round.phase === 'paying' ? !bet.paid && !bet.failed
-      : round.phase === 'aborted' && !bet.failed && !bet.refunded && !bet.cancelled;
+      : stakeRefundDue(round) && !bet.failed && !bet.refunded && !bet.cancelled;
     if (!due) return;
     context.paying = true;
     settleStake(context, round).catch(retry).finally(() => { context.paying = false; retry(); });
   },
-  finish(context, id) {
-    return stakeTransaction(context, round => {
-      if (round?.id === id && round.phase === 'play' && round.startedBy === context.clientId) return { ...round, phase: 'over' };
-    });
+  finish(context, state, shares, refund, extra) {
+    return stakeTransaction(context, room => {
+      const round = room.stakeRound;
+      if (round?.id !== state.gid || round.phase !== 'play' || round.startedBy !== context.clientId) return;
+      // Refund-only results must never appear in the payout queue, including for older clients.
+      return { ...room, ...extra, state, shares: refund ? null : shares, payoutDone: true, stakeRound: { ...round, phase: 'over', refund } };
+    }, '');
   },
   async leave(context, host, expectedId) {
     if (!host) {
@@ -862,11 +967,15 @@ C.stakes = {
       const round = room?.stakeRound;
       if (round?.host !== context.uid || round.id !== expectedId) return;
       if (['lobby', 'betting'].includes(round.phase)) return null;
-      if (round.phase === 'paying') return { ...room, stakeRound: { ...round, phase: 'aborted' } };
+      const finished = room.state?.gid === round.id && room.state.over && room.state.result;
+      if (round.phase === 'paying' || (round.phase === 'play' && !finished && round.startedBy === context.clientId)) {
+        return { ...room, stakeRound: { ...round, phase: 'aborted' } };
+      }
       return room;
     }, '');
+    if (!result.committed) throw new Error('stake-leave-not-confirmed');
     const round = result.snapshot.val()?.stakeRound;
-    if (result.committed && round?.phase === 'aborted' && round.bets?.[context.uid]) await settleStake(context, round);
+    if (round?.id === expectedId && round?.phase === 'aborted' && round.bets?.[context.uid]) await settleStake(context, round);
   }
 };
 const gameResults = { win: 'wins', draw: 'draws', lose: 'losses' };
