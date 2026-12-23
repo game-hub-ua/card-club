@@ -501,12 +501,64 @@ C.activatePromo = async raw => {
 };
 
 // ---------- алмази та статистика для ігор ----------
-C.addGems = n => auth.currentUser ? runTransaction(ref(db, `users/${auth.currentUser.uid}/gems`), g => (g || 0) + (n | 0)) : Promise.reject(new Error('no-auth'));
+const isGemAmount = n => Number.isSafeInteger(n) && n > 0;
+function nextGemBalance(current, delta) {
+  const balance = current ?? 0;
+  if (!Number.isSafeInteger(balance) || balance < 0) return;
+  const next = balance + delta;
+  if (Number.isSafeInteger(next) && next >= 0) return next;
+}
+function changeGemBalance(uid, delta) {
+  return runTransaction(ref(db, `users/${uid}/gems`), balance => {
+    // Let Firebase check a cold cache before rejecting a debit.
+    if (balance === null && delta < 0) return null;
+    return nextGemBalance(balance, delta);
+  });
+}
+C.addGems = async n => {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('no-auth');
+  if (!isGemAmount(n)) throw new Error('invalid-gem-amount');
+  const result = await changeGemBalance(uid, n);
+  if (!result.committed) throw new Error('gem-credit-not-committed');
+  return result;
+};
 C.spendGems = async n => {
-  if (!auth.currentUser || !(n > 0)) return false;
-  let done = false;
-  await runTransaction(ref(db, `users/${auth.currentUser.uid}/gems`), g => { done = (g || 0) >= n; return done ? g - n : undefined; });
-  return done;
+  const uid = auth.currentUser?.uid;
+  if (!uid || !isGemAmount(n)) return false;
+  const result = await changeGemBalance(uid, -n);
+  return result.committed && result.snapshot.exists();
+};
+
+// Reuse the same operation ID and signed delta when retrying a balance change.
+C.applyGemOperation = async (operationId, delta) => {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('no-auth');
+  if (!Number.isSafeInteger(delta) || delta === 0) throw new Error('invalid-gem-amount');
+  if (typeof operationId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(operationId)) {
+    throw new Error('invalid-gem-operation-id');
+  }
+  const key = 'op_' + operationId;
+  let alreadyApplied = false;
+  const result = await runTransaction(ref(db, `users/${uid}`), profile => {
+    alreadyApplied = false;
+    // A cold cache can supply null even when the profile exists on the server.
+    if (profile === null) return null;
+    const operations = profile.gemOperations || {};
+    if (Object.hasOwn(operations, key)) {
+      alreadyApplied = true;
+      // Confirm the marker on the server, since it can come from a pending local write.
+      return profile;
+    }
+    const gems = nextGemBalance(profile.gems, delta);
+    if (gems === undefined) return;
+    return { ...profile, gems, gemOperations: { ...operations, [key]: delta } };
+  }, { applyLocally: false });
+  const profile = result.snapshot.val();
+  if (!profile) throw new Error('profile-required');
+  const duplicate = result.committed && alreadyApplied;
+  if (duplicate && profile.gemOperations[key] !== delta) throw new Error('gem-operation-conflict');
+  return { committed: result.committed, alreadyApplied: duplicate, snapshot: result.snapshot };
 };
 C.recordGame = result => {
   if (!auth.currentUser) return Promise.resolve();
