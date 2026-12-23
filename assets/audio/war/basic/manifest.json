@@ -1,0 +1,15 @@
+{
+  "shuffle": "audio-source/casino/Audio/card-shuffle.ogg",
+  "deal": "audio-source/casino/Audio/card-slide-1.ogg",
+  "flip": "audio-source/casino/Audio/card-place-1.ogg",
+  "collect": "audio-source/casino/Audio/card-shove-1.ogg",
+  "turn": "audio-source/interface/Audio/click_001.ogg",
+  "dispute": "audio-source/interface/Audio/bong_001.ogg",
+  "round": "audio-source/interface/Audio/confirmation_001.ogg",
+  "out": "audio-source/interface/Audio/close_001.ogg",
+  "win": "audio-source/interface/Audio/confirmation_002.ogg",
+  "lose": "audio-source/interface/Audio/error_002.ogg",
+  "draw": "audio-source/interface/Audio/confirmation_003.ogg",
+  "chat": "audio-source/interface/Audio/click_003.ogg",
+  "invalid": "audio-source/interface/Audio/error_001.ogg"
+}
