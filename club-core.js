@@ -93,11 +93,14 @@ const CM = {
   dailyOk: ['Щоденна нагорода: день {0}, плюс {1} алмазів.', 'Daily reward: day {0}, plus {1} diamonds.', 'Ежедневная награда: день {0}, плюс {1} алмазов.', 'Tägliche Belohnung: Tag {0}, plus {1} Diamanten.'],
   dailyDone: ['Сьогоднішню нагороду вже отримано. Приходьте завтра!', 'Today’s reward has already been claimed. Come back tomorrow!', 'Сегодняшняя награда уже получена. Приходите завтра!', 'Die heutige Belohnung wurde schon abgeholt. Kommen Sie morgen wieder!'],
   promoEmpty: ['Введіть промокод.', 'Enter a promo code.', 'Введите промокод.', 'Geben Sie einen Promocode ein.'],
-  promoLimit: ['Ліміт промокодів на сьогодні (3) вичерпано. Спробуйте завтра.', 'Today’s promo code limit (3) is used up. Try again tomorrow.', 'Лимит промокодов на сегодня (3) исчерпан. Попробуйте завтра.', 'Das Tageslimit für Promocodes (3) ist erreicht. Versuchen Sie es morgen.'],
+  promoLimit: ['Ліміт невдалих спроб на сьогодні вичерпано. Спробуйте завтра.', 'Today’s limit for failed attempts has been reached. Try again tomorrow.', 'Лимит неудачных попыток на сегодня исчерпан. Попробуйте завтра.', 'Das Tageslimit für Fehlversuche ist erreicht. Versuchen Sie es morgen.'],
   promoNone: ['Такого промокоду не існує.', 'This promo code does not exist.', 'Такого промокода не существует.', 'Diesen Promocode gibt es nicht.'],
   promoUsed: ['Ви вже активували цей промокод.', 'You have already activated this promo code.', 'Вы уже активировали этот промокод.', 'Sie haben diesen Promocode bereits aktiviert.'],
   promoOver: ['Цей промокод уже вичерпано.', 'This promo code has run out.', 'Этот промокод уже исчерпан.', 'Dieser Promocode ist aufgebraucht.'],
   promoOk: ['Промокод активовано! Плюс {0} алмазів.', 'Promo code activated! Plus {0} diamonds.', 'Промокод активирован! Плюс {0} алмазов.', 'Promocode aktiviert! Plus {0} Diamanten.'],
+  promoPending: ['Триває активація коду {0}. Повторіть цей код або зачекайте.', 'Code {0} is being processed. Enter it again or wait.', 'Идёт активация кода {0}. Повторите этот код или подождите.', 'Code {0} wird verarbeitet. Geben Sie ihn erneut ein oder warten Sie.'],
+  promoError: ['Не вдалося перевірити або завершити активацію. Спробуйте ще раз.', 'Could not check or complete the activation. Try again.', 'Не удалось проверить или завершить активацию. Попробуйте ещё раз.', 'Die Aktivierung konnte nicht geprüft oder abgeschlossen werden. Versuchen Sie es erneut.'],
+  promoRecovered: ['Активацію коду {0} завершено. Плюс {1} алмазів.', 'Activation of code {0} completed. Plus {1} diamonds.', 'Активация кода {0} завершена. Плюс {1} алмазов.', 'Code {0} wurde aktiviert. Plus {1} Diamanten.'],
   vM: ['Чоловічий голос диктора.', 'Male narrator voice.', 'Мужской голос диктора.', 'Männliche Sprecherstimme.'],
   vF: ['Жіночий голос диктора.', 'Female narrator voice.', 'Женский голос диктора.', 'Weibliche Sprecherstimme.'],
   vTest: ['Це перевірка голосу диктора.', 'This is a narrator voice test.', 'Это проверка голоса диктора.', 'Das ist ein Test der Sprecherstimme.']
@@ -249,7 +252,7 @@ const GREET = { uk: 'Раді вас вітати у грі {0}! Хочу поб
 C.greet = game => C.say(GREET[C.getLang()].replace('{0}', game), false, true);
 
 // ---------- профіль у Realtime Database: users/{uid} ----------
-let pendingNick = '', unwatch = null;
+let pendingNick = '', unwatch = null, unwatchPromoConnection = null;
 function guestGems() {
   try {
     if (localStorage.getItem('club_guest_done')) return 0;
@@ -294,7 +297,13 @@ function watch(uid) {
   }, e => C.say(errMsg(e)));
 }
 async function ensurePromos() {
-  try { const a = await get(ref(db, 'promocodes')), b = a.exists() ? a : await get(ref(db, 'promos')); if (!b.exists()) await set(ref(db, 'promocodes/START100'), { gems: 100, limit: 0, used: 0 }); } catch (e) {}
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  try {
+    if ((await get(ref(db, 'promocodes'))).exists() || (await get(ref(db, 'promos'))).exists()) return;
+    await promoTransaction(uid, ref(db, 'promocodes/START100'), code =>
+      code === null ? { gems: 100, limit: 0, used: 0 } : undefined);
+  } catch (e) {}
 }
 async function claimNickname(uid, nick) {
   const n = cleanNick(nick);
@@ -433,6 +442,8 @@ C.logout = async () => { try { await signOut(auth); return ok(['logoutOk']); } c
 onAuthStateChanged(auth, async user => {
   if (unwatch) unwatch();
   unwatch = null;
+  if (unwatchPromoConnection) unwatchPromoConnection();
+  unwatchPromoConnection = null;
   settingsUid = user ? undefined : null;
   stopSpeech();
   Object.assign(S, user ? voiceSettings() : voiceSettings(readLocalSettings() ?? guestVoice));
@@ -443,6 +454,9 @@ onAuthStateChanged(auth, async user => {
     try { await ensureProfile(user); await applyGoogleNick(user); } catch (e) { C.say(errMsg(e)); }
     if (auth.currentUser?.uid !== user.uid) return;
     watch(user.uid); ensurePromos();
+    unwatchPromoConnection = onValue(ref(db, '.info/connected'), s => {
+      if (s.val()) recoverPromo(user.uid);
+    });
   }
   emit('auth', user);
 });
@@ -468,36 +482,168 @@ C.claimDaily = async () => {
   return res ? ok(['dailyOk', res.day, res.gems], { reward: res }) : fail(['dailyDone']);
 };
 
-// ---------- промокоди: promocodes/{CODE} (старі коди з promos/{CODE} теж працюють), 3 спроби на день у users/{uid}/promoAttempts ----------
-C.promoCount = () => {
-  const p = C.profile || {};
-  return Math.max(p.promoAttempts && p.promoAttempts.date === today() ? p.promoAttempts.count : 0, p.dailyPromos && p.dailyPromos.date === today() ? p.dailyPromos.count : 0);
-};
+// ---------- промокоди ----------
+const promoCatalogs = ['promocodes', 'promos'];
+const promoWork = new Map();
+const promoDay = () => new Date().toISOString().slice(0, 10);
+function promoFailures(profile, date) {
+  const failures = profile?.promoFailures;
+  if (failures?.date >= date && Number.isSafeInteger(failures.count) && failures.count >= 0) return failures.count;
+  return 0;
+}
+C.promoCount = () => promoFailures(C.profile, promoDay());
+
+function checkPromoAccount(uid) {
+  if (auth.currentUser?.uid !== uid) throw new Error('promo-account-changed');
+}
+async function promoTransaction(uid, path, change) {
+  checkPromoAccount(uid);
+  const result = await runTransaction(path, value => {
+    if (auth.currentUser?.uid === uid) return change(value);
+  }, { applyLocally: false });
+  checkPromoAccount(uid);
+  return result;
+}
+const promoProfile = uid => ref(db, 'users/' + uid);
+const promoRef = (base, code) => ref(db, base + '/' + code);
+
+async function findPromoCatalog(uid, code) {
+  for (const base of promoCatalogs) {
+    checkPromoAccount(uid);
+    const path = promoRef(base, code);
+    if ((await get(path)).exists()) return base;
+    // Confirm an absent code against the server before counting a failed attempt.
+    const checked = await promoTransaction(uid, path, value => value);
+    if (!checked.committed) throw new Error('promo-lookup-not-confirmed');
+    if (checked.snapshot.exists()) return base;
+  }
+}
+
+async function beginPromo(uid, code) {
+  const request = { id: crypto.randomUUID(), code, date: promoDay() };
+  const result = await promoTransaction(uid, promoProfile(uid), profile => {
+    if (!profile || profile.promoPending || profile.promoUsed?.[code] || promoFailures(profile, request.date) >= C.PROMO_LIMIT) return profile;
+    return { ...profile, promoPending: request };
+  });
+  const profile = result.snapshot.val();
+  if (!result.committed || !profile) throw new Error('promo-request-not-confirmed');
+  return profile;
+}
+
+async function reservePromo(uid, { code, base }) {
+  const key = 'u_' + uid;
+  let outcome;
+  const result = await promoTransaction(uid, promoRef(base, code), promo => {
+    outcome = 'promoError';
+    if (promo === null) return null;
+    if (Object.hasOwn(promo.reservations || {}, key)) return promo;
+    const used = promo.used ?? 0, limit = promo.limit ?? 0;
+    if (!isGemAmount(promo.gems) || !Number.isSafeInteger(used) || used < 0 ||
+        !Number.isSafeInteger(limit) || limit < 0) return promo;
+    if (limit > 0 && used >= limit) {
+      outcome = 'promoOver';
+      return promo;
+    }
+    if (!Number.isSafeInteger(used + 1)) return promo;
+    return { ...promo, used: used + 1, reservations: { ...promo.reservations, [key]: promo.gems } };
+  });
+  if (!result.committed) throw new Error('promo-reservation-not-confirmed');
+  const gems = result.snapshot.val()?.reservations?.[key];
+  return isGemAmount(gems) ? { gems } : { outcome };
+}
+
+async function finishPromo(uid, request, { gems, outcome }) {
+  const { id, date, code } = request;
+  const key = 'promo_' + code;
+  const day = promoDay();
+  let awarded = false, closed = false;
+  const result = await promoTransaction(uid, promoProfile(uid), profile => {
+    awarded = false;
+    closed = false;
+    if (profile?.promoPending?.id !== id) return profile;
+    if (outcome === 'promoNone' && profile.promoPending.base) return profile;
+    if (gems !== undefined && !profile.promoUsed?.[code]) {
+      const balance = nextGemBalance(profile.gems, gems);
+      if (balance === undefined || Object.hasOwn(profile.gemOperations || {}, key)) return;
+      profile.gems = balance;
+      profile.promoUsed = { ...profile.promoUsed, [code]: true };
+      profile.gemOperations = { ...profile.gemOperations, [key]: gems };
+      awarded = true;
+    }
+    if (outcome === 'promoNone' && date === day) {
+      const count = promoFailures(profile, date);
+      if (!(profile.promoFailures?.date > date) && count < C.PROMO_LIMIT) profile.promoFailures = { date, count: count + 1 };
+    }
+    delete profile.promoPending;
+    closed = true;
+    return profile;
+  });
+  if (!result.committed || !result.snapshot.exists()) throw new Error('promo-completion-not-confirmed');
+  if (awarded) return ['promoOk', gems];
+  if (gems !== undefined) return ['promoUsed'];
+  if (!closed && result.snapshot.val().promoPending?.id === id) return ['promoPending', code];
+  return [outcome];
+}
+
+async function completePromo(uid, request, submitted) {
+  if (!request.base) {
+    const base = await findPromoCatalog(uid, request.code);
+    // A background retry can restore an activation, but only a submission counts a miss.
+    if (!base) return submitted ? finishPromo(uid, request, { outcome: 'promoNone' }) : null;
+    const result = await promoTransaction(uid, promoProfile(uid), profile => {
+      if (profile?.promoPending?.id !== request.id || profile.promoPending.base) return profile;
+      return { ...profile, promoPending: { ...request, base } };
+    });
+    if (!result.committed || !result.snapshot.exists()) throw new Error('promo-catalog-not-confirmed');
+    const pending = result.snapshot.val().promoPending;
+    if (pending?.id !== request.id) return ['promoUsed'];
+    request = pending;
+  }
+  if (!promoCatalogs.includes(request.base)) throw new Error('promo-invalid-catalog');
+  const reservation = await reservePromo(uid, request);
+  return finishPromo(uid, request, reservation);
+}
+
+function processPromo(uid, code) {
+  const running = promoWork.get(uid);
+  if (running && (!code || running.code === code)) return running.promise;
+  if (running?.code) return Promise.resolve(['promoPending', running.code]);
+  if (running) return running.promise.catch(() => {}).then(() => processPromo(uid, code));
+  const promise = (async () => {
+    checkPromoAccount(uid);
+    const profile = code ? await beginPromo(uid, code) : (await get(promoProfile(uid))).val();
+    const request = profile?.promoPending;
+    if (!request) {
+      if (!code) return null;
+      return [profile.promoUsed?.[code] ? 'promoUsed' : 'promoLimit'];
+    }
+    if (code && code !== request.code) return ['promoPending', request.code];
+    const response = await completePromo(uid, request, !!code);
+    return !code && response?.[0] === 'promoOk' ? ['promoRecovered', request.code, response[1]] : response;
+  })().finally(() => promoWork.delete(uid));
+  promoWork.set(uid, { code, promise });
+  return promise;
+}
+
+async function recoverPromo(uid) {
+  try {
+    const response = await processPromo(uid);
+    if (auth.currentUser?.uid === uid && response?.[0] === 'promoRecovered') emit('promoRecovered', ok(response));
+  } catch (e) {}
+}
 C.activatePromo = async raw => {
-  const uid = auth.currentUser && auth.currentUser.uid;
+  const uid = auth.currentUser?.uid;
   if (!uid) return fail(['needLogin']);
   const code = String(raw || '').trim().toUpperCase().replace(/[.#$\[\]\/\s]/g, '');
   if (!code) return fail(['promoEmpty']);
-  let allowed = false;
+  if (/[\x00-\x1F\x7F]/.test(code) || new TextEncoder().encode('promo_' + code).length > 768) return fail(['promoError']);
   try {
-    await runTransaction(ref(db, `users/${uid}/promoAttempts`), cur => {
-      const d = cur && cur.date === today() ? cur : { date: today(), count: 0 };
-      allowed = d.count < C.PROMO_LIMIT; return allowed ? { date: d.date, count: d.count + 1 } : undefined;
-    });
-    if (!allowed) return fail(['promoLimit']);
-    let base = 'promocodes', p = (await get(ref(db, 'promocodes/' + code))).val();
-    if (!p) { base = 'promos'; p = (await get(ref(db, 'promos/' + code))).val(); }
-    if (!p) return fail(['promoNone']);
-    const mine = ref(db, `users/${uid}/promoUsed/${code}`);
-    if (!(await runTransaction(mine, v => v ? undefined : true)).committed) return fail(['promoUsed']);
-    const g = await runTransaction(ref(db, base + '/' + code), v => {
-      if (!v) return v; if (v.limit > 0 && (v.used || 0) >= v.limit) return undefined;
-      v.used = (v.used || 0) + 1; return v;
-    });
-    if (!g.committed) { await set(mine, null); return fail(['promoOver']); }
-    await C.addGems(p.gems | 0);
-    return ok(['promoOk', p.gems | 0]);
-  } catch (e) { return fail(errMsg(e)); }
+    const response = await processPromo(uid, code);
+    checkPromoAccount(uid);
+    return response[0] === 'promoOk' ? ok(response) : fail(response);
+  } catch (e) {
+    return auth.currentUser?.uid === uid ? fail(['promoError']) : { ok: false, code: 'accountChanged' };
+  }
 };
 
 // ---------- алмази та статистика для ігор ----------

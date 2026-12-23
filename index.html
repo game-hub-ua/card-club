@@ -240,7 +240,7 @@
         <div class="card block">
           <h2><span aria-hidden="true">🎟</span> <span data-k="hPromo"></span> <kbd class="kb" aria-hidden="true">P</kbd></h2>
           <form id="h-promo-f"><label for="h-promo" data-k="lPromo"></label>
-            <div class="promo"><input id="h-promo" autocomplete="off" maxlength="24"><button type="submit" class="btn" data-k="bPromo"></button></div></form>
+            <div class="promo"><input id="h-promo" autocomplete="off" maxlength="24" aria-describedby="h-pr-cnt"><button type="submit" class="btn" data-k="bPromo"></button></div></form>
           <p id="h-pr-cnt" class="sub"></p><p id="h-pr-msg" class="msg" role="status"></p>
         </div>
       </div>
@@ -342,7 +342,7 @@
         <section class="card sec2" id="sec-promo" aria-labelledby="h-promo2">
           <h2 id="h-promo2" tabindex="-1" data-k="hPromoS"></h2>
           <form id="s-promo-f"><label for="s-promo" data-k="lPromoS"></label>
-            <div class="promo"><input id="s-promo" autocomplete="off" maxlength="24"><button type="submit" class="btn" data-k="bPromo"></button></div></form>
+            <div class="promo"><input id="s-promo" autocomplete="off" maxlength="24" aria-describedby="s-pr-cnt"><button type="submit" class="btn" data-k="bPromo"></button></div></form>
           <p id="s-pr-cnt" class="sub"></p><p id="s-pr-msg" class="msg" role="status"></p>
         </section>
       </div>
@@ -453,7 +453,7 @@ const X = {
     hProfile: `Мій профіль`, online: `В мережі`, offline: `Офлайн`, hStats: `Головний профіль і статистика`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Звання:`, rank_novice: `Початківець`, rank_player: `Гравець`, rank_master: `Майстер`,
     bPlay: `Грати зараз`, bEdit: `Редагувати профіль`, bOut: `Вийти`, stGems: `Алмази`, stGames: `Ігор`, stWins: `Перемог`, stDraws: `Нічиїх`, stLoss: `Поразок`, stStreak: `Серія перемог`,
     hDaily: `Щоденна нагорода`, dDay: `День {0}`, dGot: `Отримано`, dNow: `Доступно`, dWait: `Очікує`, dClaim: `Отримати нагороду`, dInfoDone: `Сьогоднішню нагороду отримано (день {0} з 7). Приходьте завтра!`, dInfoNow: `Сьогодні день {0} з 7: {1} алмазів. Пропуск дня скидає серію.`,
-    hQuick: `Доступні ігри`, hPromo: `Промокод`, lPromo: `Введіть промокод`, bPromo: `Активувати`, prCnt: `Спроб сьогодні: {0} з {1}`, needLoginT: `Увійдіть в акаунт, щоб користуватися цим розділом.`,
+    hQuick: `Доступні ігри`, hPromo: `Промокод`, lPromo: `Введіть промокод`, bPromo: `Активувати`, prCnt: `Залишилося невдалих спроб сьогодні: {0} із {1}`, needLoginT: `Увійдіть в акаунт, щоб користуватися цим розділом.`,
     gTitle: `Каталог ігор`, gCats: `Категорії ігор`, fAll: `Всі ігри`, fReady: `Готові до гри`, cCard: `Карткові`, cBoard: `Настільні та тактичні`, cEco: `Економічні`, cParty: `Вечірні та словесні`, expand: `Показати ігри категорії «{0}»`,
     gQuick: `Швидкий старт`, bRand: `Випадкова гра`, bTable: `Створити стіл`, tablePick: `Оберіть гру, у якій створити стіл. Онлайн-кімнату створюють у меню гри.`, gSearch: `Пошук гри за назвою…`, gSearchL: `Пошук гри за назвою`, gSort: `Сортування`, sReady: `Спочатку готові`, sAlpha: `За алфавітом`, vGrid: `Вигляд: сітка`, vList: `Вигляд: список`,
     gCount: `Знайдено ігор: {0}`, gNone: `Ігор не знайдено.`, gFilter: `Фільтр: {0}. Знайдено ігор: {1}.`, play: `Грати`, soon: `Скоро`, randSay: `Випадкова гра: {0}.`, noReady: `Немає ігор, готових до гри.`,
@@ -484,7 +484,7 @@ const X = {
     hProfile: `My profile`, online: `Online`, offline: `Offline`, hStats: `Main profile and statistics`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Rank:`, rank_novice: `Beginner`, rank_player: `Player`, rank_master: `Master`,
     bPlay: `Play now`, bEdit: `Edit profile`, bOut: `Sign out`, stGems: `Diamonds`, stGames: `Games`, stWins: `Wins`, stDraws: `Draws`, stLoss: `Losses`, stStreak: `Win streak`,
     hDaily: `Daily reward`, dDay: `Day {0}`, dGot: `Claimed`, dNow: `Available`, dWait: `Pending`, dClaim: `Claim reward`, dInfoDone: `Today’s reward is claimed (day {0} of 7). Come back tomorrow!`, dInfoNow: `Today is day {0} of 7: {1} diamonds. Skipping a day resets the streak.`,
-    hQuick: `Available games`, hPromo: `Promo code`, lPromo: `Enter promo code`, bPromo: `Activate`, prCnt: `Attempts today: {0} of {1}`, needLoginT: `Sign in to use this section.`,
+    hQuick: `Available games`, hPromo: `Promo code`, lPromo: `Enter promo code`, bPromo: `Activate`, prCnt: `Failed attempts remaining today: {0} of {1}`, needLoginT: `Sign in to use this section.`,
     gTitle: `Game catalog`, gCats: `Game categories`, fAll: `All games`, fReady: `Ready to play`, cCard: `Card games`, cBoard: `Board and tactical`, cEco: `Economic`, cParty: `Party and word`, expand: `Show games in category “{0}”`,
     gQuick: `Quick start`, bRand: `Random game`, bTable: `Create table`, tablePick: `Choose a game to create a table in. Online rooms are created in the game menu.`, gSearch: `Search game by name…`, gSearchL: `Search game by name`, gSort: `Sorting`, sReady: `Ready first`, sAlpha: `Alphabetical`, vGrid: `View: grid`, vList: `View: list`,
     gCount: `Games found: {0}`, gNone: `No games found.`, gFilter: `Filter: {0}. Games found: {1}.`, play: `Play`, soon: `Soon`, randSay: `Random game: {0}.`, noReady: `There are no games ready to play.`,
@@ -515,7 +515,7 @@ const X = {
     hProfile: `Мой профиль`, online: `В сети`, offline: `Офлайн`, hStats: `Главный профиль и статистика`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Звание:`, rank_novice: `Новичок`, rank_player: `Игрок`, rank_master: `Мастер`,
     bPlay: `Играть сейчас`, bEdit: `Редактировать профиль`, bOut: `Выйти`, stGems: `Алмазы`, stGames: `Игр`, stWins: `Побед`, stDraws: `Ничьих`, stLoss: `Поражений`, stStreak: `Серия побед`,
     hDaily: `Ежедневная награда`, dDay: `День {0}`, dGot: `Получено`, dNow: `Доступно`, dWait: `Ожидает`, dClaim: `Получить награду`, dInfoDone: `Сегодняшняя награда получена (день {0} из 7). Приходите завтра!`, dInfoNow: `Сегодня день {0} из 7: {1} алмазов. Пропуск дня сбрасывает серию.`,
-    hQuick: `Доступные игры`, hPromo: `Промокод`, lPromo: `Введите промокод`, bPromo: `Активировать`, prCnt: `Попыток сегодня: {0} из {1}`, needLoginT: `Войдите в аккаунт, чтобы пользоваться этим разделом.`,
+    hQuick: `Доступные игры`, hPromo: `Промокод`, lPromo: `Введите промокод`, bPromo: `Активировать`, prCnt: `Осталось неудачных попыток сегодня: {0} из {1}`, needLoginT: `Войдите в аккаунт, чтобы пользоваться этим разделом.`,
     gTitle: `Каталог игр`, gCats: `Категории игр`, fAll: `Все игры`, fReady: `Готовы к игре`, cCard: `Карточные`, cBoard: `Настольные и тактические`, cEco: `Экономические`, cParty: `Вечерние и словесные`, expand: `Показать игры категории «{0}»`,
     gQuick: `Быстрый старт`, bRand: `Случайная игра`, bTable: `Создать стол`, tablePick: `Выберите игру, в которой создать стол. Онлайн-комнату создают в меню игры.`, gSearch: `Поиск игры по названию…`, gSearchL: `Поиск игры по названию`, gSort: `Сортировка`, sReady: `Сначала готовые`, sAlpha: `По алфавиту`, vGrid: `Вид: сетка`, vList: `Вид: список`,
     gCount: `Найдено игр: {0}`, gNone: `Игры не найдены.`, gFilter: `Фильтр: {0}. Найдено игр: {1}.`, play: `Играть`, soon: `Скоро`, randSay: `Случайная игра: {0}.`, noReady: `Нет игр, готовых к игре.`,
@@ -546,7 +546,7 @@ const X = {
     hProfile: `Mein Profil`, online: `Online`, offline: `Offline`, hStats: `Hauptprofil und Statistik`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Rang:`, rank_novice: `Anfänger`, rank_player: `Spieler`, rank_master: `Meister`,
     bPlay: `Jetzt spielen`, bEdit: `Profil bearbeiten`, bOut: `Abmelden`, stGems: `Diamanten`, stGames: `Spiele`, stWins: `Siege`, stDraws: `Unentschieden`, stLoss: `Niederlagen`, stStreak: `Siegesserie`,
     hDaily: `Tägliche Belohnung`, dDay: `Tag {0}`, dGot: `Erhalten`, dNow: `Verfügbar`, dWait: `Ausstehend`, dClaim: `Belohnung abholen`, dInfoDone: `Die heutige Belohnung ist abgeholt (Tag {0} von 7). Kommen Sie morgen wieder!`, dInfoNow: `Heute ist Tag {0} von 7: {1} Diamanten. Ein ausgelassener Tag setzt die Serie zurück.`,
-    hQuick: `Verfügbare Spiele`, hPromo: `Promocode`, lPromo: `Promocode eingeben`, bPromo: `Aktivieren`, prCnt: `Versuche heute: {0} von {1}`, needLoginT: `Melden Sie sich an, um diesen Bereich zu nutzen.`,
+    hQuick: `Verfügbare Spiele`, hPromo: `Promocode`, lPromo: `Promocode eingeben`, bPromo: `Aktivieren`, prCnt: `Verbleibende Fehlversuche heute: {0} von {1}`, needLoginT: `Melden Sie sich an, um diesen Bereich zu nutzen.`,
     gTitle: `Spielekatalog`, gCats: `Spielekategorien`, fAll: `Alle Spiele`, fReady: `Spielbereit`, cCard: `Kartenspiele`, cBoard: `Brett- und Taktikspiele`, cEco: `Wirtschaftsspiele`, cParty: `Party- und Wortspiele`, expand: `Spiele der Kategorie „{0}“ anzeigen`,
     gQuick: `Schnellstart`, bRand: `Zufälliges Spiel`, bTable: `Tisch erstellen`, tablePick: `Wählen Sie ein Spiel, in dem der Tisch erstellt wird. Online-Räume erstellt man im Spielmenü.`, gSearch: `Spiel nach Namen suchen…`, gSearchL: `Spiel nach Namen suchen`, gSort: `Sortierung`, sReady: `Spielbereite zuerst`, sAlpha: `Alphabetisch`, vGrid: `Ansicht: Raster`, vList: `Ansicht: Liste`,
     gCount: `Gefundene Spiele: {0}`, gNone: `Keine Spiele gefunden.`, gFilter: `Filter: {0}. Gefundene Spiele: {1}.`, play: `Spielen`, soon: `Bald`, randSay: `Zufälliges Spiel: {0}.`, noReady: `Es gibt keine spielbereiten Spiele.`,
@@ -720,15 +720,39 @@ async function claimDaily() {
 $('b-daily').onclick = claimDaily;
 $('b-play').onclick = () => go('games'); $('b-edit').onclick = () => go('settings', { focus: 'h-prof2' }); $('b-logout').onclick = doLogout;
 function promoCount() {
-  const t = m('prCnt', C.promoCount(), C.PROMO_LIMIT); $('h-pr-cnt').textContent = t; $('s-pr-cnt').textContent = t;
+  const t = m('prCnt', Math.max(0, C.PROMO_LIMIT - C.promoCount()), C.PROMO_LIMIT);
+  for (const id of ['h-pr-cnt', 's-pr-cnt']) if ($(id).textContent !== t) $(id).textContent = t;
 }
+setInterval(promoCount, 30_000);
+C.on('promoRecovered', r => {
+  $('h-pr-msg').textContent = r.message; $('s-pr-msg').textContent = r.message;
+  blip('ok'); promoCount();
+});
 function wirePromo(form, input, msg) {
+  const b = $(form).querySelector('button');
+  let submission, uid = C.auth.currentUser?.uid;
+  C.on('auth', user => {
+    if (uid === user?.uid) return;
+    uid = user?.uid;
+    submission = null;
+    b.disabled = false;
+    $(input).value = '';
+    $(msg).textContent = '';
+  });
   $(form).onsubmit = async e => {
-    e.preventDefault(); const b = $(form).querySelector('button'); if (b.disabled) return;
+    e.preventDefault(); if (b.disabled) return;
     if (!C.user) { const t = m('needLoginT'); $(msg).textContent = t; say(t); return; }
+    const account = C.auth.currentUser?.uid, current = {};
+    submission = current;
     b.disabled = true;
-    try { const r = await C.activatePromo($(input).value); $(msg).textContent = r.message; if (r.ok) { $(input).value = ''; blip('ok'); } promoCount(); }
-    finally { b.disabled = false; }
+    try {
+      const r = await C.activatePromo($(input).value);
+      if (submission !== current || C.auth.currentUser?.uid !== account) return;
+      $(msg).textContent = r.message;
+      if (r.ok) { $(input).value = ''; blip('ok'); }
+      promoCount();
+    }
+    finally { if (submission === current) b.disabled = false; }
   };
 }
 wirePromo('h-promo-f', 'h-promo', 'h-pr-msg'); wirePromo('s-promo-f', 's-promo', 's-pr-msg');
