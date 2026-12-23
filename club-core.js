@@ -790,16 +790,33 @@ C.endPreview = reason => {
 };
 C.buyTheme = async id => {
   const t = themeOf(id); if (!t || t.free) return { ok: false, code: 'unknown' };
-  const u = auth.currentUser; if (!u) return { ok: false, code: 'login' };
-  if (C.isThemeOwned(id)) return Object.assign(C.setTheme(id), { code: 'owned' });
-  let paid = false;
-  try { paid = await C.spendGems(t.price); } catch (e) { return { ok: false, code: 'error' }; }
-  if (!paid) return { ok: false, code: 'gems', price: t.price };
-  try { await update(ref(db, `users/${u.uid}/ownedThemes`), { [id]: true }); }
-  catch (e) { try { await C.addGems(t.price); } catch (e2) {} return { ok: false, code: 'error' }; }
-  const c = ownCache(); c[u.uid] = Object.assign(c[u.uid] || {}, { [id]: true });
-  try { localStorage.setItem(OWN_KEY, JSON.stringify(c)); } catch (e) {}
-  const r = C.setTheme(id); return Object.assign(r, { code: 'bought', price: t.price });
+  const uid = auth.currentUser?.uid;
+  if (!uid) return { ok: false, code: 'login' };
+  if (!isGemAmount(t.price)) return { ok: false, code: 'error' };
+  const price = t.price;
+  let alreadyOwned = false;
+  try {
+    const result = await runTransaction(ref(db, 'users/' + uid), profile => {
+      alreadyOwned = !!profile?.ownedThemes?.[id];
+      if (profile === null) return null; // Firebase may retry with the server profile.
+      if (!alreadyOwned) {
+        const gems = nextGemBalance(profile.gems, -price);
+        if (gems === undefined) return;
+        profile.gems = gems;
+        profile.ownedThemes = { ...profile.ownedThemes, [id]: true };
+      }
+      profile.settings = { ...profile.settings, theme: id };
+      return profile;
+    }, { applyLocally: false });
+    const profile = result.snapshot.val();
+    if (!result.committed || !profile) {
+      if (profile && nextGemBalance(profile.gems, 0) < price) return { ok: false, code: 'gems', price };
+      return { ok: false, code: 'error' };
+    }
+    // The profile listener synchronizes the confirmed purchase, balance and theme.
+    if (auth.currentUser?.uid === uid) C.endPreview('apply');
+    return alreadyOwned ? { ok: true, code: 'owned', id } : { ok: true, code: 'bought', id, price };
+  } catch (e) { return { ok: false, code: 'error' }; }
 };
 function themeAuthChanged(user) {
   authReady = true;

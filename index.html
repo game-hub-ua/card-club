@@ -792,7 +792,7 @@ $('b-table').onclick = () => {
 const pvStyle = id => { const p = C.PALETTES[id]; return `--p-page:${p.page};--p-bd:${p.cardBd};--p-nav:${p.nav};--p-mut:${p.mut};--p-acc:${p.acc};--p-panel:${p.panel};--p-btn:${p.btn}`; };
 function renderShop() {
   const u = C.user, p = C.profile;
-  $('shop-bal').textContent = u && p ? m('sBal', p.gems | 0) : m('sBalGuest');
+  $('shop-bal').textContent = u && p ? m('sBal', p.gems ?? 0) : m('sBalGuest');
   $('shop-grid').innerHTML = C.THEMES.filter(t => !t.free).map(t => {
     const owned = C.isThemeOwned(t.id), active = C.getTheme() === t.id, name = C.themeName(t.id);
     const act = owned ? `<button type="button" class="btn" data-apply="${t.id}"${active ? ' disabled aria-disabled="true"' : ''}>${esc(m(active ? 'bActive' : 'bApply'))}</button>` : `<button type="button" class="btn" data-buy="${t.id}">${esc(m('bBuy', t.price))}</button>`;
@@ -800,7 +800,9 @@ function renderShop() {
   }).join('');
 }
 async function buyFlow(id) {
+  const uid = C.auth.currentUser?.uid;
   const name = C.themeName(id), r = await C.buyTheme(id); let msg;
+  if (C.auth.currentUser?.uid !== uid) return;
   if (r.ok) { msg = r.code === 'bought' ? m('thBought', name, r.price) : m('thApplied', name); blip('ok'); }
   else msg = ({ login: m('thLogin'), gems: m('thGems', r.price), error: m('thError') })[r.code] || m('thLocked');
   $('shop-msg').textContent = msg; say(msg); renderAll();
