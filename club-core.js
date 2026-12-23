@@ -585,11 +585,10 @@ async function finishPromo(uid, request, { gems, outcome }) {
   return [outcome];
 }
 
-async function completePromo(uid, request, submitted) {
+async function completePromo(uid, request) {
   if (!request.base) {
     const base = await findPromoCatalog(uid, request.code);
-    // A background retry can restore an activation, but only a submission counts a miss.
-    if (!base) return submitted ? finishPromo(uid, request, { outcome: 'promoNone' }) : null;
+    if (!base) return finishPromo(uid, request, { outcome: 'promoNone' });
     const result = await promoTransaction(uid, promoProfile(uid), profile => {
       if (profile?.promoPending?.id !== request.id || profile.promoPending.base) return profile;
       return { ...profile, promoPending: { ...request, base } };
@@ -618,8 +617,8 @@ function processPromo(uid, code) {
       return [profile.promoUsed?.[code] ? 'promoUsed' : 'promoLimit'];
     }
     if (code && code !== request.code) return ['promoPending', request.code];
-    const response = await completePromo(uid, request, !!code);
-    return !code && response?.[0] === 'promoOk' ? ['promoRecovered', request.code, response[1]] : response;
+    const response = await completePromo(uid, request);
+    return !code && response[0] === 'promoOk' ? ['promoRecovered', request.code, response[1]] : response;
   })().finally(() => promoWork.delete(uid));
   promoWork.set(uid, { code, promise });
   return promise;
