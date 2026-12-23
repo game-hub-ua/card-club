@@ -705,15 +705,72 @@ C.applyGemOperation = async (operationId, delta) => {
   if (duplicate && profile.gemOperations[key] !== delta) throw new Error('gem-operation-conflict');
   return { committed: result.committed, alreadyApplied: duplicate, snapshot: result.snapshot };
 };
-C.recordGame = result => {
-  if (!auth.currentUser) return Promise.resolve();
-  return runTransaction(ref(db, 'users/' + auth.currentUser.uid), cur => {
-    if (!cur) return cur;
-    cur.games = (cur.games || 0) + 1;
-    if (result === 'win') { cur.wins = (cur.wins || 0) + 1; cur.streak = (cur.streak || 0) + 1; }
-    else { cur.streak = 0; if (result === 'draw') cur.draws = (cur.draws || 0) + 1; else cur.losses = (cur.losses || 0) + 1; }
-    return cur;
+const gameResults = { win: 'wins', draw: 'draws', lose: 'losses' };
+function countGame(stats, total, result) {
+  const outcome = gameResults[result];
+  stats[total] = (stats[total] || 0) + 1;
+  stats[outcome] = (stats[outcome] || 0) + 1;
+  stats.streak = result === 'win' ? (stats.streak || 0) + 1 : 0;
+}
+async function updateGameRecord({ uid, game, id }, change) {
+  if (!uid || auth.currentUser?.uid !== uid) throw new Error('game-account-changed');
+  if (!['durak', 'war'].includes(game) || typeof id !== 'string' || !id || id.length > 80) throw new Error('invalid-game-id');
+  const key = 'g_' + hex(id);
+  let applied = false;
+  const tx = await runTransaction(ref(db, 'users/' + uid), profile => {
+    applied = false;
+    if (auth.currentUser?.uid !== uid) return;
+    if (profile === null) return null;
+    const history = profile.gameResults?.[game] || {};
+    const record = history[key] || {};
+    const next = change(profile, record, game + 'Stats');
+    if (!next) return;
+    if (next === record) return profile;
+    profile.gameResults = { ...profile.gameResults, [game]: { ...history, [key]: next } };
+    applied = true;
+    return profile;
+  }, { applyLocally: false });
+  if (!tx.committed || !tx.snapshot.exists()) throw new Error('game-result-not-committed');
+  return { applied, record: tx.snapshot.val().gameResults?.[game]?.[key] };
+}
+C.recordGame = async ({ uid, game, id, mode, result, base = 0, bonus = 0 }) => {
+  if (!['bots', 'online'].includes(mode) || !Object.hasOwn(gameResults, result) ||
+      !Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(bonus) || bonus < 0 ||
+      ((mode !== 'bots' || result !== 'win') && (base || bonus))) throw new Error('invalid-game-result');
+  const { applied, record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) => {
+    if (previous.mode) return previous;
+    countGame(profile, 'games', result);
+    const stats = { ...profile[statsKey]?.[mode] };
+    countGame(stats, 'played', result);
+    if (result === 'win') stats.best = Math.max(stats.best || 0, stats.streak);
+    const streak = profile.streak;
+    const streakAward = streak > 0 && streak % 5 === 0 ? bonus : 0;
+    const award = base + streakAward;
+    if (award) {
+      const gems = nextGemBalance(profile.gems, award);
+      if (!Number.isSafeInteger(award) || gems === undefined) return;
+      profile.gems = gems;
+      stats.gems = (stats.gems || 0) + award;
+    }
+    profile[statsKey] = { ...profile[statsKey], [mode]: stats };
+    return { ...previous, mode, result, base, bonus, streak, streakAward };
   });
+  if (record?.mode !== mode || record.result !== result || record.base !== base || record.bonus !== bonus) throw new Error('game-result-conflict');
+  return { applied, base: record.base, bonus: record.streakAward, streak: record.streak };
+};
+// Settlement still pays separately. Only its statistics delta shares the match record.
+C.recordGameNet = async ({ uid, game, id, net }) => {
+  if (!Number.isSafeInteger(net)) throw new Error('invalid-game-net');
+  const { applied, record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) => {
+    if (previous.net !== undefined) return previous;
+    const stats = profile[statsKey] || {}, online = stats.online || {};
+    const total = (online.net ?? 0) + net;
+    if (!Number.isSafeInteger(total)) return;
+    profile[statsKey] = { ...stats, online: { ...online, net: total } };
+    return { ...previous, net };
+  });
+  if (record?.net !== net) throw new Error('game-net-conflict');
+  return applied;
 };
 
 // ---------- мова та переклади (uk, en, ru, de) ----------

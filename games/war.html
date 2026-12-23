@@ -421,7 +421,7 @@ const MAXR = 1500;
 
 function buildGame(c) {
   const deck = mkDeck(c.deck), per = deck.length / c.k;
-  const g = { gid: Date.now() + '-' + Math.random(), p: [], table: [], fin: [], over: false, result: null, rounds: 0, sn: 0, drawStreak: 0, stage: 'round', need: [], acted: [], opens: [], tieV: 0, lv: c.lv };
+  const g = { gid: crypto.randomUUID(), p: [], table: [], fin: [], over: false, result: null, rounds: 0, sn: 0, drawStreak: 0, stage: 'round', need: [], acted: [], opens: [], tieV: 0, lv: c.lv };
   for (let i = 0; i < c.k; i++) {
     const s = ROOM ? (RS.seats || {})[i] : null;
     g.p.push({ id: i, uid: s && s.uid ? s.uid : null, bot: ROOM ? !(s && s.uid) : i > 0, name: ROOM ? (s ? s.nick : m('bot', i)) : (i === 0 ? m('you') : m('bot', i)), hand: deck.slice(i * per, (i + 1) * per), out: false });
@@ -521,6 +521,7 @@ async function start(resumeId = null) {
   clearTimeout(botT); stopTimer(false);
   const c = ROOM ? { deck: RS.meta.deck, k: RS.meta.k, lv: RS.meta.lv } : (warSession ? warSession.config : cfgNow());
   cur = c; if(!warSession) G = buildGame(c); ME = 0;
+  G.resultUid = ROOM ? UID : (CC.auth.currentUser?.uid ?? null);
   if (ROOM) G.p.forEach((p, i) => { if (p.uid === UID) ME = i; });
   if(!warSession) newRound(); overDone = null;
   const msg = m('hi') + ' ' + m('rnd', G.rounds);
@@ -535,7 +536,12 @@ function onOver() {
   const res = myRes(); if(res==='lose')warEvent('lose');
   $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST); ($('b-again').hidden ? $('b-menu') : $('b-again')).focus();
   if (warSession && !ROOM) warBusy=true;
-  reward(res).then(t => { if (t) { $('status').textContent += ' ' + t; say(t, true); } }).finally(()=>{warBusy=false;});
+  const { gid, resultUid } = G;
+  reward(res).then(t => {
+    if (t && G?.gid === gid && (CC.auth.currentUser?.uid ?? null) === resultUid) {
+      $('status').textContent += ' ' + t; say(t, true);
+    }
+  }).finally(()=>{warBusy=false;});
   if (ROOM && HOST) settleOnline();
 }
 function botTimer() {
@@ -626,43 +632,51 @@ document.addEventListener('keydown', e => {
 // ---------- алмази ----------
 const warError = () => ({uk:'Помилка сервера. Спробуйте ще раз.',en:'Server error. Try again.',ru:'Ошибка сервера. Попробуйте снова.',de:'Serverfehler. Erneut versuchen.'}[CC.getLang()] || 'Server error');
 async function reward(res) {
-  if (ROOM) { addResult('online', res, 0, 0); if (CC.user) { try { await CC.recordGame(res); } catch (e) {} } return ''; }
-  if (!CC.user) { addResult('bots', res, 0, 0); return m('login'); }
-  let g = 0, txt = '';
+  const game = G, uid = game.resultUid;
+  const mode = ROOM ? 'online' : 'bots';
+  if (!uid) {
+    if (mode !== 'bots' || game.guestRecorded) return '';
+    game.guestRecorded = true;
+    addResult(res);
+    return m('login');
+  }
+  if (CC.auth.currentUser?.uid !== uid) return '';
   try {
-    const r = await CC.recordGame(res);
-    if (res === 'win') {
-      g = rollTier(cur.lv === 2 ? TIERS.hard : TIERS.easy); if (g) await CC.addGems(g);
-      txt = g ? m('rw', g) : m('rw0');
-      const st = r && r.snapshot && r.snapshot.val() ? r.snapshot.val().streak : 0;
-      if (st > 0 && st % 5 === 0) { const b = rollTier(STREAK); await CC.addGems(b); g += b; txt += ' ' + m('sb', st, b); }
-    }
-  } catch (e) {}
-  addResult('bots', res, g, 0);
-  if(g>0)warEvent('reward',.3);
-  return txt;
+    if (mode === 'bots' && res === 'win') game.rewardRolls ??= { base: rollTier(cur.lv === 2 ? TIERS.hard : TIERS.easy), bonus: rollTier(STREAK) };
+    const r = await CC.recordGame({ uid, game: 'war', id: game.gid, mode, result: res, ...game.rewardRolls });
+    if (!r.applied || mode !== 'bots' || res !== 'win' || G?.gid !== game.gid || CC.auth.currentUser?.uid !== uid) return '';
+    if (r.base || r.bonus) warEvent('reward', .3);
+    const text = r.base ? m('rw', r.base) : m('rw0');
+    return r.bonus ? text + ' ' + m('sb', r.streak, r.bonus) : text;
+  } catch (e) { return ''; }
 }
 
 // ---------- статистика (локально й у users/{uid}/warStats) ----------
 const EMPTY = () => ({ played: 0, wins: 0, losses: 0, draws: 0, streak: 0, best: 0, gems: 0, net: 0 });
-let ST = { bots: EMPTY(), online: EMPTY() }, statsUid = null;
-const SK = () => 'war_stats_' + ((CC.user && CC.user.uid) || 'guest');
+let ST = { bots: EMPTY(), online: EMPTY() };
+const statsKey = uid => 'war_stats_' + uid;
+function readStats(uid, serverStats) {
+  let v = serverStats;
+  try {
+    if (v) localStorage.setItem(statsKey(uid), JSON.stringify(v));
+    else v = JSON.parse(localStorage.getItem(statsKey(uid)));
+  } catch (e) {}
+  return { bots: Object.assign(EMPTY(), v?.bots), online: Object.assign(EMPTY(), v?.online) };
+}
 function loadStats() {
-  let v = null;
-  if (CC.user && CC.profile && CC.profile.warStats) v = CC.profile.warStats;
-  else { try { v = JSON.parse(localStorage.getItem(SK())); } catch (e) {} }
-  ST = { bots: Object.assign(EMPTY(), v && v.bots), online: Object.assign(EMPTY(), v && v.online) };
+  const uid = CC.user?.uid;
+  ST = readStats(uid || 'guest', uid ? CC.profile?.warStats : null);
 }
-async function saveStats() {
-  try { localStorage.setItem(SK(), JSON.stringify(ST)); } catch (e) {}
-  if (CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/warStats'), ST); } catch (e) {} }
-}
-function addResult(mode, res, gems, net) {
-  const s = ST[mode]; s.played++;
+function addResult(res) {
+  const guest = CC.auth.currentUser ? readStats('guest') : ST;
+  const s = guest.bots; s.played++;
   if (res === 'win') { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); } else { s.streak = 0; if (res === 'draw') s.draws++; else s.losses++; }
-  s.gems += gems | 0; s.net += net | 0; saveStats();
+  try { localStorage.setItem(statsKey('guest'), JSON.stringify(guest)); } catch (e) {}
 }
-const addNet = n => { ST.online.net += n | 0; saveStats(); };
+async function addNet(net, uid) {
+  const id = RS.state?.gid ?? G?.gid ?? (await R.get(rref('state/gid'))).val();
+  if (id) await CC.recordGameNet({ game: 'war', id, uid, net });
+}
 const statLine = (name, s) => m('stSay', name, s.played, s.wins, s.losses, s.draws, s.streak, s.best, s.gems, s.net);
 function renderStats() {
   const rows = [['stPlayed', 'played'], ['stWins', 'wins'], ['stLosses', 'losses'], ['stDraws', 'draws'], ['stStreak', 'streak'], ['stBest', 'best'], ['stGems', 'gems'], ['stNet', 'net']];
@@ -948,7 +962,7 @@ function applyPublic() {
   cur = { k: RS.meta.k, deck: RS.meta.deck, lv: RS.meta.lv };
   G = { gid: st.gid, lv: cur.lv, p: st.names.map((nm, i) => ({ id: i, name: nm, bot: !!st.bots[i], out: !!st.out[i], hand: new Array(st.cnt[i] | 0).fill(0) })),
     table: (st.table || []).map(t => ({ by: t.by, up: !!t.up, c: t.c || null })), stage: st.stage, need: st.need || [], acted: st.acted || [], rounds: st.rounds || 0,
-    over: !!st.over, result: st.result || null, fin: st.fin || [], opens: [] };
+    over: !!st.over, result: st.result || null, fin: st.fin || [], opens: [], resultUid: me == null ? null : UID };
   $('setup').hidden = true; $('room').hidden = true; $('game').hidden = false;
   render(st.msg);
   if (st.ver !== lastVer) { lastVer = st.ver; if (st.start) warSpeak([warPrefs().greet?m('hi'):null,warPrefs().round?m('rnd',G.rounds):null].filter(Boolean).join(' ')); else say(st.msg, true); }
@@ -973,7 +987,7 @@ async function claim() {
   const sh = RS.shares || {}, b = (RS.bets || {})[UID];
   if (claimed || !b || !b.paid || !Object.keys(sh).length) return;
   claimed = true;
-  const amt = sh[UID] | 0; addNet(amt - (b.amount | 0));
+  const amt = sh[UID] | 0; addNet(amt - (b.amount | 0), UID).catch(() => {});
   if (!amt) { say(m('payLose'), true); return; }
   const t = await R.runTransaction(rref('claimed/' + UID), v => v ? undefined : true);
   if (!t.committed) return;
@@ -1111,8 +1125,13 @@ $('b-mic').onclick = micToggle;
 window.addEventListener('pagehide', () => voiceOff(true));
 if (CC.on) CC.on('profile', p => {
   $('gem').textContent = p ? '💎 ' + (p.gems || 0) : '';
-  const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid || (p && p.warStats)) { statsUid = uid; loadStats(); }
+  loadStats();
+  if (!$('stats-panel').hidden) renderStats();
   if (ROOM) uiRoom();
+});
+CC.on('auth', () => {
+  loadStats();
+  if (!$('stats-panel').hidden) renderStats();
 });
 
 function warCount(n){return ({uk:`Карт: ${n}`,ru:`Карт: ${n}`,en:`Cards: ${n}`,de:`Karten: ${n}`})[CC.getLang()];}
@@ -1196,7 +1215,7 @@ async function themeShop(host){const status=document.createElement('p');status.s
 const warLive=document.createElement('div');warLive.id='war-live';warLive.setAttribute('role','status');warLive.setAttribute('aria-live','polite');warLive.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';document.body.append(warLive);
 CC.say=(t,q)=>warSpeak(t,!q);CC.repeat=()=>warSpeak(warLast,true);CC.on('theme',warThemeApply);window.addEventListener('pagehide',()=>{if('speechSynthesis'in window)speechSynthesis.cancel();});
 warThemeApply();warToolsPaint();CC.on('lang',warToolsPaint);CC.on('profile',warThemeApply);
-statsUid = CC.user ? CC.user.uid : 'guest'; loadStats();
+loadStats();
 fillPlayers(false); applyLang();
 </script>
 </body>

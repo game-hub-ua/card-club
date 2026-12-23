@@ -508,7 +508,7 @@ function messageText() {
   return eventText(currentEvents, fallback);
 }
 const statusText = () => [messageText(), rewardText()].filter(Boolean).join(' ');
-function announceOnlineEnd(text) {
+function announceEnd(text) {
   // Keep each screen reader update in the live region while the narrator queues it.
   const entry = document.createElement('div');
   entry.textContent = text;
@@ -531,9 +531,9 @@ function showEvents(events, start, announce = true, fallback = '') {
     if (announce && text && narratedEndGid !== G.gid) {
       narratedEndGid = G.gid;
       lastAnnouncement = CC.lastPhrase = clean(text);
-      announceOnlineEnd(lastAnnouncement);
+      announceEnd(lastAnnouncement);
     }
-    if (opening) announceOnlineEnd(clean(opening));
+    if (opening) announceEnd(clean(opening));
     return;
   }
   const spoken = [announce ? text : '', opening].filter(Boolean).join(' ');
@@ -562,7 +562,8 @@ function start(re) {
   const k = c.fmt === 'ffa' ? c.bots + 1 : (c.fmt === '2x2' ? 4 : 6);
   cur = c; clearTimeout(botT); stopTimer(false);
   const seats = Array.from({ length: k }, (_, i) => ROOM ? RS.seats[i] : { nick: i ? m('bot', i) : m('you'), bot: i > 0 });
-  const { game, events } = newGame(c, seats, series, Date.now() + '-' + Math.random());
+  const { game, events } = newGame(c, seats, series, crypto.randomUUID());
+  game.resultUid = ROOM ? UID : (CC.auth.currentUser?.uid ?? null);
   G = game;
   ME = ROOM ? Math.max(0, G.p.findIndex(p => p.uid === UID)) : 0; lastAct = {};
   $('setup').hidden = true; $('game').hidden = false; $('end').hidden = true; $('b-again').hidden = false;
@@ -579,37 +580,38 @@ function onMove(events) {
   showEvents(events); $('end').hidden = !!ROOM && !HOST; if (!$('end').hidden) $('b-again').focus();
   if (ROOM) { R.set(rref('phase'), 'over'); R.set(rref('series'), series); settleOnline(); }
   pub(events);
-  const gid = G.gid;
+  const { gid, resultUid } = G;
   reward(res).then(parts => {
-    if (!G || G.gid !== gid || !parts.length) return;
+    if (G?.gid !== gid || (CC.auth.currentUser?.uid ?? null) !== resultUid || !parts.length) return;
     rewardParts = parts;
-    render(statusText()); say(rewardText(), true);
+    render(statusText());
+    narratedEndGid = gid;
+    announceEnd(clean(rewardText()));
   });
 }
 async function reward(res) {
+  const game = G, uid = game.resultUid;
   const mode = ROOM ? 'online' : 'bots';
-  const account = CC.user?.uid;
-  if (ROOM && !HOST) {
-    // Резервуємо результат один раз, навіть якщо два клієнти побачили фінал.
-    const gid = G.gid;
-    try {
-      const result = await R.runTransaction(rref('recorded/' + UID), prev => prev === gid ? undefined : gid);
-      if (!result.committed || CC.auth.currentUser?.uid !== account) return [];
-    } catch (e) { notice('roomRetry'); return []; }
+  if (!uid) {
+    if (mode !== 'bots' || game.guestRecorded) return [];
+    game.guestRecorded = true;
+    addResult(res);
+    return [['login']];
   }
-  if (!CC || !CC.user) { addResult(mode, res, 0, 0); return [['login']]; }
-  let g = 0; const parts = [];
+  if (CC.auth.currentUser?.uid !== uid) return [];
   try {
-    const r = await CC.recordGame(res);
-    if (mode === 'bots' && res === 'win') {
-      g = rollTier(TIERS[cur.lv]); if (g) await CC.addGems(g);
-      parts.push(g ? ['rw', g] : ['rw0']);
-      const st = r && r.snapshot && r.snapshot.val() ? r.snapshot.val().streak : 0;
-      if (st > 0 && st % 5 === 0) { const b = rollTier(STREAK); await CC.addGems(b); g += b; parts.push(['sb', st, b]); }
-    }
-  } catch (e) {}
-  if (CC.user?.uid === account) addResult(mode, res, g, 0);
-  return parts;
+    // Older clients may have counted this result using the room marker.
+    if (ROOM && !HOST && game.gid.includes('.') && (await R.get(rref('recorded/' + uid))).val() === game.gid) return [];
+    if (mode === 'bots' && res === 'win') game.rewardRolls ??= { base: rollTier(TIERS[cur.lv]), bonus: rollTier(STREAK) };
+    const r = await CC.recordGame({ uid, game: 'durak', id: game.gid, mode, result: res, ...game.rewardRolls });
+    if (!r.applied || mode !== 'bots' || res !== 'win') return [];
+    const parts = [r.base ? ['rw', r.base] : ['rw0']];
+    if (r.bonus) parts.push(['sb', r.streak, r.bonus]);
+    return parts;
+  } catch (e) {
+    if (mode === 'online' && G?.gid === game.gid && CC.auth.currentUser?.uid === uid) notice('roomRetry');
+    return [];
+  }
 }
 
 // ---------- боти ----------
@@ -1055,7 +1057,7 @@ function refreshFinance() {
   renderFinance();
   const opening = financeOpening();
   if (!opening) return;
-  if (G?.over) announceOnlineEnd(clean(opening));
+  if (G?.over) announceEnd(clean(opening));
   else say(opening);
 }
 
@@ -1405,7 +1407,7 @@ function applyPublic() {
   const lim = st.lim ?? Math.min(6, st.cnt[st.def] + (st.table || []).filter(slot => slot.d).length);
   G = { order: publicOrder(st.order, st.names.length), p: st.names.map((nm, i) => ({ id: i, name: nm, team: cur.fmt === 'ffa' ? i : i % 2, bot: !!st.bots[i], out: !!st.out[i], count: st.cnt[i], hand: i === ME ? MYHAND : new Array(st.cnt[i]).fill(0) })),
     deck: new Array(st.deckN || 0).fill(0), trump: st.trump, tSuit: st.trump.suit, table: (st.table || []).map(x => ({ a: x.a, d: x.d || null, by: x.by })),
-    atk: st.atk, def: st.def, act: st.act, lim, taking: !!st.taking, lastTook: !!st.tk, over: !!st.over, fin: st.fin || [], notes: [], result: st.result || null, gid: st.gid };
+    atk: st.atk, def: st.def, act: st.act, lim, taking: !!st.taking, lastTook: !!st.tk, over: !!st.over, fin: st.fin || [], notes: [], result: st.result || null, gid: st.gid, resultUid: UID };
   $('setup').hidden = true; $('room').hidden = true; $('game').hidden = false;
   const version = st.gid + ':' + st.ver;
   if (version !== lastVer && noticeKey === 'rejoined') notice('');
@@ -1461,7 +1463,7 @@ async function claim() {
     return;
   }
   if (!t.committed || CC.auth.currentUser?.uid !== uid) return;
-  addNet(amt - (b.amount | 0));
+  CC.recordGameNet({ game: 'durak', id: gid, uid, net: amt - (b.amount | 0) }).catch(() => {});
   if (amt) {
     const payment = await CC.addGems(amt).catch(() => null);
     if (!payment?.committed) return;
@@ -1471,12 +1473,17 @@ async function claim() {
     ? { key: refund ? 'financeBack' : 'financeWin', amount: amt, style: refund ? '' : 'finance-win' }
     : { key: 'financeLose', amount: b.amount | 0, style: 'finance-lose' };
   renderFinance();
-  announceOnlineEnd(clean(financeText(round.result.key, round.result.amount, true)) + '.');
+  announceEnd(clean(financeText(round.result.key, round.result.amount, true)) + '.');
 }
 $('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom(); $('b-leave').onclick = leaveRoom;
 $('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
 $('b-bet').onclick = () => writeBet(true); $('i-bet').onchange = () => writeBet(false);
-if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid) { statsUid = uid; loadStats(); } if (ROOM) uiRoom(); });
+if (CC.on) CC.on('profile', p => {
+  $('gem').textContent = p ? '💎 ' + (p.gems || 0) : '';
+  loadStats();
+  if (!$('stats-modal').hidden) renderStats();
+  if (ROOM) uiRoom();
+});
 // ---------- швидкі фрази: бабли, емоційна озвучка, відповіді ботів ----------
 const PH = [[0.85, 0.92], [1.25, 1.08], [1.15, 1.05], [0.9, 0.82], [1.18, 1.12], [1.22, 1.0], [0.8, 0.88], [1.05, 1.1], [0.92, 0.95], [1.12, 1.0]].map(([p, r], i) => ({ id: i + 1, p, r }));
 const phText = id => m('p' + id);
@@ -1577,24 +1584,26 @@ $('chat-form').onsubmit = async e => { e.preventDefault(); const v = $('chat-in'
 
 // ---------- статистика гравця в «Дураку» (локально й у users/{uid}/durakStats) ----------
 const EMPTY = () => ({ played: 0, wins: 0, losses: 0, draws: 0, streak: 0, best: 0, gems: 0, net: 0 });
-let ST = { bots: EMPTY(), online: EMPTY() }, statsUid = null, statsBack = null;
-const SK = () => 'durak_stats_' + ((CC.user && CC.user.uid) || 'guest');
+let ST = { bots: EMPTY(), online: EMPTY() }, statsBack = null;
+const statsKey = uid => 'durak_stats_' + uid;
+function readStats(uid, serverStats) {
+  let v = serverStats;
+  try {
+    if (v) localStorage.setItem(statsKey(uid), JSON.stringify(v));
+    else v = JSON.parse(localStorage.getItem(statsKey(uid)));
+  } catch (e) {}
+  return { bots: Object.assign(EMPTY(), v?.bots), online: Object.assign(EMPTY(), v?.online) };
+}
 function loadStats() {
-  let v = null;
-  if (CC.user && CC.profile && CC.profile.durakStats) v = CC.profile.durakStats;
-  else { try { v = JSON.parse(localStorage.getItem(SK())); } catch (e) {} }
-  ST = { bots: Object.assign(EMPTY(), v && v.bots), online: Object.assign(EMPTY(), v && v.online) };
+  const uid = CC.user?.uid;
+  ST = readStats(uid || 'guest', uid ? CC.profile?.durakStats : null);
 }
-async function saveStats() {
-  try { localStorage.setItem(SK(), JSON.stringify(ST)); } catch (e) {}
-  if (CC.user) { try { await R.set(R.ref(R.db, 'users/' + CC.user.uid + '/durakStats'), ST); } catch (e) {} }
-}
-function addResult(mode, res, gems, net) {
-  const s = ST[mode]; s.played++;
+function addResult(res) {
+  const guest = CC.auth.currentUser ? readStats('guest') : ST;
+  const s = guest.bots; s.played++;
   if (res === 'win') { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); } else { s.streak = 0; if (res === 'draw') s.draws++; else s.losses++; }
-  s.gems += gems | 0; s.net += net | 0; saveStats();
+  try { localStorage.setItem(statsKey('guest'), JSON.stringify(guest)); } catch (e) {}
 }
-const addNet = n => { ST.online.net += n | 0; saveStats(); };
 const statLine = (name, s) => m('stSay', name, s.played, s.wins, s.losses, s.draws, s.streak, s.best, s.gems, s.net);
 function renderStats() {
   const rows = [['stPlayed', 'played'], ['stWins', 'wins'], ['stLosses', 'losses'], ['stDraws', 'draws'], ['stStreak', 'streak'], ['stBest', 'best'], ['stGems', 'gems'], ['stNet', 'net']];
@@ -1616,7 +1625,7 @@ document.addEventListener('keydown', e => {
   if (!$('stats-modal').hidden) { e.preventDefault(); closeStats(); } else if (!$('chat-panel').hidden) { e.preventDefault(); closeChat(); }
 });
 $('b-xfer').onclick = () => { if (selI === null) return; const i = selI; selI = null; doAct({ a: 'P', i }); };
-statsUid = CC.user ? CC.user.uid : 'guest'; loadStats();
+loadStats();
 
 applyLang();
 $('back').addEventListener('click', e => {
@@ -1633,7 +1642,10 @@ CC.auth.onAuthStateChanged(user => {
   signedIn = user?.uid || '';
   if (ROOM && UID !== signedIn) leaveLocal(true);
   if (!signedIn) notice('');
-  if (!signedIn) { statsUid = 'guest'; loadStats(); }
+  if (!signedIn) {
+    loadStats();
+    if (!$('stats-modal').hidden) renderStats();
+  }
   restoreRoom();
 });
 R.onValue(R.ref(R.db, '.info/connected'), snap => {
