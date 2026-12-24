@@ -154,22 +154,9 @@ function saveSettings(changes = { color: S.color, theme: S.theme, vol: S.vol, sf
   cacheSettings(settingsUid === null && 'voice' in changes);
   if (C.voiceSettingsReady() && settingsUid) update(ref(db, 'users/' + settingsUid + '/settings'), changes).catch(e => C.say(errMsg(e)));
 }
-const THEME_KEYS = ['--bg', '--bg-d', '--border', '--mut', '--panel', '--box', '--sec'];
-// Колір столу завжди пишеться в --table-felt; палітру сторінки (--bg тощо) він перекриває лише в іграх, але не на головній (html[data-page]).
 function applyColor(hexColor) {
   const root = document.documentElement.style, valid = /^#[0-9a-f]{6}$/i.test(hexColor || '');
   if (valid) root.setProperty('--table-felt', hexColor); else root.removeProperty('--table-felt');
-  if (document.documentElement.dataset.page) return;
-  if (!valid) { THEME_KEYS.forEach(k => root.removeProperty(k)); return; }
-  const n = parseInt(hexColor.slice(1), 16);
-  let c = [n >> 16, (n >> 8) & 255, n & 255];
-  const lum = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
-  if (lum > 0.45) c = c.map(v => Math.round(v * 0.45 / lum));
-  const mix = (k, t) => c.map(v => Math.round(v * k + t * (1 - k))).join(',');
-  root.setProperty('--bg', `rgb(${c.join(',')})`); root.setProperty('--bg-d', `rgb(${mix(0.45, 0)})`);
-  root.setProperty('--border', `rgb(${mix(0.45, 255)})`); root.setProperty('--mut', `rgb(${mix(0.25, 255)})`);
-  root.setProperty('--panel', `rgba(${mix(0.8, 0)},0.95)`); root.setProperty('--box', `rgba(${mix(0.4, 0)},0.8)`);
-  root.setProperty('--sec', `rgb(${mix(0.75, 0)})`);
 }
 C.COLORS = [['Зелений', '#064e3b'], ['Синій', '#0c4a6e'], ['Бордовий', '#7f1d1d'], ['Фіолетовий', '#4c1d95'], ['Сірий', '#1f2937'], ['Коричневий', '#78350f']];
 C.settings = () => Object.assign({}, S);
