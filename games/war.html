@@ -413,7 +413,7 @@ let warRandom = Math.random, warSession = null, warBusy = false;
 const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(warRandom() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const nearest = (n, a) => a.reduce((b, x) => (Math.abs(x - n) < Math.abs(b - n) || (Math.abs(x - n) === Math.abs(b - n) && x > b)) ? x : b, a[0]);
 const mkDeck = n => { const d = []; for (const [s, sym, col] of SUITS) for (let v = n === 36 ? 6 : 2; v <= 14; v++) d.push({ id: s + v, v, suit: s, sym, col }); return shuf(d); };
-let G = null, cur = null, botT = null, ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, claimed = false, prevBets = {}, lastVer = null, overDone = null, presIdx = null;
+let G = null, cur = null, botT = null, ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, prevBets = {}, lastVer = null, overDone = null, presIdx = null;
 const botCtl = p => !!(p.bot || p.sub);
 const alive = () => G.p.filter(p => !p.out);
 const cfgNow = () => ({ deck: +$('o-deck').value, k: +$('o-pl').value, lv: +$('o-lv').value });
@@ -676,10 +676,6 @@ function addResult(res) {
   if (res === 'win') { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); } else { s.streak = 0; if (res === 'draw') s.draws++; else s.losses++; }
   try { localStorage.setItem(statsKey('guest'), JSON.stringify(guest)); } catch (e) {}
 }
-async function addNet(net, uid) {
-  const id = G?.gid ?? RS.state?.gid ?? (await R.get(rref('state/gid'))).val();
-  if (id) await CC.recordGameNet({ game: 'war', id, uid, net });
-}
 const statLine = (name, s) => m('stSay', name, s.played, s.wins, s.losses, s.draws, s.streak, s.best, s.gems, s.net);
 function renderStats() {
   const rows = [['stPlayed', 'played'], ['stWins', 'wins'], ['stLosses', 'losses'], ['stDraws', 'draws'], ['stStreak', 'streak'], ['stBest', 'best'], ['stGems', 'gems'], ['stNet', 'net']];
@@ -854,7 +850,7 @@ async function joinRoom() {
   } catch (e) { say(m('noRoom')); }
 }
 function enterRoom(code, host, stakes) {
-  ROOM = code; HOST = host; RS = { stakes }; presIdx = null; stopTimer(false); startedG = false; claimed = false; prevBets = {}; lastVer = null; overDone = null; chatFirst = true; chatSeen = {};
+  ROOM = code; HOST = host; RS = { stakes }; presIdx = null; stopTimer(false); startedG = false; prevBets = {}; lastVer = null; overDone = null; chatFirst = true; chatSeen = {};
   $('setup').hidden = true; $('room').hidden = false; $('game').hidden = true; $('chat').hidden = false;
   L('meta', v => { RS.meta = v; uiRoom(); });
   const receiveSeats = v => {
@@ -871,20 +867,20 @@ function enterRoom(code, host, stakes) {
     L('stakePresence', v => { RS.presence = v; refreshSeats(); });
     L('stakeRound', round => {
       const changed = RS.phase !== round?.phase || RS.round?.id !== round?.id;
-      if (RS.round && RS.round.id !== round?.id) { RS.shares = null; RS.finishing = null; }
+      if (RS.round && RS.round.id !== round?.id) { RS.shares = null; RS.finishing = null; RS.finalPlan = null; }
       RS.round = round; RS.phase = round?.phase; RS.bets = round?.bets || {};
       if (round) refreshSeats();
       if (changed || !round) onPhase();
       else uiBets();
-      if (RS.stakes === stakes) { claim(); if (RS.rematch) toBetting(false); }
+      if (RS.stakes === stakes && RS.rematch) toBetting(false);
     });
   } else {
     L('phase', v => { RS.phase = v; onPhase(); });
     L('seats', receiveSeats);
     L('bets', v => { RS.bets = v || {}; uiBets(); });
   }
-  L('state', v => { RS.state = v; if (!HOST && v) applyPublic(); if (stakes) claim(); });
-  L('shares', v => { RS.shares = v || {}; claim(); if (RS.rematch) toBetting(false); });
+  L('state', v => { RS.state = v; if (!HOST && v) applyPublic(); });
+  L('shares', v => { RS.shares = v || {}; if (RS.rematch) toBetting(false); });
   if (stakes && HOST) L('claimed', v => { RS.claims = v; if (RS.rematch) toBetting(false); });
   L('chat', onChat);
   if (HOST) L('actions', v => { if (HOST) onActions(v || {}); });
@@ -935,7 +931,7 @@ function onPhase() {
   const ph = RS.phase;
   if (ph == null) { if (RS.seen || RS.stakes) leaveLocal(); return; }
   RS.seen = true;
-  if (ph === 'betting') { startedG = false; claimed = false; overDone = null; prevBets = {}; G = null; stopTimer(false); $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
+  if (ph === 'betting') { startedG = false; overDone = null; prevBets = {}; G = null; stopTimer(false); $('game').hidden = true; $('room').hidden = false; $('end').hidden = true; }
   if (ph === 'aborted') {
     const wasPlaying = !!G;
     stopTimer(false); clearTimeout(botT); G = null;
@@ -1033,12 +1029,8 @@ function pub(msg, isStart) {
     timer: tm ? { ids: tm.ids, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null };
   if (RS.stakes && G.over) {
     const session = RS;
-    const { shares, refund } = settlementPlan();
-    session.finishing ??= CC.stakes.finish(session.stakes, state, shares, refund).catch(() => {
-      if (session === RS) say(warError());
-      return null;
-    });
-    return session.finishing;
+    return CC.stakes.finalize(session, state, undefined,
+      () => session === RS && session.round?.id === state.gid && !session.leaving, () => say(warError()));
   }
   R.update(rref(), { state }).catch(() => {});
 }
@@ -1075,19 +1067,6 @@ async function settleOnline() {
   const sharesRef = rref('shares');
   const t = await R.runTransaction(rref('payoutDone'), v => v ? undefined : true);
   if (t.committed) await R.set(sharesRef, shares);
-}
-async function claim() {
-  const sh = RS.shares || {}, b = (RS.bets || {})[UID];
-  if (claimed || !b || !b.paid || !Object.keys(sh).length) return;
-  if (RS.stakes && (RS.phase !== 'over' || RS.round.refund || !G?.over || G.gid !== RS.round.id)) return;
-  claimed = true;
-  const uid = UID, session = RS, gid = G?.gid, r = G?.result, seat = ME;
-  const amt = sh[uid] | 0; addNet(amt - (b.amount | 0), uid).catch(() => {});
-  if (!amt) { say(m('payLose'), true); return; }
-  const t = await R.runTransaction(rref(session.stakes ? `claimed/${gid}/${uid}` : 'claimed/' + uid), v => v ? undefined : true);
-  if (!t.committed || CC.auth.currentUser?.uid !== uid) return;
-  await CC.addGems(amt);
-  if (session === RS && G?.gid === gid && CC.auth.currentUser?.uid === uid) say(r && !r.draw && r.w === seat ? m('payWin', amt) : m('payBack', amt), true);
 }
 
 // ---------- текстовий чат rooms/war/{code}/chat ----------

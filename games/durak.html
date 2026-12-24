@@ -1252,7 +1252,7 @@ function enterRoom(code, host, resumeGid, stakes) {
     L('stakeRound', round => {
       const session = RS;
       const changed = RS.phase !== round?.phase || RS.round?.id !== round?.id;
-      if (RS.round && RS.round.id !== round?.id) { RS.shares = null; RS.finishing = null; }
+      if (RS.round && RS.round.id !== round?.id) { RS.shares = null; RS.finishing = null; RS.finalPlan = null; }
       RS.round = round; RS.phase = round?.phase; RS.bets = round?.bets || {};
       if (round) refreshSeats();
       if (session !== RS) return;
@@ -1438,12 +1438,8 @@ function pub(events, isStart) {
     timer: tm ? { seat: tm.seat, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null };
   if (RS.stakes && G.over) {
     const session = RS;
-    const { shares, refund } = settlementPlan();
-    session.finishing ??= CC.stakes.finish(session.stakes, state, shares, refund, { hands, series }).catch(() => {
-      if (session === RS) notice('roomRetry');
-      return null;
-    });
-    return session.finishing;
+    return CC.stakes.finalize(session, state, { hands, series },
+      () => session === RS && session.round?.id === state.gid && !session.leaving, () => notice('roomRetry'));
   }
   R.update(rref(), { hands, state });
 }
@@ -1523,12 +1519,21 @@ async function settleOnline() {
   if (t.committed) await R.set(sharesRef, shares);
 }
 async function claim() {
-  const sh = RS.shares || {}, b = (RS.bets || {})[UID];
+  const b = (RS.bets || {})[UID];
   if (RS.resumeGid || claimed || !G?.over || !G.result || !b?.paid) return;
-  const amt = sh[UID] | 0, uid = UID;
+  const uid = UID;
   const session = RS, round = finance, gid = G.gid;
   if (session.stakes) {
     if (session.phase !== 'over' || session.round.id !== gid) return;
+    if (session.round.payouts) {
+      if (!b.settled || round?.gid !== gid) return;
+      claimed = true;
+      const amount = session.round.payouts[uid];
+      round.result = amount ? { key: 'financeWin', amount, style: 'finance-win' }
+        : { key: 'financeLose', amount: b.amount, style: 'finance-lose' };
+      renderFinance();
+      return;
+    }
     if (session.round.refund) {
       if (!b.refunded || round?.gid !== gid) return;
       claimed = true;
@@ -1537,27 +1542,6 @@ async function claim() {
       return;
     }
   }
-  if (!Object.keys(sh).length) return;
-  claimed = true;
-  const claimRef = rref(session.stakes ? `claimed/${gid}/${uid}` : 'claimed/' + uid);
-  const refund = !paidFinishers(G, RS.bets, id => RS.seats?.[id]?.uid).length;
-  const t = await R.runTransaction(claimRef, v => v ? undefined : true).catch(() => null);
-  if (!t) {
-    if (session === RS && G?.gid === gid) { claimed = false; notice('roomRetry'); }
-    return;
-  }
-  if (!t.committed || CC.auth.currentUser?.uid !== uid) return;
-  CC.recordGameNet({ game: 'durak', id: gid, uid, net: amt - (b.amount | 0) }).catch(() => {});
-  if (amt) {
-    const payment = await CC.addGems(amt).catch(() => null);
-    if (!payment?.committed) return;
-  }
-  if (!round || finance !== round || session !== RS || CC.auth.currentUser?.uid !== uid) return;
-  round.result = amt
-    ? { key: refund ? 'financeBack' : 'financeWin', amount: amt, style: refund ? '' : 'finance-win' }
-    : { key: 'financeLose', amount: b.amount | 0, style: 'finance-lose' };
-  renderFinance();
-  announceEnd(clean(financeText(round.result.key, round.result.amount, true)) + '.');
 }
 $('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom(); $('b-leave').onclick = leaveRoom;
 $('b-fill').onclick = fillBots; $('b-tobets').onclick = () => toBetting(true);
