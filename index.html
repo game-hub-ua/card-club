@@ -405,37 +405,37 @@ const $ = id => document.getElementById(id), qa = (s, r = document) => Array.fro
 
 // ---------- єдиний каталог ігор (без вигаданих цифр онлайну) ----------
 const GAMES_CATALOG = [
-  { id: 'durak', cat: 'card', status: 'ready', url: 'games/durak.html', sym: '♠', col: ['#14532d', '#065f46'],
+  { id: 'durak', cat: 'card', url: 'games/durak.html', sym: '♠', col: ['#14532d', '#065f46'],
     name: { uk: 'Дурак', en: 'Durak', ru: 'Дурак', de: 'Durak' },
     desc: { uk: 'Класична гра: підкидний, боти та онлайн-кімнати зі ставками.', en: 'The classic: throw-in play, bots and online rooms with bets.', ru: 'Классика: подкидной, боты и онлайн-комнаты со ставками.', de: 'Der Klassiker: Zulegen, Bots und Online-Räume mit Einsätzen.' } },
-  { id: 'war', cat: 'card', status: 'ready', url: 'games/war.html', sym: '♥', col: ['#7f1d1d', '#be123c'],
+  { id: 'war', cat: 'card', url: 'games/war.html', sym: '♥', col: ['#7f1d1d', '#be123c'],
     name: { uk: 'П\'яниця', en: 'War', ru: 'Пьяница', de: 'Krieg' },
     desc: { uk: 'Проста гра без вибору: спір, боти та онлайн-кімнати.', en: 'A simple game without choices: wars, bots and online rooms.', ru: 'Простая игра без выбора: спор, боты и онлайн-комнаты.', de: 'Einfaches Spiel ohne Wahl: Kriege, Bots und Online-Räume.' } },
-  { id: 'chest', cat: 'card', status: 'soon', url: 'games/chest.html', sym: '🧰', col: ['#78350f', '#b45309'],
+  { id: 'chest', cat: 'card', url: 'games/chest.html', sym: '🧰', col: ['#78350f', '#b45309'],
     name: { uk: 'Сундучок', en: 'Chest', ru: 'Сундучок', de: 'Schatztruhe' },
     desc: { uk: 'Збирайте комбінації карт у свій сундучок.', en: 'Collect card combinations in your chest.', ru: 'Собирайте комбинации карт в свой сундучок.', de: 'Sammeln Sie Kartenkombinationen in Ihrer Truhe.' } },
-  { id: 'witch', cat: 'card', status: 'soon', url: 'games/witch.html', sym: '🧙', col: ['#4c1d95', '#7c3aed'],
+  { id: 'witch', cat: 'card', url: 'games/witch.html', sym: '🧙', col: ['#4c1d95', '#7c3aed'],
     name: { uk: 'Відьма', en: 'Old Maid', ru: 'Ведьма', de: 'Schwarzer Peter' },
     desc: { uk: 'Не залишайтеся з відьмою в руці.', en: 'Do not be left holding the witch.', ru: 'Не останьтесь с ведьмой в руке.', de: 'Bleiben Sie nicht mit der Hexe in der Hand.' } },
-  { id: 'backgammon', cat: 'board', status: 'soon', url: 'games/backgammon.html', sym: '🎲', col: ['#713f12', '#a16207'],
+  { id: 'backgammon', cat: 'board', url: 'games/backgammon.html', sym: '🎲', col: ['#713f12', '#a16207'],
     name: { uk: 'Нарди', en: 'Backgammon', ru: 'Нарды', de: 'Backgammon' },
     desc: { uk: 'Класична гра з кубиками для двох.', en: 'The classic dice game for two.', ru: 'Классическая игра с кубиками для двоих.', de: 'Das klassische Würfelspiel für zwei.' } },
-  { id: 'funny', cat: 'party', status: 'soon', url: 'games/funny-answers.html', sym: '😄', col: ['#9d174d', '#db2777'],
+  { id: 'funny', cat: 'party', url: 'games/funny-answers.html', sym: '😄', col: ['#9d174d', '#db2777'],
     name: { uk: 'Смішні відповіді', en: 'Funny Answers', ru: 'Смешные ответы', de: 'Lustige Antworten' },
     desc: { uk: 'Вечірня гра: придумуйте найсмішніші відповіді.', en: 'A party game: come up with the funniest answers.', ru: 'Вечерняя игра: придумывайте самые смешные ответы.', de: 'Partyspiel: Denken Sie sich die lustigsten Antworten aus.' } },
-  { id: 'battleship', cat: 'board', status: 'soon', url: 'games/battleship.html', sym: '⚓', col: ['#0c4a6e', '#0284c7'],
+  { id: 'battleship', cat: 'board', url: 'games/battleship.html', sym: '⚓', col: ['#0c4a6e', '#0284c7'],
     name: { uk: 'Морський бій', en: 'Battleship', ru: 'Морской бой', de: 'Schiffe versenken' },
     desc: { uk: 'Тактичний бій на сітці: потопіть флот суперника.', en: 'A tactical grid battle: sink the enemy fleet.', ru: 'Тактический бой на сетке: потопите флот соперника.', de: 'Taktisches Gitterspiel: Versenken Sie die gegnerische Flotte.' } },
-  { id: 'mills', cat: 'board', status: 'soon', url: 'games/mills.html', sym: '⚪⚫', col: ['#334155', '#64748b'],
+  { id: 'mills', cat: 'board', url: 'games/mills.html', sym: '⚪⚫', col: ['#334155', '#64748b'],
     name: { uk: 'Милі', en: 'Mills', ru: 'Мельница', de: 'Mühle' },
     desc: { uk: 'Стратегія на дошці: складайте «млини» з трьох фішок.', en: 'Board strategy: form mills of three pieces.', ru: 'Стратегия на доске: собирайте «мельницы» из трёх фишек.', de: 'Brettstrategie: Bilden Sie Mühlen aus drei Steinen.' } },
-  { id: 'banker', cat: 'eco', status: 'soon', url: 'games/banker.html', sym: '🏦', col: ['#14532d', '#15803d'],
+  { id: 'banker', cat: 'eco', url: 'games/banker.html', sym: '🏦', col: ['#14532d', '#15803d'],
     name: { uk: 'Банкір', en: 'Banker', ru: 'Банкир', de: 'Bankier' },
     desc: { uk: 'Економічна гра: керуйте капіталом і збагачуйтесь.', en: 'An economic game: manage your capital and get rich.', ru: 'Экономическая игра: управляйте капиталом и богатейте.', de: 'Wirtschaftsspiel: Verwalten Sie Ihr Kapital und werden Sie reich.' } },
-  { id: 'magnate', beta: { uk: 'Бета', en: 'Beta', ru: 'Бета', de: 'Beta' }, cat: 'eco', status: 'ready', url: 'games/magnate.html', sym: '🏙', col: ['#1e3a8a', '#4338ca'],
+  { id: 'magnate', beta: { uk: 'Бета', en: 'Beta', ru: 'Бета', de: 'Beta' }, cat: 'eco', url: 'games/magnate.html', sym: '🏙', col: ['#1e3a8a', '#4338ca'],
     name: { uk: 'Магнат', en: 'Tycoon', ru: 'Магнат', de: 'Magnat' },
     desc: { uk: 'Економічна гра: скуповуйте власність і ставайте магнатом.', en: 'An economic game: buy property and become a tycoon.', ru: 'Экономическая игра: скупайте собственность и становитесь магнатом.', de: 'Wirtschaftsspiel: Kaufen Sie Besitz und werden Sie Magnat.' } }
-];
+].map(game => ({ ...game, status: Object.hasOwn(C.games, game.id) ? 'ready' : 'soon' }));
 const CATS = ['card', 'board', 'eco', 'party'], CAT_KEY = { card: 'cCard', board: 'cBoard', eco: 'cEco', party: 'cParty' };
 
 const X = {

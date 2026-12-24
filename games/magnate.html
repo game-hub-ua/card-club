@@ -303,7 +303,7 @@
       if(uid===null)return loadLocal(uid);
       const {ref,get}=CC.rtdb;
       const profile=(await get(ref(CC.db,'users/'+uid))).val();
-      let remote=profile?.magnateSave??profile?.games?.magnate??null;
+      let remote=profile?.[CC.games.magnate.saveKey]??profile?.games?.magnate??null;
       if(account()!==uid)throw Error('account-changed');
       const drafts=[];
       for(let i=0;i<localStorage.length;i++){

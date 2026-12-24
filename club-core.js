@@ -4,6 +4,7 @@ import { getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAn
   signInWithPopup, sendPasswordResetEmail, RecaptchaVerifier, signInWithPhoneNumber, EmailAuthProvider, linkWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder } from './game-registry.mjs';
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
 if (isLocal) {
@@ -40,6 +41,7 @@ if (isLocal) connectDatabaseEmulator(db, '127.0.0.1', 9000);
 auth.languageCode = 'uk';
 
 const C = { user: null, profile: null, DAILY: [5, 10, 10, 15, 20, 30, 50], PROMO_LIMIT: 3 };
+C.games = GAME_REGISTRY;
 const H = {};
 C.on = (e, f) => { (H[e] = H[e] || []).push(f); };
 const emit = (e, d) => (H[e] || []).forEach(f => { try { f(d); } catch (x) { console.error(x); } });
@@ -664,11 +666,12 @@ C.magnateRevision = save => save ? (save.revision || 'legacy-' + (save.savedAt |
 function migrateMagnateProfile(profile) {
   if (!profile.games?.magnate) return;
   const { magnate, ...other } = profile.games;
-  profile.magnateSave ??= magnate;
+  profile[GAME_REGISTRY.magnate.saveKey] ??= magnate;
   if (Object.keys(other).length) profile.legacyGames = { ...profile.legacyGames, ...other };
   profile.games = ['wins', 'losses', 'draws'].reduce((n, key) => n + (Number.isSafeInteger(profile[key]) ? profile[key] : 0), 0);
 }
 C.saveMagnate = async (uid, expected, save, operation = null) => {
+  const saveKey = GAME_REGISTRY.magnate.saveKey;
   if (!uid || auth.currentUser?.uid !== uid) throw new Error('magnate-account-changed');
   if (!/^[a-f0-9-]{36}$/i.test(save.runId) || !/^[a-f0-9-]{36}$/i.test(save.revision)) throw new Error('invalid-magnate-save');
   let code = 'conflict';
@@ -676,7 +679,7 @@ C.saveMagnate = async (uid, expected, save, operation = null) => {
     code = 'conflict';
     if (auth.currentUser?.uid !== uid) return;
     if (profile === null) return null;
-    const current = profile.magnateSave ?? profile.games?.magnate;
+    const current = profile[saveKey] ?? profile.games?.magnate;
     if (current?.revision === save.revision) { code = 'saved'; return profile; }
     if (C.magnateRevision(current) !== expected) return profile;
     if (operation) {
@@ -694,13 +697,13 @@ C.saveMagnate = async (uid, expected, save, operation = null) => {
       profile.gemOperations = { ...profile.gemOperations, [key]: delta };
     }
     migrateMagnateProfile(profile);
-    profile.magnateSave = save;
+    profile[saveKey] = save;
     code = 'saved';
     return profile;
   }, { applyLocally: false });
   if (!tx.committed || !tx.snapshot.exists()) throw new Error('magnate-save-not-confirmed');
   const profile = tx.snapshot.val();
-  return { code, save: profile.magnateSave ?? profile.games?.magnate ?? null };
+  return { code, save: profile[saveKey] ?? profile.games?.magnate ?? null };
 };
 function changeGemBalance(uid, delta) {
   return runTransaction(ref(db, `users/${uid}/gems`), balance => {
@@ -728,6 +731,7 @@ C.spendGems = async n => {
 C.applyGemOperation = async (operationId, delta, stake) => {
   const uid = stake?.uid ?? auth.currentUser?.uid;
   if (!uid || auth.currentUser?.uid !== uid) throw new Error('no-auth');
+  if (stake && !gameSupports(stake.game, 'onlineStakes')) throw new Error('unsupported-stake-game');
   if (!Number.isSafeInteger(delta) || delta === 0) throw new Error('invalid-gem-amount');
   if (typeof operationId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(operationId)) {
     throw new Error('invalid-gem-operation-id');
@@ -780,7 +784,10 @@ C.applyGemOperation = async (operationId, delta, stake) => {
 };
 
 // Online stake state is public. Player transactions never read the room's hands.
-const stakeRoomRef = ({ game, room }, child = '') => ref(db, `rooms/${game}/${room}${child ? '/' + child : ''}`);
+function stakeRoomRef({ game, room }, child = '') {
+  if (!gameSupports(game, 'onlineStakes')) throw new Error('unsupported-stake-game');
+  return ref(db, `rooms/${game}/${room}${child ? '/' + child : ''}`);
+}
 const validStake = amount => Number.isSafeInteger(amount) && amount >= 1 && amount <= 1000;
 const stakePlayers = round => Object.values(round.seats || {}).filter(seat => seat?.uid);
 const stakeRefundDue = round => round.phase === 'aborted' || (round.phase === 'over' && round.refund === true);
@@ -905,7 +912,7 @@ function closeStakeRefund(uid, key) {
 function syncStakeRefunds(uid, operations = {}) {
   const pending = Object.entries(operations || {}).filter(([key, entry]) =>
     ['paid', 'refunded', 'settled'].includes(entry?.state) && !entry.refundSettled && validStake(-entry.delta) &&
-    ['durak', 'war'].includes(entry.game) && /^\d{6}$/.test(entry.room) &&
+    gameSupports(entry.game, 'onlineStakes') && /^\d{6}$/.test(entry.room) &&
     /^[a-z0-9-]{36}$/i.test(entry.round) && key === 'op_' + stakeOperationId(entry, entry.round)
   );
   const keys = new Set(pending.map(([key]) => key));
@@ -950,7 +957,10 @@ function syncStakeRefunds(uid, operations = {}) {
 C.stakes = {
   cancelledMessage: () => T('stakeCancelled'),
   leavePrompt: () => T('stakeLeave'),
-  context: (game, room, uid) => ({ game, room, uid, clientId: crypto.randomUUID() }),
+  context(game, room, uid) {
+    if (!gameSupports(game, 'onlineStakes')) throw new Error('unsupported-stake-game');
+    return { game, room, uid, clientId: crypto.randomUUID() };
+  },
   create(context, meta, nick) {
     const uid = context.uid, created = Date.now();
     return runTransaction(stakeRoomRef(context), room => {
@@ -1032,22 +1042,13 @@ C.stakes = {
       if (round.phase !== 'play' || !state.over || !state.result) return;
       const players = stakePlayers(round);
       if (!players.length || players.some(({ uid }) => !round.bets?.[uid]?.paid || !validStake(round.bets[uid].amount))) return;
-      const uidAt = i => round.seats?.[i]?.uid;
-      const eligible = i => uidAt(i) && round.bets[uidAt(i)]?.paid;
       const pot = players.reduce((sum, { uid }) => sum + round.bets[uid].amount, 0);
-      let winners = [];
-      if (!state.result.draw) {
-        if (context.game === 'war') {
-          if (eligible(state.result.w)) winners = [uidAt(state.result.w)];
-        } else {
-          winners = (state.fin || []).filter(i => eligible(i) &&
-            (room.meta.fmt === 'ffa' || i % 2 === state.result.wt)).map(uidAt);
-          if (room.meta.fmt === 'ffa') winners = winners.slice(0, 1);
-        }
-      }
-      const refund = !winners.length;
-      const shares = C.splitPotByFinishOrder(pot, winners);
-      const payouts = Object.fromEntries(players.map(({ uid }) => [uid, shares[uid] ?? 0]));
+      const shares = distributeStakePot(context.game, round, state, room.meta, pot);
+      const refund = shares === null;
+      const payouts = Object.fromEntries(players.map(({ uid }) => [uid, shares?.[uid] ?? 0]));
+      if (!refund && (Object.keys(shares).some(uid => !Object.hasOwn(payouts, uid)) ||
+          Object.values(payouts).some(amount => !Number.isSafeInteger(amount) || amount < 0) ||
+          Object.values(payouts).reduce((sum, amount) => sum + amount, 0) !== pot)) return;
       // Refund-only results must never appear in the payout queue, including for older clients.
       return { ...room, ...extra, state, shares: null, payoutDone: true, stakeRound: { ...round, phase: 'over', refund, ...(refund ? {} : { payouts }) } };
     }, '');
@@ -1105,7 +1106,7 @@ function countGame(stats, total, result) {
 }
 async function updateGameRecord({ uid, game, id }, change) {
   if (!uid || auth.currentUser?.uid !== uid) throw new Error('game-account-changed');
-  if (!['durak', 'war'].includes(game) || typeof id !== 'string' || !id || id.length > 80) throw new Error('invalid-game-id');
+  if (!gameSupports(game, 'statistics') || typeof id !== 'string' || !id || id.length > 80) throw new Error('invalid-game-id');
   const key = 'g_' + hex(id);
   let applied = false;
   const tx = await runTransaction(ref(db, 'users/' + uid), profile => {
@@ -1114,7 +1115,7 @@ async function updateGameRecord({ uid, game, id }, change) {
     if (profile === null) return null;
     const history = profile.gameResults?.[game] || {};
     const record = history[key] || {};
-    const next = change(profile, record, game + 'Stats');
+    const next = change(profile, record, GAME_REGISTRY[game].statsKey);
     if (!next) return;
     if (next === record) return profile;
     profile.gameResults = { ...profile.gameResults, [game]: { ...history, [key]: next } };
@@ -1127,6 +1128,7 @@ async function updateGameRecord({ uid, game, id }, change) {
 C.recordGame = async ({ uid, game, id, mode, result, base = 0, bonus = 0 }) => {
   if (!['bots', 'online'].includes(mode) || !Object.hasOwn(gameResults, result) ||
       !Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(bonus) || bonus < 0 ||
+      ((base || bonus) && !gameSupports(game, 'soloRewards')) ||
       ((mode !== 'bots' || result !== 'win') && (base || bonus))) throw new Error('invalid-game-result');
   const { applied, record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) => {
     if (previous.mode) return previous;
@@ -1194,6 +1196,7 @@ C.rankLabel = (c, l = lang) => c.v <= 10 ? String(c.v) : LET[l][c.v - 11];
 C.rtdb = { db, ref, get, set, update, onValue, runTransaction };
 C.isValidRoomCode = code => /^\d{6}$/.test(String(code || ''));
 C.generateRoomCode = async (game = 'durak') => {
+  if (!gameSupports(game, 'onlineStakes')) throw new Error('unsupported-stake-game');
   for (let i = 0; i < 25; i++) {
     const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
     if (!(await get(ref(db, `rooms/${game}/${code}`))).exists()) return code;
@@ -1201,15 +1204,7 @@ C.generateRoomCode = async (game = 'durak') => {
   return String(Date.now()).slice(-6);
 };
 // Банк ділиться за порядком виходу: ваги N…1, share = floor(pot * вага / сума ваг), залишок округлення — першому.
-C.splitPotByFinishOrder = (pot, uids) => {
-  const n = uids.length, out = {};
-  if (!n) return out;
-  const w = uids.map((_, i) => n - i), sum = w.reduce((a, b) => a + b, 0);
-  let used = 0;
-  uids.forEach((u, i) => { out[u] = Math.floor(pot * w[i] / sum); used += out[u]; });
-  out[uids[0]] += pot - used;
-  return out;
-};
+C.splitPotByFinishOrder = splitPotByFinishOrder;
 
 // ---------- гарячі клавіші та блок правил ----------
 C.repeat = () => { if (C.lastPhrase) C.say(C.lastPhrase); };
