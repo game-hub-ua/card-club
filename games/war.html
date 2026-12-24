@@ -888,6 +888,7 @@ function enterRoom(code, host, stakes) {
 }
 function leaveLocal() {
   clearTimeout(RS.stakeRetry);
+  CC.stakes.stopHost(RS.stakes);
   disarmPresence(); stopTimer(false); voiceOff(true);
   unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
   ROOM = null; HOST = false; RS = {}; G = null; ME = 0;
@@ -921,7 +922,7 @@ function setupPresence() {
   const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID);
   if (idx == null) return;
   presIdx = idx;
-  unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
+  unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) { armPresence(); payMine(); } }));
 }
 function disarmPresence() {
   if (ROOM && presIdx != null) { try { onDisconnect(presRef()).cancel(); } catch (e) {} }
@@ -937,7 +938,7 @@ function onPhase() {
     stopTimer(false); clearTimeout(botT); G = null;
     $('game').hidden = true; $('end').hidden = true; $('room').hidden = false;
     if (wasPlaying) $('h-room').focus();
-    say(CC.stakes.cancelledMessage());
+    say(CC.stakes.cancelledMessage(RS.round));
   }
   if (ph === 'play') {
     if (RS.stakes && HOST && RS.round.startedBy !== RS.stakes.clientId) HOST = false;
@@ -957,7 +958,7 @@ function uiRoom() {
   for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? x.nick + (x.bot ? ' (bot)' : '') : m('free')); ul.appendChild(li); }
   $('host-ctl').hidden = !(HOST && ph === 'lobby');
   $('betbox').hidden = !(ph === 'betting' || ph === 'paying');
-  $('room-msg').textContent = ph === 'aborted' ? CC.stakes.cancelledMessage()
+  $('room-msg').textContent = ph === 'aborted' ? CC.stakes.cancelledMessage(RS.round)
     : (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
   $('l-bet').textContent = m('bet', balance());
   uiBets();

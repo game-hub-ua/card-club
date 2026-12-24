@@ -1275,6 +1275,7 @@ function enterRoom(code, host, resumeGid, stakes) {
 function leaveLocal(preserve = false) {
   if (!ROOM) return;
   clearTimeout(RS.stakeRetry);
+  CC.stakes.stopHost(RS.stakes);
   if (!preserve) forgetRoom(ROOM, UID);
   unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
   if (preserve && presIdx != null && online) {
@@ -1343,7 +1344,7 @@ function onPhase() {
     stopTimer(false); clearTimeout(botT); G = null; finance = null;
     $('game').hidden = true; $('end').hidden = true; $('room').hidden = false;
     if (wasPlaying) $('h-room').focus();
-    say(CC.stakes.cancelledMessage());
+    say(CC.stakes.cancelledMessage(RS.round));
   }
   if (ph === 'play') {
     if (RS.stakes && HOST && RS.round.startedBy !== RS.stakes.clientId) HOST = false;
@@ -1365,7 +1366,7 @@ function uiRoom() {
   for (let i = 0; i < k; i++) { const li = document.createElement('li'), x = seats[i]; li.textContent = m('seat', i + 1, x ? (x.bot ? m('bot', i) : x.nick) : m('free')); ul.appendChild(li); }
   $('host-ctl').hidden = !(HOST && ph === 'lobby');
   $('betbox').hidden = !(ph === 'betting' || ph === 'paying');
-  $('room-msg').textContent = ph === 'aborted' ? CC.stakes.cancelledMessage()
+  $('room-msg').textContent = ph === 'aborted' ? CC.stakes.cancelledMessage(RS.round)
     : (ph === 'lobby' && !HOST) ? m('wait') : (ph === 'paying' ? m('paying') : '');
   $('l-bet').textContent = m('bet', balance());
   uiBets();
@@ -1725,7 +1726,7 @@ CC.auth.onAuthStateChanged(user => {
 });
 R.onValue(R.ref(R.db, '.info/connected'), snap => {
   online = snap.val() === true;
-  if (online) { if (ROOM) armPresence(); else restoreRoom(); }
+  if (online) { if (ROOM) { armPresence(); payMine(); } else restoreRoom(); }
 });
 window.addEventListener('pagehide', () => {
   suspended = true; generation++; clearTimeout(retryTimer);

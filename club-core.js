@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider,
   signInWithPopup, sendPasswordResetEmail, RecaptchaVerifier, signInWithPhoneNumber, EmailAuthProvider, linkWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction, onDisconnect, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder } from './game-registry.mjs';
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
@@ -106,6 +106,7 @@ const CM = {
   stakeRefunded: ['Ставку повернено. Плюс {0} алмазів.', 'Stake refunded. Plus {0} diamonds.', 'Ставка возвращена. Плюс {0} алмазов.', 'Einsatz zurückerstattet. Plus {0} Diamanten.'],
   stakeWon: ['Виграш нараховано. Плюс {0} алмазів.', 'Winnings credited. Plus {0} diamonds.', 'Выигрыш начислен. Плюс {0} алмазов.', 'Gewinn gutgeschrieben. Plus {0} Diamanten.'],
   stakeLost: ['Ставку програно.', 'Bet lost.', 'Ставка проиграна.', 'Einsatz verloren.'],
+  stakeHostTimeout: ['Гру скасовано: ведучий відсутній щонайменше 5 хвилин.', 'Game cancelled: the host has been disconnected for at least 5 minutes.', 'Игра отменена: ведущий отсутствует не менее 5 минут.', 'Partie abgebrochen: Der Gastgeber ist seit mindestens 5 Minuten getrennt.'],
   stakeCancelled: ['Гру скасовано.', 'The game was cancelled.', 'Игра отменена.', 'Die Partie wurde abgebrochen.'],
   stakeLeave: ['Вийти й скасувати гру?', 'Leave and cancel the game?', 'Выйти и отменить игру?', 'Partie verlassen und abbrechen?'],
   vM: ['Чоловічий голос диктора.', 'Male narrator voice.', 'Мужской голос диктора.', 'Männliche Sprecherstimme.'],
@@ -460,10 +461,14 @@ onAuthStateChanged(auth, async user => {
 // ---------- щоденна нагорода (7 днів поспіль) ----------
 let dailyServerOffset = null;
 let dailyConnected = false;
+let stakeConnectionEpoch = 0;
 onValue(ref(db, '.info/serverTimeOffset'), snap => {
   dailyServerOffset = Number.isFinite(snap.val()) ? snap.val() : null;
 });
-onValue(ref(db, '.info/connected'), snap => { dailyConnected = snap.val() === true; });
+onValue(ref(db, '.info/connected'), snap => {
+  dailyConnected = snap.val() === true;
+  if (dailyConnected) stakeConnectionEpoch++;
+});
 const dailyDate = (off = 0) => new Date(Date.now() + (dailyServerOffset ?? 0) + off * 86400000).toISOString().slice(0, 10);
 C.dailyState = (p, date = dailyDate()) => {
   const d = p?.dailyStreak || {};
@@ -822,6 +827,73 @@ function stakeTransaction(context, change, child = 'stakeRound') {
     if (auth.currentUser?.uid === context.uid) return value === null ? null : change(value);
   }, { applyLocally: false });
 }
+const HOST_TIMEOUT = 5 * 60 * 1000;
+function hostDisconnectTime(round) {
+  const session = round?.hostSession;
+  if (!session?.connection || !session.clientId || !['paying', 'play'].includes(round.phase)) return;
+  if (round.phase === 'play' && round.startedBy !== session.clientId) return;
+  const time = round.hostDisconnects?.[session.connection];
+  if (Number.isSafeInteger(time) && time > 0) return time;
+}
+function hostTimeoutRemaining(round) {
+  const time = hostDisconnectTime(round);
+  if (time === undefined) return Infinity;
+  if (dailyServerOffset === null) return 1000;
+  return Math.max(0, time + HOST_TIMEOUT - (Date.now() + dailyServerOffset));
+}
+function cancelDisconnectedHost(context, expected) {
+  return stakeTransaction(context, round => {
+    if (!dailyConnected || round.id !== expected.id ||
+        round.host !== expected.host || round.hostSession?.clientId !== expected.hostSession?.clientId ||
+        round.hostSession?.connection !== expected.hostSession?.connection ||
+        !stakePlayers(round).some(seat => seat.uid === context.uid) ||
+        hostTimeoutRemaining(round) !== 0) return;
+    return { ...round, phase: 'aborted', abortReason: 'hostTimeout' };
+  });
+}
+async function registerStakeHost(context, round) {
+  const id = round.id, epoch = stakeConnectionEpoch;
+  const connection = crypto.randomUUID();
+  const path = stakeRoomRef(context, 'stakeRound/hostDisconnects/' + connection);
+  const disconnect = onDisconnect(path);
+  // Arm a server-timestamped disconnect before allowing this session to accept payments.
+  await disconnect.set(serverTimestamp());
+  if (!dailyConnected || epoch !== stakeConnectionEpoch || context.closed || auth.currentUser?.uid !== context.uid) {
+    if (dailyConnected && epoch === stakeConnectionEpoch) await disconnect.cancel();
+    return;
+  }
+  const result = await stakeTransaction(context, current => {
+    if (!dailyConnected || epoch !== stakeConnectionEpoch || context.closed || current.id !== id ||
+        current.host !== context.uid || !['betting', 'paying', 'play'].includes(current.phase) ||
+        (current.phase === 'play' && current.startedBy !== context.clientId) ||
+        current.hostDisconnects?.[connection]) return;
+    const active = current.hostSession;
+    if (active && active.clientId !== context.clientId && !current.hostDisconnects?.[active.connection]) return;
+    return { ...current, hostSession: { clientId: context.clientId, connection } };
+  }).catch(async error => {
+    if (dailyConnected && epoch === stakeConnectionEpoch) await disconnect.cancel().catch(() => {});
+    throw error;
+  });
+  if (result.committed && result.snapshot.val()?.hostSession?.connection === connection) {
+    const old = context.hostConnection;
+    context.hostConnection = { id, epoch, connection, disconnect };
+    if (old && old.epoch === epoch) old.disconnect.cancel().catch(() => {});
+    if (context.closed) stopStakeHost(context);
+  } else if (dailyConnected && epoch === stakeConnectionEpoch) await disconnect.cancel();
+}
+function stopStakeHost(context) {
+  if (!context) return;
+  context.closed = true;
+  const session = context.hostConnection;
+  if (session && dailyConnected && auth.currentUser?.uid === context.uid) {
+    stakeTransaction(context, round => {
+      if (round.id !== session.id || round.hostSession?.connection !== session.connection) return;
+      if (!['betting', 'paying', 'play'].includes(round.phase) || round.hostDisconnects?.[session.connection]) return round;
+      return { ...round, hostDisconnects: { ...round.hostDisconnects, [session.connection]: serverTimestamp() } };
+    }).then(() => session.disconnect.cancel()).catch(() => {});
+  }
+}
+
 async function settleStake(context, round, recoverPaid = false) {
   if (!recoverPaid && stakePayoutDue(round)) return settlePayout(context, round);
   const { uid, game, room } = context;
@@ -845,7 +917,7 @@ async function settleStake(context, round, recoverPaid = false) {
     uid, game, room, round: id, cancel, recoverPaid
   });
   if (!result.committed || !result.state) throw new Error('stake-not-confirmed');
-  if (result.state === 'refunded' && !result.alreadyApplied && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount);
+  if (result.state === 'refunded' && !result.alreadyApplied && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount, false, round.abortReason);
   const published = await stakeTransaction(context, current => {
     const bet = current?.bets?.[uid];
     if (current?.id !== id || bet?.amount !== amount || !bet.confirmed) return;
@@ -864,8 +936,8 @@ async function settleStake(context, round, recoverPaid = false) {
   if (result.state === 'refunded' && published.committed) await closeStakeRefund(uid, 'op_' + operationId);
 }
 const stakeRefundWatches = new Map();
-function announceStakeRefund(uid, amount, payout = false) {
-  const message = T(payout ? (amount ? 'stakeWon' : 'stakeLost') : 'stakeRefunded', amount);
+function announceStakeRefund(uid, amount, payout = false, reason) {
+  const message = (reason === 'hostTimeout' ? T('stakeHostTimeout') + ' ' : '') + T(payout ? (amount ? 'stakeWon' : 'stakeLost') : 'stakeRefunded', amount);
   let status = document.getElementById('stake-refunds');
   if (!status) {
     status = document.createElement('div');
@@ -915,6 +987,7 @@ function clearStakeRefunds() {
   for (const watch of stakeRefundWatches.values()) {
     watch.stop();
     clearTimeout(watch.retry);
+    clearTimeout(watch.hostTimer);
   }
   stakeRefundWatches.clear();
   document.getElementById('stake-refunds')?.remove();
@@ -935,7 +1008,7 @@ function syncStakeRefunds(uid, operations = {}) {
   const keys = new Set(pending.map(([key]) => key));
   for (const [key, watch] of stakeRefundWatches) {
     if (keys.has(key)) continue;
-    watch.stop(); clearTimeout(watch.retry); stakeRefundWatches.delete(key);
+    watch.stop(); clearTimeout(watch.retry); clearTimeout(watch.hostTimer); stakeRefundWatches.delete(key);
   }
   for (const [key, entry] of pending) {
     if (stakeRefundWatches.has(key)) continue;
@@ -945,7 +1018,12 @@ function syncStakeRefunds(uid, operations = {}) {
     const recover = async () => {
       const round = watch.round;
       if (!round?.id || watch.busy || auth.currentUser?.uid !== uid || stakeRefundWatches.get(key) !== watch) return;
+      clearTimeout(watch.hostTimer);
       const bet = round.bets?.[uid];
+      const remaining = round.id === entry.round && entry.state === 'paid' && bet?.confirmed && bet.amount === -entry.delta
+        ? hostTimeoutRemaining(round) : Infinity;
+      const hostExpired = dailyConnected && remaining === 0;
+      if (Number.isFinite(remaining) && !hostExpired) watch.hostTimer = setTimeout(recover, Math.max(1000, remaining));
       const unpaidMarker = entry.state === 'paid' && round.id === entry.round && round.phase === 'paying' &&
         bet?.confirmed && !bet.paid && !bet.failed && bet.amount === -entry.delta &&
         stakePlayers(round).some(seat => seat.uid === uid);
@@ -953,10 +1031,14 @@ function syncStakeRefunds(uid, operations = {}) {
       const payout = round.id === entry.round && stakePayoutDue(round) && bet?.paid && bet.amount === -entry.delta;
       const closed = round.phase === 'over' && !round.refund && !round.payouts && round.id === entry.round;
       const replaced = round.id !== entry.round;
-      if (!unpaidMarker && !cancelled && !payout && !closed && !replaced) return;
+      if (!hostExpired && !unpaidMarker && !cancelled && !payout && !closed && !replaced) return;
       watch.busy = true;
       try {
-        if (cancelled || payout) await settleStake(context, round);
+        if (hostExpired) {
+          await cancelDisconnectedHost(context, round);
+          if (stakeRefundWatches.get(key) === watch && watch.round === round) watch.hostTimer = setTimeout(recover, 2000);
+        }
+        else if (cancelled || payout) await settleStake(context, round);
         else if (unpaidMarker) await settleStake(context, round, true);
         else if (closed) await closeStakeRefund(uid, key);
         else {
@@ -966,7 +1048,14 @@ function syncStakeRefunds(uid, operations = {}) {
         }
       } catch (e) {
         if (stakeRefundWatches.get(key) === watch) watch.retry = setTimeout(recover, 2000);
-      } finally { watch.busy = false; if (watch.round !== round) recover(); }
+      } finally {
+        watch.busy = false;
+        if (watch.round !== round) recover();
+        else if (!hostExpired && Number.isFinite(remaining) && stakeRefundWatches.get(key) === watch) {
+          clearTimeout(watch.hostTimer);
+          watch.hostTimer = setTimeout(recover, Math.max(1000, hostTimeoutRemaining(round)));
+        }
+      }
     };
     watch.stop = onValue(stakeRoomRef(context, 'stakeRound'), snapshot => {
       watch.round = snapshot.val();
@@ -976,7 +1065,8 @@ function syncStakeRefunds(uid, operations = {}) {
   }
 }
 C.stakes = {
-  cancelledMessage: () => T('stakeCancelled'),
+  cancelledMessage: round => T(round?.abortReason === 'hostTimeout' ? 'stakeHostTimeout' : 'stakeCancelled'),
+  stopHost: stopStakeHost,
   leavePrompt: () => T('stakeLeave'),
   context(game, room, uid) {
     if (!gameSupports(game, 'onlineStakes')) throw new Error('unsupported-stake-game');
@@ -1038,11 +1128,26 @@ C.stakes = {
     });
   },
   drive(context, round, host, retry) {
-    if (!round?.id || auth.currentUser?.uid !== context.uid) return;
-    if (host && stakePhase(round) && !context.advancing) {
+    if (!round?.id || context.closed || auth.currentUser?.uid !== context.uid) return;
+    if (host && dailyConnected && !context.closed && (['paying', 'play'].includes(round.phase) || stakePhase(round) === 'paying')) {
+      const session = context.hostConnection;
+      const active = round.hostSession;
+      const ownsSession = session?.id === round.id && session.epoch === stakeConnectionEpoch &&
+        active?.connection === session.connection && !round.hostDisconnects?.[session.connection];
+      const otherActive = active && active.clientId !== context.clientId && !round.hostDisconnects?.[active.connection];
+      if (!ownsSession && !otherActive && !context.registering && (round.phase !== 'play' || round.startedBy === context.clientId)) {
+        context.registering = true;
+        registerStakeHost(context, round).catch(retry).finally(() => { context.registering = false; retry(); });
+      }
+    }
+    if (host && stakePhase(round) && !context.advancing && context.hostConnection?.id === round.id &&
+        context.hostConnection.epoch === stakeConnectionEpoch && dailyConnected &&
+        round.hostSession?.connection === context.hostConnection.connection && !round.hostDisconnects?.[context.hostConnection.connection]) {
       context.advancing = true;
       stakeTransaction(context, current => {
-        if (current?.id !== round.id || current.host !== context.uid || current.phase !== round.phase) return;
+        if (current?.id !== round.id || current.host !== context.uid || current.phase !== round.phase ||
+            context.closed || !dailyConnected || context.hostConnection?.epoch !== stakeConnectionEpoch ||
+            current.hostSession?.connection !== context.hostConnection.connection || current.hostDisconnects?.[context.hostConnection.connection]) return;
         const phase = stakePhase(current);
         if (phase) return { ...current, phase, ...(phase === 'play' ? { startedBy: context.clientId } : {}) };
       }).catch(retry).finally(() => { context.advancing = false; retry(); });
@@ -1106,7 +1211,10 @@ C.stakes = {
     const result = await stakeTransaction(context, room => {
       const round = room?.stakeRound;
       if (round?.host !== context.uid || round.id !== expectedId) return;
-      if (['lobby', 'betting'].includes(round.phase)) return null;
+      if (round.phase === 'lobby') return null;
+      // A disconnect hook may already be armed while the last bet is being confirmed.
+      // Keep the round so a late hook cannot recreate a deleted room.
+      if (round.phase === 'betting') return { ...room, stakeRound: { ...round, phase: 'aborted' } };
       const finished = room.state?.gid === round.id && room.state.over && room.state.result;
       if (round.phase === 'paying' || (round.phase === 'play' && !finished && round.startedBy === context.clientId)) {
         return { ...room, stakeRound: { ...round, phase: 'aborted' } };
