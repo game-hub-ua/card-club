@@ -244,17 +244,51 @@
     }
     const draftPrefix=uid=>localKey(uid)+':draft:';
     function cache(uid,value){localStorage.setItem(localKey(uid),JSON.stringify(value))}
+    function withGuestLock(write){
+      return navigator.locks ? navigator.locks.request(localKey(null),write) : write();
+    }
+    function writeGuestDraft({key,expected,snapshot}){
+      if(account()!==null)throw Error('account-changed');
+      const current=loadLocal(null);
+      if(current?.revision===snapshot.revision){
+        localStorage.removeItem(key);
+        return {code:'saved',save:current};
+      }
+      if(CC.magnateRevision(current)!==expected)return {code:'conflict'};
+      cache(null,snapshot);
+      localStorage.removeItem(key);
+      return {code:'saved',save:snapshot};
+    }
+    function readDrafts(uid){
+      const drafts=[];
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(key?.startsWith(draftPrefix(uid))){
+          try{drafts.push({key,...JSON.parse(localStorage.getItem(key))})}catch(e){}
+        }
+      }
+      return drafts;
+    }
+    function recoverGuest(){
+      return withGuestLock(()=>{
+        if(account()!==null)throw Error('account-changed');
+        const current=loadLocal(null);
+        const drafts=readDrafts(null).filter(d=>!d.operation&&typeof d.snapshot?.revision==='string'&&d.snapshot.revision&&d.key===draftPrefix(null)+d.snapshot.revision);
+        for(const draft of drafts)if(current?.revision===draft.snapshot.revision)localStorage.removeItem(draft.key);
+        const pending=drafts.filter(d=>d.snapshot.revision!==current?.revision&&d.expected===CC.magnateRevision(current));
+        if(pending.length===1)return writeGuestDraft(pending[0]).save??current;
+        if(pending.length>1)notify('Є кілька незавершених копій. Відкрито підтверджене збереження.');
+        else if(drafts.some(d=>d.snapshot.revision!==current?.revision))notify('Конфліктні локальні копії збережено окремо.');
+        return current;
+      });
+    }
     async function commit(uid,expected,snapshot,operation=null){
       if(account()!==uid)throw Error('account-changed');
       if(uid===null){
         if(operation)throw Error('login-required');
         const key=draftPrefix(uid)+snapshot.revision;
         localStorage.setItem(key,JSON.stringify({expected,snapshot,operation}));
-        const write=()=>{
-          if(CC.magnateRevision(loadLocal(uid))!==expected)return {code:'conflict'};
-          cache(uid,snapshot);localStorage.removeItem(key);return {code:'saved',save:snapshot};
-        };
-        return navigator.locks? navigator.locks.request(localKey(uid),write):write();
+        return withGuestLock(()=>writeGuestDraft({key,expected,snapshot}));
       }
       const key=draftPrefix(uid)+snapshot.revision;
       localStorage.setItem(key,JSON.stringify({expected,snapshot,operation}));
@@ -300,18 +334,12 @@
       }finally{if(session===generation){busy=false;$('game').inert=false;$('dialogOverlay').inert=false;}}
     }
     async function loadFirebase(uid=account()){
-      if(uid===null)return loadLocal(uid);
+      if(uid===null)return recoverGuest();
       const {ref,get}=CC.rtdb;
       const profile=(await get(ref(CC.db,'users/'+uid))).val();
       let remote=profile?.[CC.games.magnate.saveKey]??profile?.games?.magnate??null;
       if(account()!==uid)throw Error('account-changed');
-      const drafts=[];
-      for(let i=0;i<localStorage.length;i++){
-        const key=localStorage.key(i);
-        if(key?.startsWith(draftPrefix(uid))){
-          try{drafts.push({key,...JSON.parse(localStorage.getItem(key))})}catch(e){}
-        }
-      }
+      const drafts=readDrafts(uid);
       for(const draft of drafts)if(remote?.revision===draft.snapshot?.revision)localStorage.removeItem(draft.key);
       const pending=drafts.filter(d=>d.snapshot&&d.expected===CC.magnateRevision(remote));
       if(pending.length===1){
