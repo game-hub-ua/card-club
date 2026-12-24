@@ -756,6 +756,12 @@ C.applyGemOperation = async (operationId, delta, stake) => {
     // A cold cache can supply null even when the profile exists on the server.
     if (profile === null) return null;
     const operations = profile.gemOperations || {};
+    if (stake?.recoverPaid) {
+      const entry = operations[key];
+      if (!matches(entry) || entry.state !== 'paid') return;
+      alreadyApplied = true;
+      return profile;
+    }
     if (Object.hasOwn(operations, key)) {
       alreadyApplied = true;
       // Confirm the marker on the server, since it can come from a pending local write.
@@ -816,8 +822,8 @@ function stakeTransaction(context, change, child = 'stakeRound') {
     if (auth.currentUser?.uid === context.uid) return value === null ? null : change(value);
   }, { applyLocally: false });
 }
-async function settleStake(context, round) {
-  if (stakePayoutDue(round)) return settlePayout(context, round);
+async function settleStake(context, round, recoverPaid = false) {
+  if (!recoverPaid && stakePayoutDue(round)) return settlePayout(context, round);
   const { uid, game, room } = context;
   const { id } = round;
   const expectedAmount = round.bets?.[uid]?.amount;
@@ -831,11 +837,12 @@ async function settleStake(context, round) {
   }
   const bet = round.bets?.[uid];
   if (!bet?.confirmed || !validStake(bet.amount) || bet.amount !== expectedAmount) return;
+  if (recoverPaid && (round.phase !== 'paying' || bet.paid || bet.failed || !stakePlayers(round).some(seat => seat.uid === uid))) return;
   const cancel = stakeRefundDue(round);
   const amount = bet.amount;
   const operationId = stakeOperationId(context, id);
   const result = await C.applyGemOperation(operationId, -amount, {
-    uid, game, room, round: id, cancel
+    uid, game, room, round: id, cancel, recoverPaid
   });
   if (!result.committed || !result.state) throw new Error('stake-not-confirmed');
   if (result.state === 'refunded' && !result.alreadyApplied && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount);
@@ -843,6 +850,7 @@ async function settleStake(context, round) {
     const bet = current?.bets?.[uid];
     if (current?.id !== id || bet?.amount !== amount || !bet.confirmed) return;
     if (current.phase !== 'paying' && !stakeRefundDue(current)) return;
+    if (recoverPaid && (current.phase !== 'paying' || bet.failed || !stakePlayers(current).some(seat => seat.uid === uid))) return;
     const flags = {
       paid: { paid: true },
       refunded: { paid: true, refunded: true },
@@ -938,14 +946,18 @@ function syncStakeRefunds(uid, operations = {}) {
       const round = watch.round;
       if (!round?.id || watch.busy || auth.currentUser?.uid !== uid || stakeRefundWatches.get(key) !== watch) return;
       const bet = round.bets?.[uid];
+      const unpaidMarker = entry.state === 'paid' && round.id === entry.round && round.phase === 'paying' &&
+        bet?.confirmed && !bet.paid && !bet.failed && bet.amount === -entry.delta &&
+        stakePlayers(round).some(seat => seat.uid === uid);
       const cancelled = round.id === entry.round && stakeRefundDue(round) && bet?.confirmed && bet.amount === -entry.delta;
       const payout = round.id === entry.round && stakePayoutDue(round) && bet?.paid && bet.amount === -entry.delta;
       const closed = round.phase === 'over' && !round.refund && !round.payouts && round.id === entry.round;
       const replaced = round.id !== entry.round;
-      if (!cancelled && !payout && !closed && !replaced) return;
+      if (!unpaidMarker && !cancelled && !payout && !closed && !replaced) return;
       watch.busy = true;
       try {
         if (cancelled || payout) await settleStake(context, round);
+        else if (unpaidMarker) await settleStake(context, round, true);
         else if (closed) await closeStakeRefund(uid, key);
         else {
           const checked = await stakeTransaction(context, current => current);
