@@ -715,7 +715,7 @@ function fillProfile(u, p) {
 }
 async function claimDaily() {
   if (!C.user || !C.profile) { say(m('needLoginT')); go('home'); return; }
-  const r = await C.claimDaily(); const el = $('d-msg'); el.textContent = r.message; if (r.ok) blip('ok');
+  const uid = C.auth.currentUser?.uid; const r = await C.claimDaily(); if (C.auth.currentUser?.uid !== uid) return; const el = $('d-msg'); el.textContent = r.message; if (r.ok) blip('ok');
 }
 $('b-daily').onclick = claimDaily;
 $('b-play').onclick = () => go('games'); $('b-edit').onclick = () => go('settings', { focus: 'h-prof2' }); $('b-logout').onclick = doLogout;

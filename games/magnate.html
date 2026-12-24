@@ -293,7 +293,7 @@
         if(state!==game||account()!==uid)return false;
         if(result.code==='conflict'){conflict();return false;}
         if(result.code!=='saved'){notify('Недостатньо алмазів або некоректний баланс.');return false;}
-        state=result.save;revision=state.revision;state.lastTick=Date.now();return true;
+        state=Object.assign(freshState(),result.save); migrateSave(state,result.save); revision=state.revision;state.lastTick=Date.now();return true;
       }catch(e){
         if(state===game&&account()===uid){clearInterval(timer);state=null;startMenu();notify('Операцію не підтверджено. Продовжіть гру для відновлення.');}
         return false;

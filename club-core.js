@@ -458,24 +458,46 @@ onAuthStateChanged(auth, async user => {
 });
 
 // ---------- щоденна нагорода (7 днів поспіль) ----------
-C.dailyState = p => {
-  const d = (p && p.dailyStreak) || { day: 0, last: '' };
-  if (d.last === today()) return { done: true, day: d.day };
-  return { done: false, day: (d.last === today(-1) && d.day >= 1 && d.day < 7) ? d.day + 1 : 1 };
+let dailyServerOffset = null;
+let dailyConnected = false;
+onValue(ref(db, '.info/serverTimeOffset'), snap => {
+  dailyServerOffset = Number.isFinite(snap.val()) ? snap.val() : null;
+});
+onValue(ref(db, '.info/connected'), snap => { dailyConnected = snap.val() === true; });
+const dailyDate = (off = 0) => new Date(Date.now() + (dailyServerOffset ?? 0) + off * 86400000).toISOString().slice(0, 10);
+C.dailyState = (p, date = dailyDate()) => {
+  const d = p?.dailyStreak || {};
+  const day = Number.isInteger(d.day) && d.day >= 1 && d.day <= 7 ? d.day : 1;
+  if (d.last >= date) return { done: true, day };
+  const yesterday = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+  return { done: false, day: d.last === yesterday && day === d.day && day < 7 ? day + 1 : 1 };
 };
 C.claimDaily = async () => {
-  if (!auth.currentUser) return fail(['needLogin']);
-  let res = null;
+  const uid = auth.currentUser?.uid;
+  if (!uid) return fail(['needLogin']);
+  if (!dailyConnected || dailyServerOffset === null) return fail(['eNet']);
+  const date = dailyDate();
+  let reward = null, reason = 'dailyDone';
   try {
-    await runTransaction(ref(db, 'users/' + auth.currentUser.uid), cur => {
-      res = null; if (!cur) return cur;
-      const st = C.dailyState(cur); if (st.done) return cur;
-      const g = C.DAILY[st.day - 1];
-      cur.gems = (cur.gems || 0) + g; cur.dailyStreak = { day: st.day, last: today() };
-      res = { day: st.day, gems: g }; return cur;
-    });
-  } catch (e) { return fail(errMsg(e)); }
-  return res ? ok(['dailyOk', res.day, res.gems], { reward: res }) : fail(['dailyDone']);
+    const tx = await runTransaction(ref(db, 'users/' + uid), cur => {
+      reward = null;
+      reason = 'dailyDone';
+      if (auth.currentUser?.uid !== uid || dailyDate() !== date) return;
+      if (cur === null) return null;
+      const st = C.dailyState(cur, date);
+      if (st.done) return;
+      const gems = C.DAILY[st.day - 1];
+      const balance = nextGemBalance(cur.gems, gems);
+      if (balance === undefined) { reason = 'eGeneric'; return; }
+      reward = { day: st.day, gems };
+      return { ...cur, gems: balance, dailyStreak: { day: st.day, last: date } };
+    }, { applyLocally: false });
+    if (auth.currentUser?.uid !== uid) return { ok: false, code: 'accountChanged' };
+    if (tx.committed && reward && tx.snapshot.exists()) return ok(['dailyOk', reward.day, reward.gems], { reward });
+    return fail(reason === 'eGeneric' ? ['eGeneric', 'balance'] : [reason]);
+  } catch (e) {
+    return auth.currentUser?.uid === uid ? fail(errMsg(e)) : { ok: false, code: 'accountChanged' };
+  }
 };
 
 // ---------- промокоди ----------
