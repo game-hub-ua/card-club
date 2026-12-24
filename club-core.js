@@ -660,6 +660,48 @@ function nextGemBalance(current, delta) {
   const next = balance + delta;
   if (Number.isSafeInteger(next) && next >= 0) return next;
 }
+C.magnateRevision = save => save ? (save.revision || 'legacy-' + (save.savedAt || 0)) : null;
+function migrateMagnateProfile(profile) {
+  if (!profile.games?.magnate) return;
+  const { magnate, ...other } = profile.games;
+  profile.magnateSave ??= magnate;
+  if (Object.keys(other).length) profile.legacyGames = { ...profile.legacyGames, ...other };
+  profile.games = ['wins', 'losses', 'draws'].reduce((n, key) => n + (Number.isSafeInteger(profile[key]) ? profile[key] : 0), 0);
+}
+C.saveMagnate = async (uid, expected, save, operation = null) => {
+  if (!uid || auth.currentUser?.uid !== uid) throw new Error('magnate-account-changed');
+  if (!/^[a-f0-9-]{36}$/i.test(save.runId) || !/^[a-f0-9-]{36}$/i.test(save.revision)) throw new Error('invalid-magnate-save');
+  let code = 'conflict';
+  const tx = await runTransaction(ref(db, 'users/' + uid), profile => {
+    code = 'conflict';
+    if (auth.currentUser?.uid !== uid) return;
+    if (profile === null) return null;
+    const current = profile.magnateSave ?? profile.games?.magnate;
+    if (current?.revision === save.revision) { code = 'saved'; return profile; }
+    if (C.magnateRevision(current) !== expected) return profile;
+    if (operation) {
+      if (current?.runId && current.runId !== save.runId) return profile;
+      const finale = operation.type === 'finale';
+      const price = operation.cost;
+      if (finale ? (!save.finale || current?.finale || save.level !== 25 || !Number.isFinite(save.balance) || save.balance < 1000000000000000)
+        : (operation.type !== 'protection' || ![10,25,50,100].includes(price) || save.casinoProtection !== price || !Number.isInteger(save.level) || save.level < 10)) return;
+      const key = finale ? 'op_magnate-final-' + save.runId : 'op_magnate-protection-' + save.revision;
+      const delta = finale ? 1000 : -price;
+      if (Object.hasOwn(profile.gemOperations || {}, key)) return;
+      const gems = nextGemBalance(profile.gems, delta);
+      if (gems === undefined) { code = 'gems'; return profile; }
+      profile.gems = gems;
+      profile.gemOperations = { ...profile.gemOperations, [key]: delta };
+    }
+    migrateMagnateProfile(profile);
+    profile.magnateSave = save;
+    code = 'saved';
+    return profile;
+  }, { applyLocally: false });
+  if (!tx.committed || !tx.snapshot.exists()) throw new Error('magnate-save-not-confirmed');
+  const profile = tx.snapshot.val();
+  return { code, save: profile.magnateSave ?? profile.games?.magnate ?? null };
+};
 function changeGemBalance(uid, delta) {
   return runTransaction(ref(db, `users/${uid}/gems`), balance => {
     // Let Firebase check a cold cache before rejecting a debit.
@@ -1088,6 +1130,7 @@ C.recordGame = async ({ uid, game, id, mode, result, base = 0, bonus = 0 }) => {
       ((mode !== 'bots' || result !== 'win') && (base || bonus))) throw new Error('invalid-game-result');
   const { applied, record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) => {
     if (previous.mode) return previous;
+    migrateMagnateProfile(profile);
     countGame(profile, 'games', result);
     const stats = { ...profile[statsKey]?.[mode] };
     countGame(stats, 'played', result);

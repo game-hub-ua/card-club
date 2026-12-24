@@ -210,6 +210,9 @@
     const LEGACY_XP_THRESHOLDS=[0,150,300,500,1000,1500,3000,4500,7000,9000,12000,18000,25000,35000,50000,65000,80000,95000,110000,125000,135000,140000,145000,147500,149000,150000];
 
     let CC=null, audio=null, toastTimer=null, state=null, timer=null, activeTab='work';
+    let owner=null, revision=null, saving=null, busy=false, ready=false, generation=0;
+    const account=()=>CC?.auth?.currentUser?.uid ?? null;
+    const localKey=uid=>SAVE_KEY+':'+(uid===null?'guest':'user:'+uid);
     const clamp=(n,min=0,max=100)=>Math.max(min,Math.min(max,n));
     const money=n=>'$'+Number(n||0).toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2});
     const gemCount=()=>Number(CC?.profile?.gems||0);
@@ -232,31 +235,101 @@
       const t=$('toast');t.textContent=text;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),3500);
       if(voice)speak(text);
     }
-    function loadLocal(){try{return JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){return null}}
-    async function save(){
-      if(!state)return;
-      state.savedAt=Date.now();
-      try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}
-      const u=CC?.auth?.currentUser;
-      if(u&&CC?.db){
-        try{
-          const {ref,set}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
-          await set(ref(CC.db,'users/'+u.uid+'/games/magnate'),state);
-        }catch(e){}
-      }
+    function loadLocal(uid=account()){try{return JSON.parse(localStorage.getItem(localKey(uid))||'null')}catch(e){return null}}
+    const copy=value=>JSON.parse(JSON.stringify(value));
+    function later(action,ms){
+      const uid=owner,run=state?.runId;
+      const runLater=()=>{if(account()===uid&&state?.runId===run){if(busy)setTimeout(runLater,100);else action();}};
+      setTimeout(runLater,ms);
     }
-    async function loadFirebase(){
-      const u=CC?.auth?.currentUser;
-      if(!u||!CC?.db)return null;
+    const draftPrefix=uid=>localKey(uid)+':draft:';
+    function cache(uid,value){localStorage.setItem(localKey(uid),JSON.stringify(value))}
+    async function commit(uid,expected,snapshot,operation=null){
+      if(account()!==uid)throw Error('account-changed');
+      if(uid===null){
+        if(operation)throw Error('login-required');
+        const key=draftPrefix(uid)+snapshot.revision;
+        localStorage.setItem(key,JSON.stringify({expected,snapshot,operation}));
+        const write=()=>{
+          if(CC.magnateRevision(loadLocal(uid))!==expected)return {code:'conflict'};
+          cache(uid,snapshot);localStorage.removeItem(key);return {code:'saved',save:snapshot};
+        };
+        return navigator.locks? navigator.locks.request(localKey(uid),write):write();
+      }
+      const key=draftPrefix(uid)+snapshot.revision;
+      localStorage.setItem(key,JSON.stringify({expected,snapshot,operation}));
+      const result=await CC.saveMagnate(uid,expected,snapshot,operation);
+      if(result.code==='saved'){cache(uid,result.save);localStorage.removeItem(key);}
+      else if(result.code==='gems')localStorage.removeItem(key);
+      return result;
+    }
+    function conflict(){
+      clearInterval(timer);state=null;startMenu();
+      notify('Збереження змінено в іншій вкладці або на іншому пристрої. Відкрийте актуальну гру. Локальну копію збережено.');
+    }
+    function save(){
+      if(!state||busy||owner!==account()||saving)return saving;
+      const game=state,uid=owner,expected=revision;
+      const snapshot={...copy(game),revision:crypto.randomUUID(),savedAt:Date.now()};
+      const task=commit(uid,expected,snapshot).then(result=>{
+        if(state!==game||account()!==uid)return;
+        if(result.code!=='saved'){conflict();return;}
+        revision=snapshot.revision;game.revision=revision;game.savedAt=snapshot.savedAt;
+      }).catch(()=>{if(state===game&&account()===uid){clearInterval(timer);state=null;startMenu();notify('Не вдалося підтвердити збереження. Локальну копію збережено. Спробуйте продовжити гру.');}})
+        .finally(()=>{if(saving===task)saving=null});
+      saving=task;
+      return saving;
+    }
+    async function financial(change,operation=null){
+      if(busy||!state||owner!==account())return false;
+      const game=state,uid=owner,session=generation;
+      busy=true;$('game').inert=true;$('dialogOverlay').inert=true;
       try{
-        const {ref,get}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
-        const s=await get(ref(CC.db,'users/'+u.uid+'/games/magnate'));
-        return s.exists()?s.val():null;
-      }catch(e){return null}
+        await saving;
+        if(state!==game||account()!==uid)return false;
+        const snapshot={...copy(game),revision:crypto.randomUUID(),savedAt:Date.now()};
+        change(snapshot);
+        const result=await commit(uid,revision,snapshot,operation);
+        if(state!==game||account()!==uid)return false;
+        if(result.code==='conflict'){conflict();return false;}
+        if(result.code!=='saved'){notify('Недостатньо алмазів або некоректний баланс.');return false;}
+        state=result.save;revision=state.revision;state.lastTick=Date.now();return true;
+      }catch(e){
+        if(state===game&&account()===uid){clearInterval(timer);state=null;startMenu();notify('Операцію не підтверджено. Продовжіть гру для відновлення.');}
+        return false;
+      }finally{if(session===generation){busy=false;$('game').inert=false;$('dialogOverlay').inert=false;}}
+    }
+    async function loadFirebase(uid=account()){
+      if(uid===null)return loadLocal(uid);
+      const {ref,get}=CC.rtdb;
+      const profile=(await get(ref(CC.db,'users/'+uid))).val();
+      let remote=profile?.magnateSave??profile?.games?.magnate??null;
+      if(account()!==uid)throw Error('account-changed');
+      const drafts=[];
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(key?.startsWith(draftPrefix(uid))){
+          try{drafts.push({key,...JSON.parse(localStorage.getItem(key))})}catch(e){}
+        }
+      }
+      for(const draft of drafts)if(remote?.revision===draft.snapshot?.revision)localStorage.removeItem(draft.key);
+      const pending=drafts.filter(d=>d.snapshot&&d.expected===CC.magnateRevision(remote));
+      if(pending.length===1){
+        const d=pending[0],result=await commit(uid,d.expected,d.snapshot,d.operation);
+        if(result.code==='saved'){
+          remote=result.save;
+          if(account()===uid&&d.operation)notify(d.operation.type==='finale'?'Фінальну нагороду зараховано. Плюс 1000 алмазів.':`Активовано захист за ${d.operation.cost} алмазів.`);
+        }
+        else if(result.code==='conflict')remote=result.save;
+      }else if(pending.length>1)notify('Є кілька незавершених копій. Відкрито підтверджене збереження.');
+      else if(drafts.some(d=>d.snapshot?.revision!==remote?.revision))notify('Конфліктні локальні копії збережено окремо.');
+      if(remote)cache(uid,remote);
+      else localStorage.removeItem(localKey(uid));
+      return remote;
     }
 
     function freshState(){
-      return {balance:0,ageY:18,ageM:1,ageD:1,level:1,xp:0,tap:.2,health:100,emotion:100,hunger:100,love:100,
+      return {runId:crypto.randomUUID(),balance:0,ageY:18,ageM:1,ageD:1,level:1,xp:0,tap:.2,health:100,emotion:100,hunger:100,love:100,
         city:'',gender:'',weather:'Сонячний день',daySeconds:0,day:1,clothes:false,ownedClothes:false,appliedClothes:false,
         job:null,jobIncome:0,jobXp:false,training:null,pet:false,apartment:false,rent:false,rentRentals:0,
         recruiting:false,chef:false,pharmacist:false,igBusiness:false,coffee:false,clinic:false,weekend:false,smartphone:false,
@@ -294,7 +367,11 @@
       }
     }
     function gainXp(amount){
-      if(!state||!Number.isFinite(amount)||amount<0||state.level>=25)return;
+      if(!state||!Number.isFinite(amount)||amount<0)return;
+      if(state.level>=25){
+        if(state.balance>=1000000000000000&&!state.finale)finale();
+        return;
+      }
       state.xp=Math.min(XP_THRESHOLDS[25],state.xp+amount);
       while(state.level<25&&state.xp>=levelInfo(state.level).max){
         state.level++;tone('coin');
@@ -324,11 +401,11 @@
       notify(`Досягнуто рівень ${level}.`);
       if(level===2){state.ownedClothes=true;notify('Отримано звичайний цілий одяг. Застосуйте його в розділі життя.')}
       if(level===3&&!state.scene3){state.scene3=true;state.love=clamp(state.love-5);notify('Знайдена розмокла фотографія колишнього кохання. Закоханість знизилась на 5 відсотків.')}
-      if(level===4&&!state.scene4){state.scene4=true;setTimeout(grandmaScene,300)}
-      if(level===5&&!state.scene5){state.scene5=true;setTimeout(firstDateScene,300)}
-      if(level===6&&!state.scene6){state.scene6=true;setTimeout(auditScene,300)}
-      if([7,15,25].includes(level))setTimeout(()=>fatherCall(level),300);
-      if(level===9)setTimeout(exScene,300);
+      if(level===4&&!state.scene4){state.scene4=true;later(grandmaScene,300)}
+      if(level===5&&!state.scene5){state.scene5=true;later(firstDateScene,300)}
+      if(level===6&&!state.scene6){state.scene6=true;later(auditScene,300)}
+      if([7,15,25].includes(level))later(()=>fatherCall(level),300);
+      if(level===9)later(exScene,300);
       save();
     }
 
@@ -343,7 +420,8 @@
       const saved=loadLocal();
       $('menu').classList.remove('hidden');$('game').classList.add('hidden');$('topbar').classList.add('hidden');
       $('vitalsHud').classList.add('hidden');
-      $('continueBtn').classList.toggle('hidden',!saved);
+      $('continueBtn').classList.toggle('hidden',!saved&&account()===null&&!localStorage.getItem(SAVE_KEY));
+      $('continueBtn').disabled=!ready;$('newBtn').disabled=!ready;
       $('saveBox').classList.toggle('hidden',!saved);
       if(saved) $('saveBox').innerHTML=`<strong>Збережена гра</strong><br>Вік: ${saved.ageY} років, ${saved.ageM} місяців, ${saved.ageD} днів<br>Рівень: ${saved.level}<br>Місто: ${saved.city||'не обрано'}<br>Капітал: ${money(saved.balance)}`;
       const theme=localStorage.getItem('magnate_theme')||CC?.getTheme?.()||'system';
@@ -429,7 +507,7 @@
     function startTimer(){
       clearInterval(timer);
       timer=setInterval(()=>{
-        if(!state||$('game').classList.contains('hidden'))return;
+        if(!state||busy||$('game').classList.contains('hidden'))return;
         const now=Date.now(),delta=Math.max(0,(now-(state.lastTick||now))/1000);
         state.lastTick=now;
         const total=state.daySeconds+delta,days=Math.floor(total/DAY_SECONDS);
@@ -437,7 +515,7 @@
         for(let i=0;i<days;i++)completeDay(days!==1);
         state.daySeconds=remaining;
         if(days>1)notify(`Минуло ігрових днів: ${days}.`);
-        if(days)setTimeout(randomLifeEvent,350);
+        if(days)later(randomLifeEvent,350);
         renderTime();renderHeroScene();
       },1000);
     }
@@ -664,26 +742,23 @@
       const play=document.createElement('button');play.className='btn gold';play.textContent='Зробити ставку і відкрити ящик';play.onclick=casinoPlay;$('casinoActions').appendChild(play);
       const flip=document.createElement('button');flip.className='btn primary';flip.textContent='Спробувати 50/50';flip.onclick=playEvenMoney;$('casinoActions').appendChild(flip);
       const boxes=$('casinoBoxes');
-      for(let i=1;i<=4;i++){const b=document.createElement('button');b.className='casino-box';b.textContent=i;b.setAttribute('aria-label','Ящик фортуни '+i);b.onclick=()=>chooseCasinoBox(i-1);boxes.appendChild(b)}
+      for(let i=1;i<=4;i++){const b=document.createElement('button');b.className='casino-box';b.textContent=i;b.disabled=!state.casinoRound;b.setAttribute('aria-label','Ящик фортуни '+i);b.onclick=()=>chooseCasinoBox(i-1);boxes.appendChild(b)}
+      play.disabled=!!state.casinoRound;
     }
     async function buyProtection(cost){
-      if(!CC?.spendGems)return notify('Для захисту потрібен акаунт клубу.');
-      const ok=await CC.spendGems(cost);
-      if(!ok)return notify(`Недостатньо алмазів для захисту за ${cost}.`);
-      state.casinoProtection=cost;notify(`Активовано захист за ${cost} алмазів.`);
+      if(!account())return notify('Для захисту потрібен акаунт клубу.');
+      if(!await financial(s=>{s.casinoProtection=cost;},{type:'protection',cost}))return;
+      render();notify(`Активовано захист за ${cost} алмазів.`);
       tone('cash');
     }
-    let casinoPrizes=null;
-    function casinoPlay(){
-      if(!state)return;
+    async function casinoPlay(){
+      if(!state||busy||state.casinoRound)return;
       const bet=Number($('casinoBet')?.value);
       if(!Number.isSafeInteger(bet)||bet<1)return notify('Вкажіть цілу ставку від $1.');
       if(bet>state.balance)return notify('Ставка перевищує доступний баланс.');
-      spend(bet);
-      state.casinoAttempts++;tone('coin');
       const scale=levelInfo().tap, minimum=state.level===10?50:Math.max(100,scale*.1);
       let prizes;
-      if(state.casinoAttempts===1){
+      if(state.casinoAttempts===0){
         prizes=[minimum*2,minimum*5,minimum*10,minimum*20];
       }else{
         let protection=state.casinoProtection||0;
@@ -693,26 +768,28 @@
         else prizes=[0,minimum,minimum*5,minimum*20];
       }
       for(let i=prizes.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[prizes[i],prizes[j]]=[prizes[j],prizes[i]]}
-      casinoPrizes=prizes;
-      [...$('casinoBoxes').children].forEach((b,i)=>{b.disabled=false;b.textContent=i+1;b.classList.remove('gold')});
+      if(!await financial(s=>{s.balance-=bet;s.casinoAttempts++;s.casinoRound={id:crypto.randomUUID(),bet,prizes};}))return;
+      render();tone('coin');
       notify(`Ставку зроблено: ${money(bet)}. Оберіть ящик.`);
     }
-    function chooseCasinoBox(i){
-      if(!casinoPrizes)return notify('Спочатку зробіть ставку.');
-      const prize=casinoPrizes[i];
-      state.balance+=prize;
-      [...$('casinoBoxes').children].forEach((b,n)=>{b.disabled=true;b.textContent=casinoPrizes[n]?money(casinoPrizes[n]):'$0.00'});
-      casinoPrizes=null;tone(prize?'cash':'bad');
+    async function chooseCasinoBox(i){
+      if(busy||!state?.casinoRound)return;
+      const prizes=state.casinoRound.prizes,prize=prizes[i];
+      if(!Number.isFinite(prize)||prize<0)return;
+      if(!await financial(s=>{s.balance+=prize;delete s.casinoRound;}))return;
+      render();
+      [...$('casinoBoxes').children].forEach((b,n)=>{b.disabled=true;b.textContent=prizes[n]?money(prizes[n]):'$0.00'});
+      tone(prize?'cash':'bad');
       notify(prize?`Виграш: ${money(prize)}.`:'У ящику порожньо.');
     }
-    function playEvenMoney(){
+    async function playEvenMoney(){
+      if(!state||busy)return;
       const input=$('casinoBet'),bet=Number(input?.value);
       if(!Number.isSafeInteger(bet)||bet<1)return notify('Вкажіть цілу ставку від $1.');
       if(bet>state.balance)return notify('Ставка перевищує доступний баланс.');
-      spend(bet);state.casinoAttempts++;
       const won=Math.random()<.5;
-      if(won)state.balance+=bet*2;
-      tone(won?'cash':'bad');save();render();
+      if(!await financial(s=>{s.balance-=bet;s.casinoAttempts++;if(won)s.balance+=bet*2;}))return;
+      tone(won?'cash':'bad');render();
       notify(won?`Виграш 50/50: ви отримали ${money(bet*2)}.`:`Не пощастило: ставка ${money(bet)} програна.`,true);
     }
 
@@ -752,9 +829,11 @@
       state.partner=false;state.relationshipDead=true;state.jealousy=false;state.love=0;state.emotion=clamp(state.emotion-30);
       notify('Партнер пішов через ігнорування ревнощів. Емоції зменшено на тридцять відсотків.');
     }
-    function finale(){
-      state.finale=true;CC?.addGems&&CC.addGems(1000).catch(()=>{});
-      showDialog('Фінал історії','Ви побудували імперію на один квадрильйон доларів. Батько визнає перемогу й нагороджує великою нагородою в алмазах клубу.',[{text:'Прийняти визнання',cls:'gold',action:()=>notify('Фінал завершено. Ви Магнат.') }]);
+    async function finale(){
+      if(busy||!state||state.finale)return;
+      const signed=owner!==null;
+      if(!await financial(s=>{s.finale=true;},signed?{type:'finale'}:null))return;
+      showDialog('Фінал історії','Ви побудували імперію на один квадрильйон доларів. Батько визнає перемогу'+(signed?' й нагороджує 1000 алмазами клубу.':'.'),[{text:'Прийняти визнання',cls:'gold',action:()=>notify('Фінал завершено. Ви Магнат.') }]);
     }
     function lifeSummary(){
       clearInterval(timer);
@@ -824,20 +903,33 @@
       });
     });
     $('themeSelect').addEventListener('change',()=>applyTheme($('themeSelect').value));
-    $('newBtn').addEventListener('click',()=>{
-      const saved=loadLocal();
-      if(saved&&!confirm('Почати нову гру і перезаписати поточне збереження?'))return;
-      scene1();
+    $('newBtn').addEventListener('click',async()=>{
+      if(!ready||busy)return;
+      const uid=account();
+      try{
+        const saved=await loadFirebase(uid);
+        if(uid!==account())return;
+        if(saved&&!confirm('Почати нову гру і перезаписати поточне збереження?'))return;
+        owner=uid;revision=CC.magnateRevision(saved);scene1();
+      }catch(e){notify('Не вдалося перевірити збереження. Спробуйте ще раз.');}
     });
     $('continueBtn').addEventListener('click',async()=>{
-      const local=loadLocal(),remote=await loadFirebase();
-      const chosen=!remote||!local||(remote.savedAt||0)>= (local.savedAt||0)?remote||local:local;
+      if(!ready||busy)return;
+      const uid=account();
+      let chosen;
+      try{chosen=await loadFirebase(uid);}catch(e){notify('Не вдалося завантажити підтверджене збереження.');return;}
+      if(uid!==account())return;
+      owner=uid;revision=CC.magnateRevision(chosen);
+      if(!chosen&&uid===null&&localStorage.getItem(SAVE_KEY)&&confirm('Старе локальне збереження не має відомого власника. Відкрити його лише як гостьову гру?')){
+        try{chosen=JSON.parse(localStorage.getItem(SAVE_KEY));}catch(e){}
+      }
       if(!chosen){scene1();return}
       state=Object.assign(freshState(),chosen);
       migrateSave(state,chosen);
       state.lastTick=Date.now();
       $('menu').classList.add('hidden');$('game').classList.remove('hidden');$('topbar').classList.remove('hidden');$('vitalsHud').classList.remove('hidden');
       randomWeather();render();offlineDays();startTimer();save();
+      if(state.level>=25&&state.balance>=1000000000000000&&!state.finale)finale();
       speak(`Збережену гру продовжено. Рівень ${state.level}. Місто ${state.city}.`);
     });
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&state)save()});
@@ -851,7 +943,15 @@
       if(CC?.on)CC.on('profile',()=>{if(state)render()});
       const theme=localStorage.getItem('magnate_theme')||CC?.getTheme?.()||'system';
       $('themeSelect').value=THEMES.includes(theme)?theme:'system';applyTheme(theme);
-      startMenu();
+      async function accountChanged(){
+        const uid=account(),session=++generation;
+        clearInterval(timer);state=null;owner=uid;revision=null;saving=null;busy=false;ready=false;
+        $('game').inert=false;$('dialogOverlay').inert=false;$('dialogOverlay').classList.add('hidden');
+        startMenu();
+        try{await loadFirebase(uid);}catch(e){if(session===generation)notify('Збереження недоступне. Спробуйте ще раз.');}
+        if(session===generation){ready=true;startMenu();}
+      }
+      CC.auth.onAuthStateChanged(accountChanged);
     }
     init();
   </script>
