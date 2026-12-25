@@ -4,7 +4,7 @@ import { getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAn
   signInWithPopup, sendPasswordResetEmail, RecaptchaVerifier, signInWithPhoneNumber, EmailAuthProvider, linkWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction, onDisconnect, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder } from './game-registry.mjs';
+import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults } from './game-registry.mjs';
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
 if (isLocal) {
@@ -894,6 +894,19 @@ function stopStakeHost(context) {
   }
 }
 
+async function finishedStakeResult(context, round) {
+  if (round.phase !== 'over') return;
+  let results = round.results;
+  if (!results) {
+    // Older finalized rooms stored the public result separately.
+    const [state, meta] = await Promise.all(['state', 'meta'].map(async child =>
+      (await get(stakeRoomRef(context, child))).val()));
+    results = collectStakeResults(context.game, round, state, meta);
+  }
+  const result = results?.[context.uid];
+  if (Object.hasOwn(gameResults, result)) return result;
+}
+
 async function settleStake(context, round, recoverPaid = false) {
   if (!recoverPaid && stakePayoutDue(round)) return settlePayout(context, round);
   const { uid, game, room } = context;
@@ -918,6 +931,13 @@ async function settleStake(context, round, recoverPaid = false) {
   });
   if (!result.committed || !result.state) throw new Error('stake-not-confirmed');
   if (result.state === 'refunded' && !result.alreadyApplied && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount, false, round.abortReason);
+  if (round.phase === 'over' && result.state === 'refunded') {
+    const outcome = await finishedStakeResult(context, round);
+    // Publish the refund marker only after the match result is recorded.
+    // If interrupted, the existing refund receipt allows both steps to resume.
+    if (outcome) await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) =>
+      applyGameOutcome(profile, previous, statsKey, 'online', outcome, 0, 0));
+  }
   const published = await stakeTransaction(context, current => {
     const bet = current?.bets?.[uid];
     if (current?.id !== id || bet?.amount !== amount || !bet.confirmed) return;
@@ -959,11 +979,18 @@ async function settlePayout(context, round) {
   if (!stakePayoutDue(round) || !bet?.paid || !validStake(bet.amount) || !Number.isSafeInteger(amount) || amount < 0) return;
   const key = 'op_' + stakeOperationId(context, id);
   const net = amount - bet.amount;
-  const { applied, record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) => {
+  const outcome = await finishedStakeResult(context, round);
+  let credited = false;
+  const { record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) => {
+    credited = false;
     const entry = profile.gemOperations?.[key];
     if (!entry || entry.delta !== -bet.amount || entry.game !== game || entry.room !== context.room || entry.round !== id) return;
-    if (entry.state === 'settled' && entry.payout === amount && previous.net === net) return previous;
+    if (entry.state === 'settled' && entry.payout === amount && previous.net === net) {
+      return outcome ? applyGameOutcome(profile, previous, statsKey, 'online', outcome, 0, 0) : previous;
+    }
     if (entry.state !== 'paid' || (previous.net !== undefined && previous.net !== net)) return;
+    const match = outcome ? applyGameOutcome(profile, previous, statsKey, 'online', outcome, 0, 0) : previous;
+    if (!match) return;
     const gems = nextGemBalance(profile.gems, amount);
     const stats = profile[statsKey] || {}, online = stats.online || {};
     const total = (online.net ?? 0) + (previous.net === undefined ? net : 0);
@@ -971,10 +998,11 @@ async function settlePayout(context, round) {
     profile.gems = gems;
     profile[statsKey] = { ...stats, online: { ...online, net: total } };
     profile.gemOperations = { ...profile.gemOperations, [key]: { ...entry, state: 'settled', payout: amount, refundSettled: false } };
-    return { ...previous, net };
+    credited = true;
+    return { ...match, net };
   });
   if (record?.net !== net) throw new Error('stake-payout-conflict');
-  if (applied && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount, true);
+  if (credited && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount, true);
   const published = await stakeTransaction(context, current => {
     if (current.id !== id || !stakePayoutDue(current) || current.payouts[uid] !== amount) return;
     if (current.bets[uid]?.settled) return current;
@@ -1168,6 +1196,8 @@ C.stakes = {
       if (round.phase !== 'play' || !state.over || !state.result) return;
       const players = stakePlayers(round);
       if (!players.length || players.some(({ uid }) => !round.bets?.[uid]?.paid || !validStake(round.bets[uid].amount))) return;
+      const results = collectStakeResults(context.game, round, state, room.meta);
+      if (!results || players.some(({ uid }) => !results[uid])) return;
       const pot = players.reduce((sum, { uid }) => sum + round.bets[uid].amount, 0);
       const shares = distributeStakePot(context.game, round, state, room.meta, pot);
       const refund = shares === null;
@@ -1176,7 +1206,7 @@ C.stakes = {
           Object.values(payouts).some(amount => !Number.isSafeInteger(amount) || amount < 0) ||
           Object.values(payouts).reduce((sum, amount) => sum + amount, 0) !== pot)) return;
       // Refund-only results must never appear in the payout queue, including for older clients.
-      return { ...room, ...extra, state, shares: null, payoutDone: true, stakeRound: { ...round, phase: 'over', refund, ...(refund ? {} : { payouts }) } };
+      return { ...room, ...extra, state, shares: null, payoutDone: true, stakeRound: { ...round, phase: 'over', results, refund, ...(refund ? {} : { payouts }) } };
     }, '');
   },
   finalize(session, state, extra, active, onError) {
@@ -1254,30 +1284,32 @@ async function updateGameRecord({ uid, game, id }, change) {
   if (!tx.committed || !tx.snapshot.exists()) throw new Error('game-result-not-committed');
   return { applied, record: tx.snapshot.val().gameResults?.[game]?.[key] };
 }
+function applyGameOutcome(profile, previous, statsKey, mode, result, base, bonus) {
+  if (previous.mode) return previous;
+  migrateMagnateProfile(profile);
+  countGame(profile, 'games', result);
+  const stats = { ...profile[statsKey]?.[mode] };
+  countGame(stats, 'played', result);
+  if (result === 'win') stats.best = Math.max(stats.best || 0, stats.streak);
+  const streak = profile.streak;
+  const streakAward = streak > 0 && streak % 5 === 0 ? bonus : 0;
+  const award = base + streakAward;
+  if (award) {
+    const gems = nextGemBalance(profile.gems, award);
+    if (!Number.isSafeInteger(award) || gems === undefined) return;
+    profile.gems = gems;
+    stats.gems = (stats.gems || 0) + award;
+  }
+  profile[statsKey] = { ...profile[statsKey], [mode]: stats };
+  return { ...previous, mode, result, base, bonus, streak, streakAward };
+}
 C.recordGame = async ({ uid, game, id, mode, result, base = 0, bonus = 0 }) => {
   if (!['bots', 'online'].includes(mode) || !Object.hasOwn(gameResults, result) ||
       !Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(bonus) || bonus < 0 ||
       ((base || bonus) && !gameSupports(game, 'soloRewards')) ||
       ((mode !== 'bots' || result !== 'win') && (base || bonus))) throw new Error('invalid-game-result');
-  const { applied, record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) => {
-    if (previous.mode) return previous;
-    migrateMagnateProfile(profile);
-    countGame(profile, 'games', result);
-    const stats = { ...profile[statsKey]?.[mode] };
-    countGame(stats, 'played', result);
-    if (result === 'win') stats.best = Math.max(stats.best || 0, stats.streak);
-    const streak = profile.streak;
-    const streakAward = streak > 0 && streak % 5 === 0 ? bonus : 0;
-    const award = base + streakAward;
-    if (award) {
-      const gems = nextGemBalance(profile.gems, award);
-      if (!Number.isSafeInteger(award) || gems === undefined) return;
-      profile.gems = gems;
-      stats.gems = (stats.gems || 0) + award;
-    }
-    profile[statsKey] = { ...profile[statsKey], [mode]: stats };
-    return { ...previous, mode, result, base, bonus, streak, streakAward };
-  });
+  const { applied, record } = await updateGameRecord({ uid, game, id }, (profile, previous, statsKey) =>
+    applyGameOutcome(profile, previous, statsKey, mode, result, base, bonus));
   if (record?.mode !== mode || record.result !== result || record.base !== base || record.bonus !== bonus) throw new Error('game-result-conflict');
   return { applied, base: record.base, bonus: record.streakAward, streak: record.streak };
 };

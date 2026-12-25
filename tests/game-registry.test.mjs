@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder } from '../game-registry.mjs';
+import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults } from '../game-registry.mjs';
 
 const round = {
   seats: { 0: { uid: 'a' }, 1: { uid: 'b' }, 2: { uid: 'c' }, 3: { bot: true } },
@@ -41,4 +41,22 @@ test('Durak preserves FFA and weighted team settlement', () => {
   assert.equal(distributeStakePot('durak', round, { result: { draw: true }, fin: [0] }, { fmt: 'ffa' }, 100), null);
   assert.equal(distributeStakePot('durak', round, { result: { wt: 1 }, fin: [3] }, { fmt: '2x2' }, 100), null);
   assert.deepEqual(splitPotByFinishOrder(100, ['a', 'b', 'c']), { a: 51, b: 33, c: 16 });
+});
+
+test('completed War outcomes include losses, draws and bot victories', () => {
+  const match = { ...round, id: 'match' };
+  const state = { gid: 'match', over: 1, result: { w: 1, draw: 0 } };
+  assert.deepEqual(collectStakeResults('war', match, state, {}), { a: 'lose', b: 'win', c: 'lose' });
+  assert.deepEqual(collectStakeResults('war', match, { ...state, result: { w: 3 } }, {}), { a: 'lose', b: 'lose', c: 'lose' });
+  assert.deepEqual(collectStakeResults('war', match, { ...state, result: { draw: 1 } }, {}), { a: 'draw', b: 'draw', c: 'draw' });
+  assert.equal(collectStakeResults('war', match, { ...state, over: 0 }, {}), undefined);
+  assert.equal(collectStakeResults('war', match, { ...state, gid: 'other' }, {}), undefined);
+});
+
+test('Durak counts each finished player or winning teammate independently of payout', () => {
+  const match = { ...round, id: 'match' };
+  const state = { gid: 'match', over: 1, out: [1, 1, 0, 0], fin: [0, 1], result: { draw: 0, wt: 0 } };
+  assert.deepEqual(collectStakeResults('durak', match, state, { fmt: 'ffa' }), { a: 'win', b: 'win', c: 'lose' });
+  assert.deepEqual(collectStakeResults('durak', match, state, { fmt: '2x2' }), { a: 'win', b: 'lose', c: 'win' });
+  assert.deepEqual(collectStakeResults('durak', match, { ...state, result: { draw: 1 } }, { fmt: 'ffa' }), { a: 'draw', b: 'draw', c: 'draw' });
 });

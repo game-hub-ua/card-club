@@ -20,11 +20,24 @@ function distributeDurak({ state, meta, uidAt, eligible, pot }) {
   return winners.length ? splitPotByFinishOrder(pot, winners) : null;
 }
 
+function resultWar(state, meta, seat) {
+  return Number.isInteger(state.result.w) ? (state.result.w === seat ? 'win' : 'lose') : undefined;
+}
+
+function resultDurak(state, meta, seat) {
+  if (meta?.fmt === 'ffa') {
+    const out = state.out?.[seat];
+    if ([0, 1, false, true].includes(out)) return out ? 'win' : 'lose';
+  } else if (['2x2', '3x3'].includes(meta?.fmt) && [0, 1].includes(state.result.wt)) {
+    return seat % 2 === state.result.wt ? 'win' : 'lose';
+  }
+}
+
 export const GAME_REGISTRY = Object.freeze({
   durak: Object.freeze({ onlineStakes: true, soloRewards: true, statistics: true, persistentSaves: false,
-    statsKey: 'durakStats', distribute: distributeDurak }),
+    statsKey: 'durakStats', distribute: distributeDurak, resultForSeat: resultDurak }),
   war: Object.freeze({ onlineStakes: true, soloRewards: true, statistics: true, persistentSaves: false,
-    statsKey: 'warStats', distribute: distributeWar }),
+    statsKey: 'warStats', distribute: distributeWar, resultForSeat: resultWar }),
   magnate: Object.freeze({ onlineStakes: false, soloRewards: false, statistics: false, persistentSaves: true,
     completionRewards: true, saveKey: 'magnateSave' })
 });
@@ -40,4 +53,16 @@ export function distributeStakePot(game, round, state, meta, pot) {
   const uidAt = i => round.seats?.[i]?.uid;
   const eligible = i => uidAt(i) && round.bets?.[uidAt(i)]?.paid;
   return GAME_REGISTRY[game].distribute({ state, meta, uidAt, eligible, pot });
+}
+
+// Results follow the game's statistics rules independently of the distribution of the bank.
+export function collectStakeResults(game, round, state, meta) {
+  if (!gameSupports(game, 'onlineStakes') || !state?.over || !state.result || state.gid !== round.id) return;
+  const results = {};
+  for (const [index, { uid }] of Object.entries(round.seats || {}).filter(([, seat]) => seat?.uid)) {
+    const result = state.result.draw ? 'draw' : GAME_REGISTRY[game].resultForSeat(state, meta, Number(index));
+    if (!result) return;
+    results[uid] = result;
+  }
+  return results;
 }
