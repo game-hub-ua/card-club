@@ -234,13 +234,16 @@ const X = {
     vOn: `Sprache ist an. Das Mikrofon ist aus: Zum Sprechen die Mikrofontaste drücken.`, vOff: `Sprache ist aus.`, vMic: `Kein Zugriff auf das Mikrofon. Der Textchat funktioniert weiter.`, vFail: `Sprachverbindung fehlgeschlagen. Der Textchat funktioniert weiter.`, vNoSup: `Dieser Browser unterstützt keinen Sprachchat. Der Textchat funktioniert weiter.`, micOnM: `Mikrofon an.`, micOffM: `Mikrofon aus.`, chatErr: `Die Nachricht konnte nicht gesendet werden.`
   }
 };
+X.uk.reserveDraw = `Резервний спір.`;
+X.uk.reserveDecision = `Резервний спір виграв: {0}.`;
 X.uk.rulesArr = [
+  `У колоді 36 карт шістка перемагає туза, у колоді 52 карти двійка перемагає туза. Проти інших карт діє звичайний номінал. Резервний спір: якщо останні карти рівні, учасники отримують по одній карті з окремої резервної колоди до визначення переможця. Резервні карти в основну стопку не додаються.`,
   `Мета. «П'яниця» («Війна») — гра без вибору карт: у кого опиняються всі карти колоди, той переміг; хто втратив усі карти, вибуває. Формат лише «Кожен сам за себе», командних режимів немає.`,
   `Колода й гравці. Колода 36 карт (6–Туз) для 2, 3, 4 або 6 гравців (по 18, 12, 9 або 6 карт) чи 52 карти (2–Туз) для 2 або 4 гравців (по 26 або 13 карт). Усі карти діляться порівну без остачі, тож інші кількості недоступні, а варіанта на 24 карти немає. Якщо змінити колоду з 36 на 52 при 3 або 6 гравцях, кількість гравців автоматично стане 2 або 4, і диктор про це скаже.`,
-  `Раунд. Кожен кладе верхню карту своєї закритої стопки відкритою. Старша карта (Туз найстарший) забирає всі карти зі столу. Виграні карти перемішуються й лягають унизу стопки переможця, щоб партія не зациклювалась.`,
+  `Раунд. Кожен кладе верхню карту своєї закритої стопки відкритою. Старша карта (з винятком молодшого номіналу проти туза) забирає всі карти зі столу. Виграні карти перемішуються й лягають унизу стопки переможця, щоб партія не зациклювалась.`,
   `Спір. Якщо найстарші карти однакові, продовжують лише ці гравці: кожен кладе одну карту закритою й ще одну відкритою. Старша нова відкрита карта забирає весь банк; при новій рівності спір повторюється.`,
-  `Остання карта, рівень 1 (Базовий / Легкий). Якщо в учасника спору залишилася лише одна карта (не вистачає на закриту й нову відкриту), він автоматично програє спір і вибуває, а банк забирає суперник, у якого карт вистачає. Якщо ні в кого не вистачає карт, перемагає старша остання карта; при рівності раунд закінчується нічиєю, і карти повертаються власникам.`,
-  `Остання карта, рівень 2 (Складний). Учасник з єдиною картою залишає її як свою фінальну відкриту карту спору, а суперник спершу кладе закриту карту, а потім нову відкриту. Якщо остання карта старша, її власник забирає весь банк і лишається в грі; якщо старша нова карта суперника, банк забирає суперник. При повторній рівності перемагає суперник із додатковою картою. Рівень обирається в меню й однаковий для ботів та онлайн-кімнати.`,
+  `Остання карта, рівень 1 (Базовий / Легкий). Якщо в учасника спору залишилася лише одна карта (не вистачає на закриту й нову відкриту), він автоматично програє спір і вибуває, а банк забирає суперник, у якого карт вистачає. Якщо ні в кого не вистачає карт, перемагає старша остання карта; при рівності застосовується резервний спір.`,
+  `Остання карта, рівень 2 (Складний). Учасник з єдиною картою залишає її як свою фінальну відкриту карту спору, а суперник спершу кладе закриту карту, а потім нову відкриту. Якщо остання карта старша, її власник забирає весь банк і лишається в грі; якщо старша нова карта суперника, банк забирає суперник. При повторній рівності, якщо карти ще є, перевагу має суперник із додатковою картою; якщо всі учасники вичерпали карти, визначає переможця резервний спір. Рівень обирається в меню й однаковий для ботів та онлайн-кімнати.`,
   `Диктор. Диктор називає лише відкриті карти поточного раунду та результат спору. Він не озвучує карти й кількість карт у закритих стопках гравців.`,
   `Онлайн-кімнати. Хост створює кімнату з 6-значним кодом із вибраною колодою, кількістю місць і рівнем, інші входять за кодом; вільні місця до старту хост може заповнити ботами, їхні ходи виконує хост. Поки гравець на зв'язку, часу на хід немає. Таймер 60 секунд вмикається лише тоді, коли гравець вийшов або втратив зв'язок і потрібна його дія: після цього карта відкривається автоматично, а слот тимчасово веде бот до повернення гравця за тим самим кодом.`,
   `Чат (тест). В онлайн-кімнаті є текстовий чат (до 200 символів, останні 30 повідомлень, озвучення нових повідомлень вимкнене за замовчуванням) і тестовий голосовий чат WebRTC. Мікрофон вимкнений, доки ви самі його не ввімкнете; якщо доступу немає або зв'язок збійний, текстовий чат продовжує працювати.`,
@@ -248,13 +251,16 @@ X.uk.rulesArr = [
   `Статистика. Кнопка «Статистика» показує окремо для ботів і онлайн: партії, перемоги, поразки, нічиї, поточну й найкращу серію перемог, алмази проти ботів і підсумок за ставками. Диктор озвучує її при відкритті.`,
   `Клавіші. H — правила, R — повторити останню фразу, T — озвучити відкриті карти на столі. ←/→ — по колу, ↑/↓ — між зонами: кнопка ходу, стіл, гравці. Enter або пробіл — дія.`
 ];
+X.en.reserveDraw = `Reserve war.`;
+X.en.reserveDecision = `Reserve war winner: {0}.`;
 X.en.rulesArr = [
+  `In a 36-card deck, six beats ace; in a 52-card deck, two beats ace. Otherwise normal ranks apply. If the last cards tie, tied players draw one card each from a separate reserve deck until there is a winner. Reserve cards do not enter the main hands.`,
   `Goal. War (Drunkard) has no card choices: whoever ends up with all the cards of the deck wins, and a player who loses all cards is out. Only the free-for-all format exists, there are no teams.`,
   `Deck and players. A 36-card deck (6–Ace) for 2, 3, 4 or 6 players (18, 12, 9 or 6 cards each) or a 52-card deck (2–Ace) for 2 or 4 players (26 or 13 cards each). All cards are dealt evenly with no remainder, so other counts are unavailable and there is no 24-card deck. If you switch from 36 to 52 cards with 3 or 6 players, the number of players automatically becomes 2 or 4 and the narrator announces it.`,
-  `Round. Everyone flips the top card of their face-down pile. The highest card (Ace is highest) takes all the cards on the table. Won cards are shuffled and go to the bottom of the winner's pile so the game does not loop.`,
+  `Round. Everyone flips the top card of their face-down pile. The highest card (subject to the low-card exception) takes all the cards on the table. Won cards are shuffled and go to the bottom of the winner's pile so the game does not loop.`,
   `War. If the highest cards are equal, only those players continue: each puts one card face down and one face up. The highest new open card takes the whole pot; if equal again, the war repeats.`,
-  `Last card, level 1 (Basic / Easy). If a participant of a war has only one card left (not enough for a closed and a new open card), they automatically lose the war and are out, and the pot goes to an opponent who has enough cards. If nobody has enough cards, the higher last card wins; on equality the round is a draw and the cards return to their owners.`,
-  `Last card, level 2 (Hard). A participant with a single card keeps it as their final open card of the war, while the opponent first puts down a closed card and then a new open card. If the last card is higher, its owner takes the whole pot and stays in the game; if the opponent's new card is higher, the opponent takes the pot. On a repeated tie the opponent with the extra card wins. The level is chosen in the menu and is the same for bots and for an online room.`,
+  `Last card, level 1 (Basic / Easy). If a participant of a war has only one card left (not enough for a closed and a new open card), they automatically lose the war and are out, and the pot goes to an opponent who has enough cards. If nobody has enough cards, the higher last card wins; on equality a reserve war determines the winner.`,
+  `Last card, level 2 (Hard). A participant with a single card keeps it as their final open card of the war, while the opponent first puts down a closed card and then a new open card. If the last card is higher, its owner takes the whole pot and stays in the game; if the opponent's new card is higher, the opponent takes the pot. On a repeated tie the opponent with the extra card has priority if cards remain; if all tied players have exhausted their cards, a reserve war determines the winner. The level is chosen in the menu and is the same for bots and for an online room.`,
   `Narrator. The narrator announces only the open cards of the current round and the result of a war. It does not read out the cards or the number of cards in the players' closed piles.`,
   `Online rooms. The host creates a room with a 6-digit code, the chosen deck, number of seats and level; others join by code; before the start the host may fill free seats with bots, and the host plays their moves. While a player is connected there is no time limit. A 60-second timer starts only when a player has left or lost connection and their action is needed: after that the card is flipped automatically and a bot temporarily takes the seat until the player returns with the same code.`,
   `Chat (test). An online room has a text chat (up to 200 characters, the last 30 messages, reading out new messages is off by default) and a test WebRTC voice chat. The microphone stays off until you turn it on yourself; if access is denied or the connection fails, the text chat keeps working.`,
@@ -262,13 +268,16 @@ X.en.rulesArr = [
   `Statistics. The Statistics button shows, separately for bots and online: games, wins, losses, draws, current and best win streak, diamonds against bots and the net result of bets. The narrator reads it out when opened.`,
   `Keys. H — rules, R — repeat the last phrase, T — read out the open cards on the table. ←/→ — in a loop, ↑/↓ — between zones: move button, table, players. Enter or Space — activate.`
 ];
+X.ru.reserveDraw = `Резервный спор.`;
+X.ru.reserveDecision = `Победитель резервного спора: {0}.`;
 X.ru.rulesArr = [
+  `В колоде 36 карт шестёрка побеждает туза, в колоде 52 карты двойка побеждает туза. В остальных случаях действует обычный номинал. При равенстве последних карт участники получают по одной карте из отдельной резервной колоды до определения победителя. Резервные карты не добавляются в основные стопки.`,
   `Цель. «Пьяница» («Война») — игра без выбора карт: у кого оказываются все карты колоды, тот победил; кто потерял все карты, выбывает. Только формат «Каждый сам за себя», командных режимов нет.`,
   `Колода и игроки. Колода 36 карт (6–Туз) для 2, 3, 4 или 6 игроков (по 18, 12, 9 или 6 карт) либо 52 карты (2–Туз) для 2 или 4 игроков (по 26 или 13 карт). Все карты делятся поровну без остатка, поэтому другие количества недоступны, а варианта на 24 карты нет. Если сменить колоду с 36 на 52 при 3 или 6 игроках, количество игроков автоматически станет 2 или 4, и диктор об этом скажет.`,
-  `Раунд. Каждый кладёт верхнюю карту своей закрытой стопки открытой. Старшая карта (Туз старший) забирает все карты со стола. Выигранные карты перемешиваются и ложатся вниз стопки победителя, чтобы партия не зациклилась.`,
+  `Раунд. Каждый кладёт верхнюю карту своей закрытой стопки открытой. Старшая карта (с исключением для младшего номинала против туза) забирает все карты со стола. Выигранные карты перемешиваются и ложатся вниз стопки победителя, чтобы партия не зациклилась.`,
   `Спор. Если старшие карты одинаковы, продолжают только эти игроки: каждый кладёт одну карту закрытой и ещё одну открытой. Старшая новая открытая карта забирает весь банк; при новом равенстве спор повторяется.`,
-  `Последняя карта, уровень 1 (Базовый / Лёгкий). Если у участника спора осталась лишь одна карта (не хватает на закрытую и новую открытую), он автоматически проигрывает спор и выбывает, а банк забирает соперник, у которого карт хватает. Если ни у кого не хватает карт, побеждает старшая последняя карта; при равенстве раунд заканчивается вничью, и карты возвращаются владельцам.`,
-  `Последняя карта, уровень 2 (Сложный). Участник с единственной картой оставляет её как свою финальную открытую карту спора, а соперник сначала кладёт закрытую карту, а затем новую открытую. Если последняя карта старше, её владелец забирает весь банк и остаётся в игре; если старше новая карта соперника, банк забирает соперник. При повторном равенстве побеждает соперник с дополнительной картой. Уровень выбирается в меню и одинаков для ботов и онлайн-комнаты.`,
+  `Последняя карта, уровень 1 (Базовый / Лёгкий). Если у участника спора осталась лишь одна карта (не хватает на закрытую и новую открытую), он автоматически проигрывает спор и выбывает, а банк забирает соперник, у которого карт хватает. Если ни у кого не хватает карт, побеждает старшая последняя карта; при равенстве применяется резервный спор.`,
+  `Последняя карта, уровень 2 (Сложный). Участник с единственной картой оставляет её как свою финальную открытую карту спора, а соперник сначала кладёт закрытую карту, а затем новую открытую. Если последняя карта старше, её владелец забирает весь банк и остаётся в игре; если старше новая карта соперника, банк забирает соперник. При повторном равенстве соперник с дополнительной картой имеет преимущество, если ещё остаются карты; если у всех участников спора карты закончились, победитель определяется резервным спором. Уровень выбирается в меню и одинаков для ботов и онлайн-комнаты.`,
   `Диктор. Диктор называет только открытые карты текущего раунда и результат спора. Он не озвучивает карты и количество карт в закрытых стопках игроков.`,
   `Онлайн-комнаты. Хост создаёт комнату с 6-значным кодом, выбранной колодой, числом мест и уровнем, остальные входят по коду; свободные места до старта хост может заполнить ботами, их ходы выполняет хост. Пока игрок на связи, времени на ход нет. Таймер 60 секунд включается только тогда, когда игрок вышел или потерял связь и нужно его действие: после этого карта открывается автоматически, а место временно ведёт бот до возвращения игрока по тому же коду.`,
   `Чат (тест). В онлайн-комнате есть текстовый чат (до 200 символов, последние 30 сообщений, озвучивание новых сообщений по умолчанию выключено) и тестовый голосовой чат WebRTC. Микрофон выключен, пока вы сами его не включите; если доступа нет или связь сбоит, текстовый чат продолжает работать.`,
@@ -276,13 +285,16 @@ X.ru.rulesArr = [
   `Статистика. Кнопка «Статистика» показывает отдельно для ботов и онлайн: партии, победы, поражения, ничьи, текущую и лучшую серию побед, алмазы против ботов и итог по ставкам. Диктор озвучивает её при открытии.`,
   `Клавиши. H — правила, R — повторить последнюю фразу, T — озвучить открытые карты на столе. ←/→ — по кругу, ↑/↓ — между зонами: кнопка хода, стол, игроки. Enter или пробел — действие.`
 ];
+X.de.reserveDraw = `Reservekrieg.`;
+X.de.reserveDecision = `Sieger des Reservekriegs: {0}.`;
 X.de.rulesArr = [
+  `Bei 36 Karten schlägt die Sechs das Ass, bei 52 Karten die Zwei. Sonst gilt die normale Rangfolge. Bei gleichen letzten Karten ziehen die Beteiligten je eine Karte aus einem eigenen Reservestapel, bis ein Sieger feststeht. Reservekarten kommen nicht in die Hauptstapel.`,
   `Ziel. Krieg (Trunkenbold) kommt ohne Kartenwahl aus: Wer am Ende alle Karten des Spiels hat, gewinnt; wer alle Karten verliert, scheidet aus. Es gibt nur das Format «Jeder für sich», keine Teams.`,
   `Kartenspiel und Spieler. 36 Karten (6–Ass) für 2, 3, 4 oder 6 Spieler (je 18, 12, 9 oder 6 Karten) oder 52 Karten (2–Ass) für 2 oder 4 Spieler (je 26 oder 13 Karten). Alle Karten werden ohne Rest gleichmäßig verteilt, andere Spielerzahlen sind daher nicht verfügbar, und ein 24-Karten-Spiel gibt es nicht. Wechselt man von 36 auf 52 Karten bei 3 oder 6 Spielern, wird die Spielerzahl automatisch 2 oder 4, und der Sprecher sagt es an.`,
-  `Runde. Jeder deckt die oberste Karte seines verdeckten Stapels auf. Die höchste Karte (Ass ist am höchsten) nimmt alle Karten vom Tisch. Gewonnene Karten werden gemischt und unter den Stapel des Siegers gelegt, damit das Spiel nicht in einer Schleife endet.`,
+  `Runde. Jeder deckt die oberste Karte seines verdeckten Stapels auf. Die höchste Karte (mit der Ausnahme für den niedrigsten Rang gegen das Ass) nimmt alle Karten vom Tisch. Gewonnene Karten werden gemischt und unter den Stapel des Siegers gelegt, damit das Spiel nicht in einer Schleife endet.`,
   `Krieg. Sind die höchsten Karten gleich, spielen nur diese Spieler weiter: Jeder legt eine Karte verdeckt und eine offen. Die höchste neue offene Karte nimmt den ganzen Pott; bei erneuter Gleichheit wiederholt sich der Krieg.`,
-  `Letzte Karte, Stufe 1 (Basis / Leicht). Hat ein Teilnehmer eines Krieges nur noch eine Karte (zu wenig für eine verdeckte und eine neue offene), verliert er den Krieg automatisch und scheidet aus, und der Pott geht an einen Gegner mit genug Karten. Hat niemand genug Karten, gewinnt die höhere letzte Karte; bei Gleichheit endet die Runde unentschieden, und die Karten gehen an ihre Besitzer zurück.`,
-  `Letzte Karte, Stufe 2 (Schwer). Ein Teilnehmer mit nur einer Karte behält sie als seine letzte offene Karte des Krieges, der Gegner legt zuerst eine verdeckte und dann eine neue offene Karte. Ist die letzte Karte höher, nimmt ihr Besitzer den ganzen Pott und bleibt im Spiel; ist die neue Karte des Gegners höher, nimmt der Gegner den Pott. Bei erneuter Gleichheit gewinnt der Gegner mit der zusätzlichen Karte. Die Stufe wird im Menü gewählt und gilt gleich für Bots und Online-Raum.`,
+  `Letzte Karte, Stufe 1 (Basis / Leicht). Hat ein Teilnehmer eines Krieges nur noch eine Karte (zu wenig für eine verdeckte und eine neue offene), verliert er den Krieg automatisch und scheidet aus, und der Pott geht an einen Gegner mit genug Karten. Hat niemand genug Karten, gewinnt die höhere letzte Karte; bei Gleichheit entscheidet der Reservekrieg.`,
+  `Letzte Karte, Stufe 2 (Schwer). Ein Teilnehmer mit nur einer Karte behält sie als seine letzte offene Karte des Krieges, der Gegner legt zuerst eine verdeckte und dann eine neue offene Karte. Ist die letzte Karte höher, nimmt ihr Besitzer den ganzen Pott und bleibt im Spiel; ist die neue Karte des Gegners höher, nimmt der Gegner den Pott. Bei erneuter Gleichheit hat der Gegner mit der zusätzlichen Karte Vorrang, sofern noch Karten vorhanden sind; andernfalls entscheidet der Reservekrieg. Die Stufe wird im Menü gewählt und gilt gleich für Bots und Online-Raum.`,
   `Sprecher. Der Sprecher nennt nur die offenen Karten der aktuellen Runde und das Ergebnis eines Krieges. Er liest weder die Karten noch die Kartenzahl in den verdeckten Stapeln der Spieler vor.`,
   `Online-Räume. Der Host erstellt einen Raum mit 6-stelligem Code, gewähltem Kartenspiel, Platzzahl und Stufe; andere treten per Code bei; freie Plätze kann der Host vor dem Start mit Bots füllen, deren Züge der Host ausführt. Solange ein Spieler verbunden ist, gibt es kein Zeitlimit. Ein 60-Sekunden-Timer startet nur, wenn ein Spieler den Raum verlassen oder die Verbindung verloren hat und seine Aktion nötig ist: Danach wird die Karte automatisch aufgedeckt, und ein Bot übernimmt den Platz vorübergehend, bis der Spieler mit demselben Code zurückkehrt.`,
   `Chat (Test). Im Online-Raum gibt es einen Textchat (bis 200 Zeichen, die letzten 30 Nachrichten, Vorlesen neuer Nachrichten standardmäßig aus) und einen WebRTC-Sprachchat im Testmodus. Das Mikrofon bleibt aus, bis Sie es selbst einschalten; bei verweigertem Zugriff oder Verbindungsproblemen funktioniert der Textchat weiter.`,
@@ -403,6 +415,28 @@ async function sparkShop(name,data={}) {
 
 // ---------- ядро гри ----------
 // @@CORE_BEGIN
+// V394: lowest rank defeats an ace when both are present.
+function winningRank(ranks, deck) {
+  const low = deck === 36 ? 6 : 2;
+  return ranks.includes(14) && ranks.includes(low) ? low : Math.max(...ranks);
+}
+// Separate reserve pack, never transferred into a primary player's hand.
+// Each remaining tied seat receives exactly one card per attempt, without replacement.
+function resolveReserve(ids,deck,randomIndex){
+  if(![36,52].includes(deck)||!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length||typeof randomIndex!=='function')throw Error('invalid reserve dispute');
+  const pack=()=>{const cards=[];for(const [s,sym,col] of [['h','♥','red'],['d','♦','red'],['c','♣','black'],['s','♠','black']])for(let v=deck===36?6:2;v<=14;v++)cards.push({id:'reserve:'+s+v,v,suit:s,sym,col});return cards;};
+  let pool=pack(),contenders=ids.slice(),draws=[];
+  for(let attempt=0;attempt<256;attempt++){
+    if(pool.length<contenders.length)pool=pack();
+    const opened=contenders.map(seat=>{const i=randomIndex(pool.length);if(!Number.isSafeInteger(i)||i<0||i>=pool.length)throw Error('invalid reserve random index');return {seat,card:pool.splice(i,1)[0]};});
+    draws.push(opened);const best=winningRank(opened.map(x=>x.card.v),deck);
+    contenders=opened.filter(x=>x.card.v===best).map(x=>x.seat);
+    if(contenders.length===1)return {winner:contenders[0],draws};
+  }
+  // Extremely unlikely non-resolution is a technical failure (no final draw or payout);
+  // a server transaction aborts and the player may safely retry.
+  throw Error('reserve dispute retry required');
+}
 const DECKS = { 36: [2, 3, 4, 6], 52: [2, 4] };
 const SUITS = [['h', '♥', 'red'], ['d', '♦', 'red'], ['c', '♣', 'black'], ['s', '♠', 'black']];
 const TIERS = { easy: [[1, 25], [2, 12.5], [3, 0.8]], hard: [[2, 100], [3, 50], [4, 15], [10, 0.2]] };
@@ -417,7 +451,7 @@ let G = null, cur = null, botT = null, ME = 0, ROOM = null, HOST = false, UID = 
 const botCtl = p => !!(p.bot || p.sub);
 const alive = () => G.p.filter(p => !p.out);
 const cfgNow = () => ({ deck: +$('o-deck').value, k: +$('o-pl').value, lv: +$('o-lv').value });
-const MAXR = 1500;
+
 
 function buildGame(c) {
   const deck = mkDeck(c.deck), per = deck.length / c.k;
@@ -448,12 +482,13 @@ function flip(seat) {
   return true;
 }
 function resolve(notes) {
-  const o = G.opens, top = Math.max(...o.map(x => x.c.v)), tied = o.filter(x => x.c.v === top);
+  const o = G.opens, top = winningRank(o.map(x => x.c.v), cur.deck), tied = o.filter(x => x.c.v === top);
   G.tieV = top;
   if (tied.length === 1) return award(tied[0].id, notes, G.stage === 'round' ? 'takes' : 'takesW');
   if (G.stage === 'round') return dispute(tied.map(x => x.id), notes);
+  if (tied.every(x => G.p[x.id].hand.length === 0)) return reserveAward(tied.map(x => x.id), notes);
   const full = tied.filter(x => !x.last);
-  if (!full.length) return drawRound(notes);
+  if (!full.length) return reserveAward(tied.map(x => x.id), notes);
   if (full.length === 1) return award(full[0].id, notes, 'takesW');
   dispute(full.map(x => x.id), notes);
 }
@@ -472,10 +507,10 @@ function dispute(ids, notes) {
 function lastCompare(ids, notes) {
   notes.push(m('lastCmp'));
   const lv = id => G.p[id].hand.length ? G.p[id].hand[0].v : G.tieV;
-  const best = Math.max(...ids.map(lv)), w = ids.filter(id => lv(id) === best);
+  const best = winningRank(ids.map(lv), cur.deck), w = ids.filter(id => lv(id) === best);
   ids.forEach(id => { if (G.p[id].hand.length) notes.push(m('openLast', G.p[id].name, fc(G.p[id].hand[0]))); });
-  if (w.length !== 1) return drawRound(notes);
   ids.forEach(dump);
+  if (w.length !== 1) return reserveAward(w, notes);
   award(w[0], notes, 'takesW');
 }
 function award(id, notes, key) {
@@ -483,19 +518,21 @@ function award(id, notes, key) {
   w.hand.push(...shuf(G.table.slice().sort((a,b)=>a.by-b.by).map(t => t.c))); G.table = []; G.drawStreak = 0;
   after(notes);
 }
-function drawRound(notes) {
-  notes.push(m('drawR'));
-  const by = {}; G.table.forEach(t => { (by[t.by] = by[t.by] || []).push(t.c); });
-  Object.keys(by).forEach(i => G.p[i].hand.push(...shuf(by[i]))); G.table = [];
-  if (++G.drawStreak >= 3) return endGame(notes, 'draw');
-  after(notes);
+function reserveAward(ids, notes) {
+  const decision = resolveReserve(ids, cur.deck, n => Math.floor(warRandom() * n));
+  G.reserveDecision = decision;
+  for (const draw of decision.draws) {
+    notes.push(m('reserveDraw'));
+    for (const {seat, card} of draw) notes.push(m('open', G.p[seat].name, fc(card)));
+  }
+  notes.push(m('reserveDecision', G.p[decision.winner].name));
+  award(decision.winner, notes, 'takesW');
 }
 function after(notes) {
   G.p.forEach(p => { if (!p.out && !p.hand.length) { p.out = true; G.fin.push(p.id); notes.push(m('outM', p.name)); } });
   const al = alive();
   if (al.length <= 1) return endGame(notes, al.length ? 'win' : 'draw', al[0]);
   if (!ROOM && G.p[ME].out) return endGame(notes, 'lose');
-  if (G.rounds >= MAXR) { const best = Math.max(...al.map(p => p.hand.length)), w = al.filter(p => p.hand.length === best); return endGame(notes, w.length === 1 ? 'win' : 'draw', w[0]); }
   newRound(); notes.push(m('rnd', G.rounds));
 }
 function endGame(notes, kind, w) {
