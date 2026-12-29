@@ -1,6 +1,6 @@
 import * as shop from './witch-shop.mjs';
 import * as reward from './witch-reward.mjs?v=019G';
-import {witchBound,witchTransition} from './paid-tools.mjs';
+import {witchBound,witchTransition} from './paid-tools.mjs?v=020A5';
 import {randomInt} from './random.mjs';
 const same=(r,c)=>['lv','k','deck','place','matchId'].every(k=>r?.[k]===c[k]);
 export function planAction(name,c={}){

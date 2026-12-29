@@ -1,5 +1,6 @@
 // Legacy pure room operations used by Spark wrapper.
 // Root-level debit and settlement branches are not called by the Spark client.
+import { WITCH_RANK_WEIGHTS as RANK_WEIGHTS, rankedWitchShares as rankedShares } from '../game-registry.mjs';
 const min=lv=>({1:0,3:5,2:10})[lv]??Infinity;
 const amountOK=(a,lv)=>Number.isSafeInteger(a)&&a>=min(lv)&&a<=1000;
 const profileOK=p=>p&&Number.isSafeInteger(p.gems)&&p.gems>=0;
@@ -12,15 +13,6 @@ function roster(room){
  const ids=seats.filter(s=>s?.uid).map(s=>s.uid);
  if(new Set(ids).size!==ids.length||!ids.includes(room.host)||seats.some(s=>s&&(!!s.uid===!!s.bot)))return null;
  return {seats,ids,full:seats.every(Boolean)};
-}
-const RANK_WEIGHTS=[50,20,15,10,5];
-function rankedShares(pot,ranked,ids){
- const out=Object.fromEntries(ids.map(id=>[id,0])),sum=ranked.reduce((n,x)=>n+x.weight,0);
- if(!sum)return out;
- let rest=pot;
- const order=ranked.map((x,i)=>{const raw=pot*x.weight;out[x.uid]=Math.floor(raw/sum);rest-=out[x.uid];return {...x,i,remainder:raw%sum};}).sort((a,b)=>b.remainder-a.remainder||a.i-b.i);
- for(let i=0;i<rest;i++)out[order[i].uid]++;
- return out;
 }
 const cleanNick=p=>String(p?.nickname||'Player').slice(0,40);
 function summary(room){return Object.fromEntries(['host','phase','meta','seats','roundId','economy','state','bets','payoutDone','shares','payoutPolicy'].filter(k=>room[k]!=null).map(k=>[k,room[k]]));}

@@ -1,4 +1,4 @@
-import {roomChange,changeReceipt,receiptKey,toolRoom,toolProfile,validProfile} from './online-room.mjs?v=019I';
+import {roomChange,changeReceipt,receiptKey,toolRoom,recoverToolRoom,toolProfile,validProfile} from './online-room.mjs?v=020A5';
 import {roster} from './legacy-room.mjs?v=019I';
 const error=reason=>Object.assign(Error(reason),{code:'functions/failed-precondition'});
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -9,7 +9,7 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
   check(uid);const r=user(uid);
   const p=(await get(r)).val();if(!validProfile(p))throw error('profile');
   const tx=await runTransaction(r,v=>{
-   if(auth.currentUser?.uid!==uid)return;
+   if(auth.currentUser?.uid!==uid||!connected())return;
    // SDK can initially provide null or stale data even after an explicit get.
    // A no-op still participates in the server compare-and-retry.
    if(!validProfile(v))return v;
@@ -21,7 +21,7 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
   check(c.uid);const r=room(c.code);
   await get(r);let result;
   const tx=await runTransaction(r,v=>{
-   if(auth.currentUser?.uid!==c.uid)return;
+   if(auth.currentUser?.uid!==c.uid||!connected())return;
    result=fn(v,c,p);
    // Preserve the exact candidate value on rejection. The server checks its
    // hash and retries on current data; never replace it with an earlier get().
@@ -43,8 +43,11 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
   if(c.roundId&&r.roundId!==c.roundId)return {result:'stale',room:r};
   if(!(r.phase==='paying'||r.phase==='aborted'||r.phase==='play'&&r.payoutDone))return {result:'waiting',room:r};
   const key=receiptKey(c.code,r.roundId);
-  const p=await profile(c.uid,v=>changeReceipt(v,r,c.code,c.uid));
-  const rec=p?.witchSparkRounds?.[key];if(!rec)throw error('receipt');
+  const p=await profile(c.uid,v=>{
+   if(c.action==='recoverRound'&&!v.witchSparkRounds?.[key])return;
+   return changeReceipt(v,r,c.code,c.uid);
+  });
+  const rec=p?.witchSparkRounds?.[key];if(!rec||rec.code!==c.code||rec.round!==r.roundId||rec.amount!==r.bets?.[c.uid]?.amount)throw error('receipt');
   const action=r.phase==='paying'?'paid':'ack';
   const out=await mutate({...c,roundId:r.roundId,action,status:rec.status},p);
   if(out.room?.phase==='aborted'&&r.phase==='paying')return sync({...c,roundId:r.roundId});
@@ -60,7 +63,7 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
   if(!r?.sparkV1||r.roundId!==c.roundId||!roster(r)?.ids.includes(c.uid))throw error('round');
   let p=await profile(c.uid,v=>toolProfile(v,c,'reserve'));
   const rec=p?.witchSparkTools?.[c.id];
-  if(!rec||rec.code!==c.code||rec.round!==c.roundId||rec.tool!==c.tool||rec.status==='refunded')throw error('balance');
+  if(!rec||rec.code!==c.code||rec.round!==c.roundId||rec.tool!==c.tool||rec.gid!==c.gid||rec.status==='refunded')throw error('balance');
   if(rec.status==='used')return {result:'already'};
   let out;
   try{out=await mutate(c,p,toolRoom);}catch(e){throw Error('Tool payment pending; retry same operation');}
@@ -70,10 +73,24 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
   if(mode==='refunded')throw error('tool rejected');
   return out;
  }
+ async function recoverTool(c){
+  if(!['auto','shuf'].includes(c.tool)||!/^\d{13}_[a-f0-9]{32}$/.test(c.id||'')||!/^[a-f0-9]{32}$/.test(c.roundId||'')||c.gid!==c.roundId)throw error('tool');
+  const matches=r=>r&&r.code===c.code&&r.round===c.roundId&&r.gid===c.gid&&r.tool===c.tool;
+  const p=await profile(c.uid,v=>v),old=p.witchSparkTools?.[c.id];
+  if(!matches(old))throw error('receipt');
+  if(['used','refunded'].includes(old.status))return {result:old.status};
+  if(old.status!=='paid')throw error('receipt');
+  const out=await mutate(c,p,recoverToolRoom);
+  const mode=out.result==='rejected'?'refunded':'used';
+  const final=await profile(c.uid,v=>toolProfile(v,c,mode));
+  if(!matches(final.witchSparkTools?.[c.id])||final.witchSparkTools[c.id].status!==mode)throw error('receipt pending');
+  return {result:mode};
+ }
  return async data=>{
   const uid=auth.currentUser?.uid,code=String(data?.code||'');if(!uid||!/^\d{6}$/.test(code))throw error('input');check(uid);
   const c={...data,uid,code,now:now(),newRound:randomId()};
-  if(c.action==='sync')return sync(c);
+  if(c.action==='sync'||c.action==='recoverRound')return sync(c);
+  if(c.action==='recoverTool')return recoverTool(c);
   if(c.action==='tool')return tool(c);
   if(!['create','join','inspect','leave','bots','bet','prepare','cancel','start','settle','rematch','message','signal'].includes(c.action))throw error('action');
   const p=(await get(user(uid))).val();check(uid);if(!validProfile(p)&&!['inspect','leave'].includes(c.action))throw error('profile');
