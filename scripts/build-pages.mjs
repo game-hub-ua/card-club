@@ -14,9 +14,9 @@ const privateName = /(?:^|[./_-])(?:auth|backup|config|credentials?|debug|dump|f
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0');
 const files = new Set();
 for (const path of tracked) {
-  const inPublicTree = /^(?:games|assets)\//.test(path);
+  const inPublicTree = /^(?:games|assets|witch-spark|sounds)\//.test(path);
   if (path.includes('/') && !inPublicTree) continue;
-  if (path.split('/').some(part => part.startsWith('.')) || privateName.test(path)) continue;
+  if (path.split('/').some(part => part.startsWith('.')) || (path !== 'witch-release-config.mjs' && privateName.test(path))) continue;
   if (!textExtensions.test(path) && !assetExtensions.test(path)) continue;
   if (!inPublicTree && /\.json$/i.test(path)) continue;
   if ((await lstat(path)).isFile()) files.add(path);
