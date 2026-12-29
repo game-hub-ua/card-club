@@ -1,5 +1,5 @@
-import {roomChange,changeReceipt,receiptKey,toolRoom,toolProfile,validProfile} from './online-room.mjs?v=019G';
-import {roster} from './legacy-room.mjs';
+import {roomChange,changeReceipt,receiptKey,toolRoom,toolProfile,validProfile} from './online-room.mjs?v=019I';
+import {roster} from './legacy-room.mjs?v=019I';
 const error=reason=>Object.assign(Error(reason),{code:'functions/failed-precondition'});
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
 export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,now=Date.now}){

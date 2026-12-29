@@ -7,8 +7,8 @@ import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, r
 import { DAILY_V2, DAILY_SPARK, WITCH_SPARK_SOLO } from './witch-release-config.mjs';
 import {applyDaily,drawDaily} from './witch-spark/club-daily.mjs';
 import {clubTotalGames,recordClubOutcome} from './witch-spark/club-stats.mjs?v=019G';
-import {makeOnlineClient} from './witch-spark/online-client.mjs?v=019G';
-import {planAction} from './witch-spark/profile-actions.mjs?v=019G';
+import {makeOnlineClient} from './witch-spark/online-client.mjs?v=019I';
+import {planAction} from './witch-spark/profile-actions.mjs?v=019H';
 import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults } from './game-registry.mjs';
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
@@ -63,8 +63,9 @@ C.witchShopCall = async (name,data) => {
   const tx=await runTransaction(userRef,p=>{
     if(auth.currentUser?.uid!==uid)return;
     if(p===null)return null;
-    if(!valid(p))return;
-    return plan.change(p);
+    if(!valid(p))return name==='witchBotReward'?p:undefined;
+    const next=plan.change(p);
+    return name==='witchBotReward'?(next??p):next;
   },{applyLocally:false});
   if(auth.currentUser?.uid!==uid)throw Error('Account changed');
   const p=tx.snapshot.val();if(!valid(p))throw Error('Profile required');
@@ -250,26 +251,30 @@ function pickVoice(g) {
 }
 function vNext(version) {
   if (version !== narrationVersion || !C.canSpeak()) return;
-  const t = vQ.shift(); if (!t) { vBusy = false; return; }
+  const entry = vQ.shift(); if (!entry) { vBusy = false; return; }
+  const t=typeof entry==='string'?entry:entry.text, opts=typeof entry==='string'?{}:entry.options||{};
   vBusy = true;
   try {
     const g = S.voice === 'm' ? 'm' : 'f', p = pickVoice(g), u = new SpeechSynthesisUtterance(t);
     u.lang = VOICE_LANG[C.getLang()]; u.rate = 1.05; u.volume = Math.max(0, Math.min(1, (S.vol == null ? 80 : S.vol) / 100));
-    if (p.v) { u.voice = p.v; u.lang = p.v.lang; }
+    if (p.v && (!opts.strictLang || p.v.lang.toLowerCase().startsWith(C.getLang()))) { u.voice = p.v; u.lang = p.v.lang; }
     if (p.shift) u.pitch = g === 'f' ? 1.25 : 0.7;
+    if(opts.voiceURI){const voice=speechSynthesis.getVoices().find(v=>v.voiceURI===opts.voiceURI&&v.lang.toLowerCase().startsWith(C.getLang()));if(voice){u.voice=voice;u.lang=voice.lang;u.pitch=1;}}
+    if(Number.isFinite(opts.rate))u.rate=Math.max(.5,Math.min(2,opts.rate));
+    if(Number.isFinite(opts.volume))u.volume=Math.max(0,Math.min(1,opts.volume/100));
     u.onend = u.onerror = () => vNext(version); speechSynthesis.speak(u);
   } catch (e) { vBusy = false; }
 }
 // Повідомлення читається скрінрідером через aria-live="polite" із паузою 400 мс, а диктор (TTS) починає ще пізніше.
-C.say = (t, queued, greeting = false) => {
+C.say = (t, queued, greeting = false, options = {}) => {
   if (!t) return;
   if (!queued) C.lastPhrase = t;
   const el = ensureLive();
-  if (!queued) { el.textContent = ''; clearTimeout(srT); srT = setTimeout(() => { el.textContent = t; }, 400); }
+  if (!queued && options.live!==false) { el.textContent = ''; clearTimeout(srT); srT = setTimeout(() => { el.textContent = t; }, 400); }
   if (!C.canSpeak()) return;
-  if (!queued && Date.now() > greetUntil) stopSpeech();
+  if (options.replace || (!queued && Date.now() > greetUntil)) stopSpeech();
   if (greeting) greetUntil = Date.now() + 9000;
-  vQ.push(t);
+  vQ.push({text:t,options});
   if (!vBusy) {
     vBusy = true;
     const version = narrationVersion;

@@ -95,7 +95,7 @@ function transition(root,c){
  }
  if(c.action==='rematch'){
   if(!host||phase!=='play'||!room.payoutDone)return reject('phase');
-  const n=update();for(const k of ['roundId','economy','tools','bets','shares','claimed','payoutDone','state','hands','actions','signals','toolRejected','paymentStarted','abortReason'])delete n.room[k];
+  const n=update();for(const k of ['roundId','economy','tools','bets','shares','claimed','payoutDone','state','hands','voicePrivate','actions','signals','toolRejected','paymentStarted','abortReason'])delete n.room[k];
   n.room.phase='lobby';n.room.payoutPolicy='ranked018c';return ok(n);
  }
  if(c.action==='bet'){

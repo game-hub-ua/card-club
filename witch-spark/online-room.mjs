@@ -1,6 +1,6 @@
 // Spark preview. Client-authoritative rooms; profile transactions only on own UID.
 import {recordClubOutcome} from './club-stats.mjs';
-import {transition,roster,amountOK,rankedShares,RANK_WEIGHTS} from './legacy-room.mjs';
+import {transition,roster,amountOK,rankedShares,RANK_WEIGHTS} from './legacy-room.mjs?v=019I';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const ok=(room,result='ok')=>({room,result});
 const fail=reason=>({reason});
@@ -71,7 +71,7 @@ export function roomChange(room,c,p){
  if(action==='cancel'&&phase==='paying'&&host&&same){n.phase='aborted';n.abortReason='cancel';return ok(n);}
  if(action==='rematch'&&phase==='aborted'){
   if(!host||!allAck(room,r))return fail('pending');
-  for(const key of ['roundId','economy','bets','shares','claimed','payoutDone','paymentStarted','abortReason','tools','actions','state','hands'])delete n[key];
+  for(const key of ['roundId','economy','bets','shares','claimed','payoutDone','paymentStarted','abortReason','tools','actions','state','hands','voicePrivate'])delete n[key];
   n.phase='lobby';return ok(n);
  }
  if(action==='rematch'&&!allAck(room,r))return fail('pending');

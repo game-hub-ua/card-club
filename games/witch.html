@@ -127,6 +127,16 @@
  .w17{display:block;overflow:visible}.w17>button{width:100%;border:1px solid #d7ad60}.w17-tabs,.w17-phrases,.w17-emoji{display:grid;gap:6px;padding:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.w17-emoji{grid-template-columns:repeat(4,minmax(0,1fr))}.w17 button{white-space:normal;overflow-wrap:anywhere;min-height:44px}.w17-emoji button{font-size:11px;padding:4px;border:1px solid #d7ad60}.w17-emoji span{display:block;font-size:28px}.w17 [aria-pressed=true]{outline:2px solid #d7ad60}.bub{background:#211337;color:#fff;border:2px solid #d7ad60;animation:w17appear .3s ease-out}.bub::after{border-top-color:#d7ad60}@keyframes w17appear{from{opacity:0;transform:translateX(-50%) scale(.8)}to{opacity:1;transform:translateX(-50%) scale(1)}}@media(prefers-reduced-motion:reduce){.bub{animation:none}}
 
 .w17-emoji,.w17-phrases{max-height: min(48vh,420px);overflow-y:auto}.w17-emoji button{min-height:56px}.w17-emoji button span{font-size:30px;line-height:1.2}
+
+#narration-panel{padding:12px;margin:12px 0;border:1px solid #c39855;border-radius:12px}
+#narration-panel fieldset{border:1px solid #a3774e;padding:8px 12px;border-radius:8px}
+#narration-choices input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:#d9aa50}
+#narration-choices label{min-height:44px}
+#narration-panel select,#narration-panel input[type=range]{display:block;width:100%;margin:6px 0 12px}
+#narration-open{display:block;margin:12px 0;width:100%}
+#narration-history{margin:10px 0}
+#narration-history summary{cursor:pointer;padding:10px 4px}
+#narration-log li{padding:4px 0}
 </style>
 <link rel="stylesheet" href="./witch-lobby.css?v=018B-layout1">
 </head>
@@ -147,7 +157,7 @@
     <button type="button" id="b-resume" class="sec" hidden></button><button type="button" id="btn-table" hidden data-k="tbl"></button>
   </div>
 
-  <details id="extra-tools"><summary id="extra-title"></summary><div class="extra-grid"><button class="sec" id="extra-roster"></button>    <button type="button" id="btn-rules" class="sec" aria-expanded="false" aria-controls="rules-panel" data-k="rules"></button><button class="sec" id="extra-shop"></button><button class="sec" id="extra-settings"></button><button class="sec" id="extra-help"></button><button class="sec" id="extra-collection" disabled></button></div><section id="extra-content" hidden><div id="extra-list" hidden></div><div id="extra-config" hidden><label for="card-size" id="size-label"></label><select id="card-size"></select></div></section></details>
+  <details id="extra-tools"><summary id="extra-title"></summary><div class="extra-grid"><button class="sec" id="extra-roster"></button>    <button type="button" id="btn-rules" class="sec" aria-expanded="false" aria-controls="rules-panel" data-k="rules"></button><button class="sec" id="extra-shop"></button><button class="sec" id="extra-settings"></button><button class="sec" id="extra-help"></button><button class="sec" id="extra-collection" disabled></button></div><section id="extra-content" hidden><div id="extra-list" hidden></div><div id="extra-config" hidden><label for="card-size" id="size-label"></label><select id="card-size"></select><button type="button" class="sec" id="narration-open" aria-expanded="false" aria-controls="narration-panel"></button><section id="narration-panel" hidden aria-labelledby="narration-title"><h2 id="narration-title" tabindex="-1"></h2><fieldset id="narration-cats"><legend id="narration-legend"></legend><div id="narration-choices"></div></fieldset><label id="narration-mode-label" for="narration-mode"></label><select id="narration-mode"></select><label id="narration-voice-label" for="narration-voice"></label><select id="narration-voice"></select><label id="narration-rate-label" for="narration-rate"></label><input id="narration-rate" type="range" min="0.5" max="2" step="0.05"><output id="narration-rate-value" for="narration-rate"></output><label id="narration-volume-label" for="narration-volume"></label><input id="narration-volume" type="range" min="0" max="100" step="5"><output id="narration-volume-value" for="narration-volume"></output><div class="row"><button type="button" id="narration-all"></button><button type="button" id="narration-none" class="sec"></button><button type="button" id="narration-test" class="sec"></button><button type="button" id="narration-save"></button></div><p id="narration-note"></p><p id="narration-notice" role="status" aria-live="polite"></p></section></div></section></details>
   <section id="rules-panel" hidden aria-labelledby="rules-h">
     <h2 id="rules-h" tabindex="-1" data-k="rtitle"></h2>
     <div data-rules-body></div>
@@ -157,15 +167,15 @@
   <section id="welcome" aria-labelledby="h-welcome">
     <h1 id="h-welcome" tabindex="-1" data-k="title"></h1>
     <p data-k="welcome"></p>
-    <div class="row"><button type="button" id="b-open-tbl" data-k="tbl"></button></div><p id="resume-live" role="status" aria-live="polite"></p>
+    <div class="row"><button type="button" id="b-open-tbl" data-k="tbl"></button></div><p id="resume-live" aria-live="off"></p>
   </section>
 
   <section id="game" hidden aria-labelledby="h-game">
     <h2 id="h-game" tabindex="-1" data-k="title"></h2>
     <div class="info"><span id="i-mode"></span><span id="i-disc"></span></div>
-    <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div><div id="witch-payment-live" role="alert" aria-atomic="true" style="padding:8px;overflow-wrap:anywhere;color:#fff"></div>
-    <div id="connection-live" role="status" aria-live="polite" aria-atomic="true"></div><p id="timer" class="status" role="timer" aria-live="off" hidden></p>
-    <div id="online-summary" hidden></div><div id="game-layout"><div id="game-main">
+    <div id="status" class="status" aria-live="off" aria-atomic="true"></div><div id="witch-payment-live" aria-live="off" aria-atomic="true" style="padding:8px;overflow-wrap:anywhere;color:#fff"></div>
+    <div id="connection-live" aria-live="off" aria-atomic="true"></div><p id="timer" class="status" role="timer" aria-live="off" hidden></p>
+    <details id="narration-history"><summary id="narration-history-title"></summary><p id="narration-empty"></p><ol id="narration-log" aria-live="off" style="max-height:16em;overflow:auto"></ol></details><div id="online-summary" hidden></div><div id="game-layout"><div id="game-main">
     <div id="reveal" hidden><span class="card witch" id="rv-card" aria-hidden="true"></span><b id="rv-t"></b></div>
     <div id="table-board"><div id="g-ps" class="opps" role="group" data-aria="cntAria"></div><div class="felt">
       <h2 id="tgt-h"></h2>
@@ -181,11 +191,12 @@
 
     <div id="end" class="row" hidden>
       <button type="button" id="b-again" data-k="again"></button>
-      <button type="button" id="b-retry-settle" hidden></button><button type="button" id="b-menu" class="sec" data-k="tbl"></button>
+      <button type="button" id="b-retry-reward" class="sec" hidden></button><button type="button" id="b-retry-settle" hidden></button><button type="button" id="b-menu" class="sec" data-k="tbl"></button>
     </div>
     </div><aside id="room-side" hidden><h2 id="room-roster-title"></h2><ul id="room-roster" class="room-roster"></ul></aside></div>
   </section>
 </main>
+<div id="narration-live" aria-live="polite" aria-atomic="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 
 <section id="chat-panel" class="sheet" hidden aria-labelledby="chat-h">
   <h2 id="chat-h" data-k="chatT"></h2>
@@ -252,19 +263,21 @@
           <button type="button" id="b-fill" class="sec" data-k="botFill"></button>
           <button type="button" id="b-startroom" data-k="startRoom"></button>
         </div>
-        <div class="row room-actions"><button type="button" id="b-cancel-ready" hidden></button><button type="button" id="b-retry-room" hidden></button></div><p id="room-msg" class="status" role="status" aria-live="polite"></p>
+        <div class="row room-actions"><button type="button" id="b-cancel-ready" hidden></button><button type="button" id="b-retry-room" hidden></button></div><p id="room-msg" class="status" aria-live="off"></p>
         <div class="row"><button type="button" id="b-leave" class="dng" data-k="leave"></button></div>
       </div>
     </div>
-    <p id="tb-msg" class="status" aria-live="polite"></p>
+    <p id="tb-msg" class="status" aria-live="off"></p>
 
   </div>
 </div>
 
-<script type="module" src="../club-core.js?v=019G"></script>
+<script type="module" src="../club-core.js?v=019I"></script>
 <script src="./witch-live.js?v=017B"></script>
 <script type="module">
 
+import {CATEGORIES,words as narrationWords,preferences as narrationPreferences,formatNote,publicEvent,privateEvents,selectedText} from '../witch-spark/voice-events.mjs?v=019I';
+import {soloResult,anyRewardChance,makeSoloQueue} from '../witch-spark/solo-results.mjs?v=019I';
 import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 const CC = window.ClubCore, $ = id => document.getElementById(id);
 const LANGS = ['uk', 'en', 'ru', 'de'];
@@ -387,7 +400,7 @@ X.uk.rulesArr = [
   `Перетасування. Кнопка «Перетасувати (1 💎)» над рукою за 1 алмаз випадково перемішує ваші карти (у грі з ботами й в онлайні, якщо в руці щонайменше 2 карти). Боти забувають відомі позиції карт в перетасованій руці; в онлайні новий порядок синхронізується.`,
   `Рівні й алмази. На Легкому рівні боти тягнуть навмання, на Середньому використовують коротку власну пам’ять, на Важкому — довшу пам’ять та пошук пар серед відомих карт. Проти ботів за перемогу нараховуються алмази за відсотковими шансами, як у «Дураку» (Легкий — базові, Важкий — підвищені, плюс бонус за кожну 5-ту перемогу поспіль); гості без нагород.`,
   `Онлайн-кімнати. «Стіл» → «Онлайн-кімната»: створіть кімнату (колода, 2 або 6 місць, рівень) і поділіться кодом чи посиланням або оберіть відкриту кімнату зі списку. Хост може додати ботів. На Легкому рівні ставка від 0 алмазів, на Середньому — від 5, на Важкому — від 10. Ставки списуються на старті, а банк ділиться порівну між усіма, хто не залишився Відьмою; якщо переможців-людей немає, ставки повертаються. Поки гравець на зв'язку, часу на хід немає; таймер 60 секунд вмикається лише після виходу чи втрати зв'язку, далі слот веде бот.`,
-  `Диктор, лічильники та звуки. Диктор називає витягнуті карти словами, скинуті пари, перетасування й регулярно кількість карт на руках; символи мастей і смайли не озвучуються. Лічильники карт видно біля кожного гравця. Звукові ефекти синтезуються й вимикаються в налаштуваннях сайту; коли хтось витягує Відьму, лунає її сміх.`,
+  `Диктор, лічильники та звуки. У налаштуваннях диктора оберіть потрібні події. Назви витягнутих карт і номінали пар доступні лише власнику; чужі ходи описуються без назв карт. Лічильники карт видно біля кожного гравця. Звукові ефекти синтезуються й вимикаються в налаштуваннях сайту; сміх Відьми лунає лише для того, хто її витягнув.`,
   `Фрази й чат. Панель із 11 швидких фраз показує бабл і озвучує репліку з емоційною інтонацією; боти відповідають за контекстом. В онлайн-кімнаті є текстовий чат із лічильником непрочитаних, вхідні повідомлення озвучуються. Кнопка «Статистика» показує партії, перемоги, поразки у ролі Відьми, серії та алмази.`,
   `Клавіші. H — правила, R — повторити, T — озвучити рахунок карт. ←/→ по колу, ↑/↓ між зонами: дії, колода сусіда, ваша рука.`
 ];
@@ -400,7 +413,7 @@ X.en.rulesArr = [
   `Shuffling. The “Shuffle (1 💎)” button above your hand costs 1 diamond and randomly reorders your cards (against bots and online, with at least 2 cards in hand). Bots forget remembered positions in a shuffled hand; online the new order is synchronized.`,
   `Levels and diamonds. On Easy bots draw at random, on Medium they use short personal memory, on Hard longer memory and known matching cards. Against bots a win earns diamonds with the same percentage chances as in Durak (Easy is basic, Hard is increased, plus a bonus for every 5th win in a row); guests play without rewards.`,
   `Online rooms. “Table” → “Online room”: create a room (deck, 2 or 6 seats, level) and share the code or link, or pick an open room from the list. The host may add bots. On Easy the bet starts at 0 diamonds, on Medium at 5, on Hard at 10. Bets are charged at the start and the pot is split equally between everyone who is not left as the Witch; if there are no human winners the bets are returned. While a player is connected there is no time limit; a 60-second timer starts only after leaving or losing connection, then a bot takes the seat.`,
-  `Narrator, counters and sounds. The narrator names drawn cards in words, discarded pairs, shuffles and regularly the number of cards in hands; suit symbols and emoticons are never read out. Card counters are shown next to every player. Sound effects are synthesized and follow the site's sound setting; when someone draws the Witch, her cackle is heard.`,
+  `Narrator, counters and sounds. Choose narration events in Settings. Only your own drawn cards and pair ranks are named; other moves never reveal card identities. Card counters are shown next to every player. Sound effects are synthesized and follow the site's sound setting; the Witch cackles only for the player who draws her.`,
   `Phrases and chat. The panel of 11 quick phrases shows a bubble and speaks the line with an emotional intonation; bots answer in context. An online room has a text chat with an unread counter, and incoming messages are read out. The Statistics button shows games, wins, losses as the Witch, streaks and diamonds.`,
   `Keys. H — rules, R — repeat, T — read out the card count. ←/→ in a loop, ↑/↓ between zones: actions, the neighbour's cards, your hand.`
 ];
@@ -413,7 +426,7 @@ X.ru.rulesArr = [
   `Перетасовка. Кнопка «Перетасовать (1 💎)» над рукой за 1 алмаз случайно перемешивает ваши карты (против ботов и онлайн, если в руке не менее 2 карт). Боты забывают известные позиции карт в перетасованной руке; онлайн новый порядок синхронизируется.`,
   `Уровни и алмазы. На Лёгком уровне боты тянут наугад, на Среднем используют краткую собственную память, на Тяжёлом — более долгую память и поиск известных пар. Против ботов за победу начисляются алмазы с теми же процентными шансами, что и в «Дураке» (Лёгкий — базовые, Тяжёлый — повышенные, плюс бонус за каждую 5-ю победу подряд); гости без наград.`,
   `Онлайн-комнаты. «Стол» → «Онлайн-комната»: создайте комнату (колода, 2 или 6 мест, уровень) и поделитесь кодом или ссылкой либо выберите открытую комнату из списка. Хост может добавить ботов. На Лёгком уровне ставка от 0 алмазов, на Среднем от 5, на Тяжёлом от 10. Ставки списываются на старте, а банк делится поровну между всеми, кто не остался Ведьмой; если игроков-победителей нет, ставки возвращаются. Пока игрок на связи, времени на ход нет; таймер 60 секунд включается только после выхода или потери связи, затем место ведёт бот.`,
-  `Диктор, счётчики и звуки. Диктор называет вытянутые карты словами, сброшенные пары, перетасовки и регулярно количество карт на руках; символы мастей и смайлы не озвучиваются. Счётчики карт видны рядом с каждым игроком. Звуковые эффекты синтезируются и отключаются в настройках сайта; когда кто-то вытягивает Ведьму, звучит её смех.`,
+  `Диктор, счётчики и звуки. Выберите события в настройках диктора. Названия вытянутых карт и номиналы пар доступны только владельцу; чужие ходы описываются без названий карт. Счётчики карт видны рядом с каждым игроком. Звуковые эффекты синтезируются и отключаются в настройках сайта; смех Ведьмы слышен только тому, кто её вытянул.`,
   `Фразы и чат. Панель из 11 быстрых фраз показывает бабл и озвучивает реплику с эмоциональной интонацией; боты отвечают по контексту. В онлайн-комнате есть текстовый чат со счётчиком непрочитанных, входящие сообщения озвучиваются. Кнопка «Статистика» показывает партии, победы, поражения в роли Ведьмы, серии и алмазы.`,
   `Клавиши. H — правила, R — повторить, T — озвучить счёт карт. ←/→ по кругу, ↑/↓ между зонами: действия, карты соседа, ваша рука.`
 ];
@@ -426,7 +439,7 @@ X.de.rulesArr = [
   `Mischen. Die Taste «Mischen (1 💎)» über Ihrer Hand kostet 1 Diamanten und ordnet Ihre Karten zufällig neu (gegen Bots und online, bei mindestens 2 Karten). Bots vergessen bekannte Kartenpositionen in einer gemischten Hand; online wird die neue Reihenfolge synchronisiert.`,
   `Stufen und Diamanten. Bei Leicht ziehen die Bots zufällig, bei Mittel nutzen sie ein kurzes persönliches Gedächtnis, bei Schwer ein längeres Gedächtnis und bekannte passende Karten. Gegen Bots bringt ein Sieg Diamanten mit denselben prozentualen Chancen wie bei Durak (Leicht ist die Basis, Schwer erhöht, plus Bonus für jeden 5. Sieg in Folge); Gäste spielen ohne Belohnung.`,
   `Online-Räume. «Tisch» → «Online-Raum»: Erstellen Sie einen Raum (Spiel, 2 oder 6 Plätze, Stufe) und teilen Sie Code oder Link, oder wählen Sie einen offenen Raum aus der Liste. Der Host kann Bots hinzufügen. Bei Leicht beginnt der Einsatz bei 0 Diamanten, bei Mittel bei 5, bei Schwer bei 10. Die Einsätze werden zu Beginn abgebucht, und der Pott wird gleichmäßig unter allen aufgeteilt, die nicht als Hexe übrig bleiben; gibt es keine menschlichen Sieger, werden die Einsätze zurückgegeben. Solange ein Spieler verbunden ist, gibt es kein Zeitlimit; ein 60-Sekunden-Timer startet erst nach dem Verlassen oder Verbindungsverlust, dann übernimmt ein Bot.`,
-  `Sprecher, Zähler und Töne. Der Sprecher nennt gezogene Karten in Worten, abgelegte Paare, das Mischen und regelmäßig die Kartenzahl auf den Händen; Farbsymbole und Emoticons werden nie vorgelesen. Kartenzähler stehen bei jedem Spieler. Soundeffekte werden synthetisiert und folgen der Toneinstellung der Seite; wenn jemand die Hexe zieht, ertönt ihr Kichern.`,
+  `Sprecher, Zähler und Töne. Wählen Sie Ansagen in den Einstellungen. Nur eigene gezogene Karten und Paarwerte werden genannt; fremde Züge verraten keine Karten. Kartenzähler stehen bei jedem Spieler. Soundeffekte werden synthetisiert und folgen der Toneinstellung der Seite; nur der Spieler, der die Hexe zieht, hört ihr Kichern.`,
   `Sätze und Chat. Die Leiste mit 11 schnellen Sätzen zeigt eine Sprechblase und spricht die Zeile mit emotionaler Betonung; Bots antworten passend. Ein Online-Raum hat einen Textchat mit Zähler für Ungelesenes, eingehende Nachrichten werden vorgelesen. Die Taste «Statistik» zeigt Partien, Siege, Niederlagen als Hexe, Serien und Diamanten.`,
   `Tasten. H — Regeln, R — Wiederholen, T — Kartenzahl vorlesen. ←/→ im Kreis, ↑/↓ zwischen den Bereichen: Aktionen, Karten des Nachbarn, Ihre Hand.`
 ];
@@ -446,7 +459,48 @@ const RN = {
 const SN = { uk: { h: 'чирви', d: 'бубни', c: 'трефи', s: 'піки' }, en: { h: 'hearts', d: 'diamonds', c: 'clubs', s: 'spades' }, ru: { h: 'червей', d: 'бубен', c: 'треф', s: 'пик' }, de: { h: 'Herz', d: 'Karo', c: 'Kreuz', s: 'Pik' } };
 const fc = c => { const l = CC.getLang(), r = RN[l][c.v], s = SN[l][c.suit]; return l === 'en' ? `${r} of ${s}` : (l === 'de' ? `${s} ${r}` : `${r} ${s}`); };
 const clean = t => String(t).replace(/[\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0F\u200D]/gu, ' ').replace(/\s{2,}/g, ' ').trim();
-const say = (t, q) => CC.say(clean(t), q);
+// Per-device, per-account preferences; chat audio remains a separate control.
+let narrationOwner=CC.user?.uid||'guest', narrationPref=loadNarration(narrationOwner), narratorDraft=null, historyMatch=null, historyRows=[], narratorTimer=null, readerPending=[];
+function loadNarration(uid){try{return narrationPreferences(JSON.parse(localStorage.getItem('witch.narration.019I.'+uid)||'{}'));}catch(e){return narrationPreferences();}}
+function syncNarrationOwner(){const uid=CC.user?.uid||'guest';if(uid===narrationOwner)return;narrationOwner=uid;narrationPref=loadNarration(uid);narratorDraft=null;$('narration-panel').hidden=true;$('narration-open').setAttribute('aria-expanded','false');resetNarrationHistory(null);CC.clearNarration();narrationUI();}
+function resetNarrationHistory(gid){historyMatch=gid;historyRows=[];$('narration-log').replaceChildren();$('narration-empty').hidden=false;clearTimeout(narratorTimer);readerPending=[];$('narration-live').textContent='';}
+function appendNarration(text){if(!text)return;historyRows.push(text);const li=document.createElement('li');li.textContent=text;$('narration-log').append(li);if(historyRows.length>150){historyRows.shift();$('narration-log').firstElementChild.remove();}$('narration-empty').hidden=false;$('narration-empty').hidden=historyRows.length>0;}
+function emitNarration(text,pref=narrationPref,test=false){
+ text=clean(text);if(!text)return;
+ const reader=pref.mode==='reader'||(pref.mode==='auto'&&!CC.canSpeak());
+ if(reader){const el=$('narration-live');el.lang=CC.getLang();clearTimeout(narratorTimer);readerPending.push(text);el.textContent='';narratorTimer=setTimeout(()=>{el.textContent=readerPending.join(' ');readerPending=[];},50);}
+ else if(CC.canSpeak())CC.say(text,true,false,{live:false,voiceURI:pref.voice,rate:pref.rate,volume:pref.volume,replace:test,strictLang:true});
+ else if(test)$('narration-notice').textContent=narrationWords(CC.getLang())[30];
+}
+function narrateEvents(events,gid){
+ if(historyMatch!==gid){CC.clearNarration();resetNarrationHistory(gid);}
+ events.forEach(e=>appendNarration(e.text));
+ const sp=selectedText(events,narrationPref);if(sp){CC.lastPhrase=clean(sp);emitNarration(sp);}
+}
+function say(t,q,category='system'){if(!t)return;const text=String(t);if(G&&historyMatch===G.gid){appendNarration(text);if(category==='error')$('witch-payment-live').textContent=text;}if(narrationPref.cats[category]){CC.lastPhrase=clean(text);emitNarration(text);}}
+function localizedNote(n,viewer){return formatNote(n,{viewer,lang:CC.getLang(),t:m,name:i=>G.p[i]?.name||String(i+1),cardName:id=>CARD[id]?fc(CARD[id]):'',rankName:r=>RN[CC.getLang()][r]||String(r),countName:cn});}
+function availableVoices(){try{return window.speechSynthesis?.getVoices().filter(v=>v.lang.toLowerCase().startsWith(CC.getLang()))||[];}catch(e){return [];}}
+function fillNarrationVoices(){const w=narrationWords(CC.getLang()),el=$('narration-voice'),d=narratorDraft||narrationPref;el.replaceChildren(new Option(w[21],''),...availableVoices().map(v=>new Option(v.name,v.voiceURI)));if(d.voice&&!Array.from(el.options).some(o=>o.value===d.voice))el.append(new Option(d.voice,d.voice));el.value=d.voice;}
+function narrationUI(){
+ const w=narrationWords(CC.getLang()),d=narratorDraft||narrationPref;
+ const labels={'narration-open':0,'narration-title':0,'narration-legend':1,'narration-mode-label':17,'narration-voice-label':20,'narration-rate-label':22,'narration-volume-label':23,'narration-all':24,'narration-none':25,'narration-test':26,'narration-save':27,'narration-history-title':28,'narration-empty':29,'narration-note':33};
+ for(const [id,i] of Object.entries(labels))$(id).textContent=w[i];
+ const box=$('narration-choices');box.replaceChildren(...CATEGORIES.map((k,i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.id='narration-'+k;input.checked=d.cats[k];input.onchange=()=>{if(narratorDraft)narratorDraft.cats[k]=input.checked;};label.style.cssText='display:flex;align-items:center;gap:.65em;padding:.5em 0';label.append(input,document.createTextNode(w[i+2]));return label;}));
+ const mode=$('narration-mode');mode.replaceChildren(new Option({uk:'Автоматично',en:'Automatic',ru:'Автоматически',de:'Automatisch'}[CC.getLang()],'auto'),new Option(w[18],'speech'),new Option(w[19],'reader'));mode.value=d.mode;
+ fillNarrationVoices();$('narration-rate').value=d.rate;$('narration-volume').value=d.volume;$('narration-rate-value').textContent=d.rate.toFixed(2)+'×';$('narration-volume-value').textContent=d.volume+'%';$('narration-empty').hidden=historyRows.length>0;
+}
+$('narration-open').onclick=()=>{const panel=$('narration-panel');if(!panel.hidden){panel.hidden=true;narratorDraft=null;$('narration-open').setAttribute('aria-expanded','false');return;}narratorDraft=narrationPreferences(narrationPref);panel.hidden=false;$('narration-open').setAttribute('aria-expanded','true');$('narration-notice').textContent='';narrationUI();$('narration-title').focus();};
+$('narration-mode').onchange=e=>{if(narratorDraft)narratorDraft.mode=e.target.value;};
+$('narration-voice').onchange=e=>{if(narratorDraft)narratorDraft.voice=e.target.value;};
+$('narration-rate').oninput=e=>{if(narratorDraft)narratorDraft.rate=+e.target.value;$('narration-rate-value').textContent=(+e.target.value).toFixed(2)+'×';};
+$('narration-volume').oninput=e=>{if(narratorDraft)narratorDraft.volume=+e.target.value;$('narration-volume-value').textContent=e.target.value+'%';};
+function toggleNarration(all){if(!narratorDraft)return;CATEGORIES.forEach(k=>{narratorDraft.cats[k]=all;$('narration-'+k).checked=all;});}
+$('narration-all').onclick=()=>toggleNarration(true);
+$('narration-none').onclick=()=>toggleNarration(false);
+$('narration-test').onclick=()=>{if(!narratorDraft)return;CC.clearNarration();$('narration-notice').textContent='';emitNarration(narrationWords(CC.getLang())[32],narratorDraft,true);};
+$('narration-save').onclick=()=>{if(!narratorDraft)return;narrationPref=narrationPreferences(narratorDraft);try{localStorage.setItem('witch.narration.019I.'+narrationOwner,JSON.stringify(narrationPref));}catch(e){$('narration-notice').textContent=({uk:'Не вдалося зберегти налаштування.',en:'Settings could not be saved.',ru:'Не удалось сохранить настройки.',de:'Einstellungen konnten nicht gespeichert werden.'})[CC.getLang()];return;}CC.clearNarration();clearTimeout(narratorTimer);readerPending=[];$('narration-live').textContent='';narratorDraft=null;$('narration-panel').hidden=true;$('narration-open').setAttribute('aria-expanded','false');$('narration-open').focus();};
+window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{if(narratorDraft)fillNarrationVoices();});
+
 function announceConnection(text) {
   const el = $('connection-live');
   if (el && el.textContent !== text) el.textContent = text;
@@ -541,7 +595,7 @@ const alive = () => G.p.filter(p => !p.out);
 const nextActive = from => { for (let k = 1; k <= G.n; k++) { const i = (from + k) % G.n; if (!G.p[i].out) return i; } return from; };
 const isYou = id => !ROOM && id === ME;
 const nameTo = id => isYou(id) ? m('youTo') : G.p[id].name;
-const N = (notes, k, t) => notes.push({ k, t });
+const N = (notes, k, t, e) => notes.push({ k, t, e });
 const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 function cn(n) {
   const l = CC.getLang(), a = Math.abs(n) % 100, b = a % 10;
@@ -570,19 +624,8 @@ function trackKnow(ev) {
   if (!ev || !G.ai) return;
   const A=G.ai;
   if(ev.t==='draw') A.turn++;
-  // The game announces Witch transfers to everyone. The new card is appended
-  // at the end of the hand, so its position can be inferred from the public count.
-  // This is public information, not another bot's private memory.
-  if(ev.t==='draw'&&ev.announcedWitch)A.announced={seat:ev.to,index:ev.appendIndex,turn:A.turn};
-  else if(A.announced){
-    const W=A.announced;
-    if(ev.t==='shuffle'&&W.seat===ev.seat)A.announced=null;
-    else if((ev.t==='draw'&&W.seat===ev.from)||(ev.t==='pair'&&W.seat===ev.seat)){
-      // Only the last position can be tracked without knowing removed slots.
-      if(W.index===ev.previousCount-1)W.index=ev.newCount-1;
-      else A.announced=null;
-    }
-  }
+  // A draw is private; discard obsolete public Witch memory from older versions.
+  A.announced=null;
   for(let observer=0;observer<G.n;observer++){
     const mem=A.memory[observer];
     if(ev.t==='shuffle'||ev.t==='pair'){
@@ -623,30 +666,30 @@ function chooseBotIndex({level,count,ownRanks,observations,turn},rng=Math.random
 }
 function removeOut(seat, notes) {
   const p = G.p[seat];
-  if (!p.out && !p.hand.length) { p.out = true; G.fin.push(seat); N(notes, 'out', isYou(seat) ? m('outMe') : m('outM', p.name)); return true; }
+  if (!p.out && !p.hand.length) { p.out = true; G.fin.push(seat); N(notes, 'out', isYou(seat) ? m('outMe') : m('outM', p.name),{type:'out',actor:seat,place:G.fin.length,total:G.n}); return true; }
   return false;
 }
 function discardPair(seat, i, j, notes) {
   const p = G.p[seat], a = p.hand[i], lo = Math.min(i, j), hi = Math.max(i, j);
   p.hand.splice(hi, 1); p.hand.splice(lo, 1); G.disc++;
-  N(notes, 'pair', isYou(seat) ? m('pairMe', RN[CC.getLang()][a.v]) : m('pair', p.name, RN[CC.getLang()][a.v]));
+  N(notes, 'pair', '',{type:'pair',actor:seat,count:1,rank:a.v});
   trackKnow({t:"pair",seat,previousCount:p.hand.length+2,newCount:p.hand.length});
 }
 function autoPairs(seat, notes, quiet) {
-  const p = G.p[seat]; let f, cnt = 0, last = null;
+  const p = G.p[seat]; if(!p.bot&&!p.sub)quiet=false; let f, cnt = 0, last = null;
   while ((f = findPair(p.hand))) { last = p.hand[f[0]]; if (quiet) { const lo = Math.min(...f), hi = Math.max(...f); p.hand.splice(hi, 1); p.hand.splice(lo, 1); G.disc++; trackKnow({t:"pair",seat,previousCount:p.hand.length+2,newCount:p.hand.length}); } else discardPair(seat, f[0], f[1], notes); cnt++; }
-  if (quiet && cnt) N(notes, 'pair', isYou(seat) ? m('pairsNMe', cnt) : m('pairsN', p.name, cnt));
+  if (quiet && cnt) N(notes, 'pair', '',{type:'pair',actor:seat,count:cnt});
   return cnt;
 }
 function setTurn(seat, notes) {
   G.turn = seat; G.tgt = nextActive(seat); G.sub = 'draw';
-  N(notes, 'turn', isYou(seat) ? m('turnMe', G.p[G.tgt].name) : m('turn', G.p[seat].name, nameTo(G.tgt)));
+  N(notes, 'turn', '',{type:'turn',actor:seat,target:G.tgt});
 }
 function pairsDone(notes) {
   if (G.stage !== 'pairs' || alive().some(p => findPair(p.hand))) return;
-  G.stage = 'play'; N(notes, 'res', m('startPlay'));
+  G.stage = 'play'; N(notes, 'res', '',{type:'system',key:'startPlay'});
   if (alive().length <= 1) return endGame(notes);
-  N(notes, 'score', scoreLine());
+  N(notes, 'score', '',{type:'counts',counts:alive().map(p=>[p.id,p.hand.length])});
   const first=G.starter??0;setTurn(G.p[first].out ? nextActive(first) : first, notes);
 }
 function startPairs(notes) {
@@ -657,20 +700,19 @@ function startPairs(notes) {
 function endTurn(notes) {
   removeOut(G.turn, notes);
   if (alive().length <= 1) return endGame(notes);
-  N(notes, 'score', scoreLine());
+  N(notes, 'score', '',{type:'counts',counts:alive().map(p=>[p.id,p.hand.length])});
   setTurn(nextActive(G.turn), notes);
 }
 function actDraw(seat, i) {
   if (!G || G.over || G.stage !== 'play' || seat !== G.turn || G.sub !== 'draw') return false;
   const t = G.tgt, th = G.p[t].hand; if (!(i >= 0 && i < th.length)) return false;
   const notes = [], p = G.p[seat], c = th.splice(i, 1)[0]; p.hand.push(c);
-  N(notes, 'draw', isYou(seat) ? m('drawMe', fc(c)) : m('drawOt', p.name, nameTo(t)));
-  if (isWitch(c)) N(notes, 'witch', isYou(seat) ? m('witchMe') : m('witch', p.name));
-  trackKnow({ t: 'draw', from: t, to: seat, index:i, appendIndex:p.hand.length-1, previousCount:th.length+1,newCount:th.length,announcedWitch:isWitch(c), card: c }); reactDraw(seat, t, c);
+  N(notes, 'draw', '',{type:'draw',actor:seat,target:t,card:c.id});
+  trackKnow({ t: 'draw', from: t, to: seat, index:i, appendIndex:p.hand.length-1, previousCount:th.length+1,newCount:th.length,announcedWitch:false, card: c }); reactDraw(seat, t, c);
   removeOut(t, notes); G.sub = 'disc';
   if (botCtl(p) || p.auto) { autoPairs(seat, notes, false); endTurn(notes); }
   else if (!findPair(p.hand)) endTurn(notes);
-  else N(notes, 'res', m('pickFirst'));
+  else N(notes, 'res', '',{type:'system',key:'pickFirst',actor:seat});
   G.last = { seat, card: c.id, witch: isWitch(c) ? 1 : 0 };
   step(notes); return true;
 }
@@ -685,7 +727,7 @@ function actPair(seat, i, j) {
 function actShuffle(seat) {
   if (!G || G.over) return false; const p = G.p[seat]; if (p.out || p.hand.length < 2) return false;
   shuf(p.hand); trackKnow({ t: 'shuffle', seat }); reactShuf(seat);
-  const notes = []; N(notes, 'shuf', isYou(seat) ? m('shufMe') : m('shuf', p.name));
+  const notes = []; N(notes, 'shuf', '',{type:'shuffle',actor:seat});
   step(notes); return true;
 }
 function actAuto(seat) {
@@ -698,12 +740,6 @@ function actAuto(seat) {
 // Decision receives only own ranks, target card count and personal memory.
 function botPick() {
   const observations=[...(G.ai?.memory[G.turn]?.[G.tgt]||[])];
-  const W=G.ai?.announced;
-  if(G.lv!==1&&W?.seat===G.tgt){
-    const i=observations.findIndex(x=>x.index===W.index);
-    const known={index:W.index,witch:true,turn:W.turn};
-    if(i<0)observations.push(known);else observations[i]=known;
-  }
   return chooseBotIndex({level:G.lv,count:G.p[G.tgt].hand.length,
     ownRanks:G.p[G.turn].hand.filter(c=>!isWitch(c)).map(c=>c.v),
     observations,turn:G.ai?.turn||0});
@@ -715,7 +751,7 @@ function botMove() {
 function endGame(notes) {
   G.over = true; stopTimer(false);
   const w = alive()[0]; G.witch = w ? w.id : -1;
-  N(notes, 'end', ROOM ? m('endR', w ? w.name : '') : (G.witch === ME ? m('endLose') : m('endWin', w ? w.name : '')));
+  N(notes, 'end', '',{type:'result',loser:G.witch,finish:G.fin.slice(),total:G.n});
 }
 const myRes = () => G.witch === ME ? 'lose' : 'win';
 // @@CORE_END
@@ -723,6 +759,15 @@ const myRes = () => G.witch === ME ? 'lose' : 'win';
 // ---------- відображення та керування ----------
 document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
 let selA = null, selB = null, mineSnap = null, revT = null;
+let handSelectionKey = null;
+function refreshPairSelection(){
+ const hand=myHand(), allowed=canDisc();
+ for(const [i,b] of Array.from($('g-hand').children).entries()){
+  const selected=i===selA||i===selB; b.classList.toggle('sel',selected); b.setAttribute('aria-pressed',String(selected)); b.setAttribute('aria-disabled',String(!allowed));
+ }
+ const ok=!!(allowed&&selA!==null&&selB!==null&&canPair(hand[selA],hand[selB]));
+ $('b-pair').disabled=!ok; $('b-pair').setAttribute('aria-disabled',String(!ok));
+}
 const myHand = () => G.p[ME].hand;
 function fillZone(z, n, mk) {
   const kids = Array.from(z.children), idx = kids.indexOf(document.activeElement);
@@ -737,6 +782,8 @@ function render(msg) {
   if (!G) return;
   $('status').textContent = msg; $('i-mode').textContent = infoText(); $('i-disc').textContent = m('discN', G.disc);
   const hand = myHand();
+  const key=JSON.stringify([G.gid,ME,G.stage,G.turn,G.sub,hand.map(c=>c.id)]);
+  if(key!==handSelectionKey){selA=selB=null;handSelectionKey=key;}
   if (selA !== null && selA >= hand.length) selA = null; if (selB !== null && selB >= hand.length) selB = null; if (!canDisc()) { selA = null; selB = null; }
 
   // колода сусіда
@@ -749,16 +796,18 @@ function render(msg) {
   });
   // моя рука
   const h = $('g-hand'), keep = document.activeElement && document.activeElement.parentNode === h ? Array.prototype.indexOf.call(h.children, document.activeElement) : -1;
-  h.innerHTML = '';
-  hand.forEach((c, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'hbtn' + (i === selA || i === selB ? ' sel' : '') + (isWitch(c) ? ' witch' : ''); b.innerHTML = cardHtml(c);
-    b.setAttribute('aria-label', fc(c)); b.setAttribute('aria-pressed', String(i === selA || i === selB));
-    if (!canDisc()) b.setAttribute('aria-disabled', 'true');
-    b.tabIndex = i === Math.min(Math.max(keep, 0), hand.length - 1) ? 0 : -1; b.onclick = () => tapCard(i); h.appendChild(b);
-  });
-  if (keep >= 0 && h.children.length) h.children[Math.min(keep, h.children.length - 1)].focus();
-  const ok = selA !== null && selB !== null && canPair(hand[selA], hand[selB]);
-  $('b-pair').disabled = !ok; $('b-pair').setAttribute('aria-disabled', String(!ok));
+  const ids=JSON.stringify(hand.map(c=>c.id));
+  if(h.dataset.cards!==ids || h.children.length!==hand.length){
+    h.innerHTML=''; h.dataset.cards=ids;
+    hand.forEach((c,i)=>{
+      const b=document.createElement('button'); b.type='button'; b.className='hbtn'+(isWitch(c)?' witch':''); b.innerHTML=cardHtml(c);
+      b.tabIndex=i===Math.min(Math.max(keep,0),hand.length-1)?0:-1;
+      b.onclick=()=>tapCard(i); h.appendChild(b);
+    });
+    if(keep>=0&&h.children.length)h.children[Math.min(keep,h.children.length-1)].focus();
+  }
+  hand.forEach((c,i)=>h.children[i].setAttribute('aria-label',fc(c)));
+  refreshPairSelection();
   $('b-autod').disabled = !witchLocalTest() || G.over || G.p[ME].out || G.p[ME].auto; $('b-autod').textContent = G.p[ME].auto ? m('autoDOn') : m('autoD'); $('b-autod').setAttribute('aria-pressed', String(!!G.p[ME].auto));
   $('b-shuf').textContent = m('shufB'); $('b-shuf').disabled = !witchLocalTest() || hand.length < 2 || G.over;
   renderBoard();
@@ -791,56 +840,53 @@ function renderBoard() {
   });
 }
 // В онлайні публічні повідомлення не називають карту; власну витягнуту карту озвучуємо за зміною руки.
-function mineDiff() {
-  if (!ROOM || !G) { mineSnap = null; return; }
-  const ids = myHand().map(c => c.id);
-  if (mineSnap && mineSnap.gid === G.gid && G.stage === 'play') { ids.filter(id => !mineSnap.ids.includes(id)).forEach(id => say(m('drawMe', fc(CARD[id])), true)); }
-  mineSnap = { gid: G.gid, ids };
-}
+function mineDiff() { mineSnap=null; }
 function getTableSummary() { return G ? scoreLine()+' '+G.p.map(p=>p.name+' — '+participantRank({...p,uid:RS.seats?.[p.id]?.uid||p.uid},G.lv)).join('. ') : m('welcome'); }
 function getRulesText() { return X[CC.getLang()].rulesArr.join('\n'); }
 CC.registerGameShortcuts({ getRulesText, getTableSummary, rulesPanelId: 'rules-panel', repeatBtnId: 'btn-repeat', rulesBtnId: 'btn-rules', tableBtnId: 'btn-table', closeRulesBtnId: 'btn-close-rules' });
 
 function showReveal() {
   if (!G.last || !G.last.witch) return;
-  const seat = G.last.seat, you = seat === ME && !ROOM;
+  const seat = G.last.seat, you = seat === ME; if(!you)return;
   $('rv-card').innerHTML = cardHtml(CARD['s12']); $('rv-t').textContent = you ? m('rvMe') : m('rv', G.p[seat].name); $('reveal').hidden = false;
   clearTimeout(revT); revT = setTimeout(() => { $('reveal').hidden = true; }, 3800);
 }
 function playNotes(notes) {
   const ks = new Set(notes.map(n => n.k));
   if (ks.has('draw')) sfx('draw');
-  if (ks.has('witch')) { setTimeout(() => sfx('witch'), 250); showReveal(); }
+  if (notes.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12')) { setTimeout(() => sfx('witch'), 250); showReveal(); }
   else if (ks.has('pair')) setTimeout(() => sfx('pair'), 250);
   if (ks.has('shuf')) sfx('shuf');
   if (ks.has('turn')) window.witchPlayEvent?.('turn-start');
   if (ks.has('out')) window.witchPlayEvent?.('player-finished');
 }
 function step(notes, isStart) {
-  const vis = notes.map(n => n.t).join(' '); render(vis);
-  const sp = vis; if (sp) say(sp, true);
+  const events=notes.map(n=>localizedNote(n,ME)),vis=events.map(n=>n.text).filter(Boolean).join(' '); render(vis||$('status').textContent);
+  narrateEvents(events,G.gid);
   if(isStart) window.witchPlayEvent?.('match-start');
-  playNotes(notes); if(!ROOM)saveBotCheckpoint(vis);pub(vis, !!isStart, notes); if (G.over) onOver(); botTimer();
+  playNotes(notes); if(!ROOM)saveBotCheckpoint(vis);pub(notes.map(n=>localizedNote({...n,e:publicEvent(n.e)},null).text).join(' '), !!isStart, notes); if (G.over) onOver(); botTimer();
 }
 function start(matchId) {
   clearTimeout(botT); stopTimer(false);
   const c = ROOM ? { deck: RS.meta.deck, k: RS.meta.k, lv: RS.meta.lv } : { deck: +$('o-deck').value, k: +$('o-pl').value, lv: +$('o-lv').value };
-  cur = c; mkDeck(c.deck); G = buildGame(c); if (!ROOM && typeof matchId === "string") G.gid = matchId; ME = 0;
+  cur = c; mkDeck(c.deck); G = buildGame(c);
+  if(!ROOM)soloOwner=CC.user?.uid||'guest'; if (!ROOM && typeof matchId === "string") G.gid = matchId; ME = 0;
   if (ROOM) G.gid=RS.roundId;
   if (ROOM) G.p.forEach((p, i) => { if (p.uid === UID) ME = i; });
   overDone = null; selA = null; selB = null; mineSnap = null; $('reveal').hidden = true;
   if (!ROOM && pendingAuto) { G.p[ME].auto = true; pendingAuto = false; }
-  $('welcome').hidden = true; $('game').hidden = false; $('end').hidden = true; closeTable();
-  const notes = []; N(notes, 'res', m('hi')); startPairs(notes);
-  CC.greet(m('title')); step(notes, true);
+  $('welcome').hidden = true; $('game').hidden = false; $('end').hidden = true; $('b-retry-reward').hidden=true; closeTable();
+  const notes = []; N(notes, 'res', '',{type:'greeting'}); startPairs(notes);
+  step(notes, true);
   const f = $('g-hand').querySelector('button'); if (f) f.focus();
 }
 let pendingAuto = false;
 function onOver() {
   if (overDone === G.gid) return; overDone = G.gid;
-  const res = myRes(); $('status').textContent += ' '+resumeWords()[8]+': '+(res==='lose'?G.n:G.fin.indexOf(ME)+1)+'/'+G.n+'.'; endSound(res); if (res === 'lose') setTimeout(() => sfx('witch'), 900); reactEnd(res);
-  $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST); ($('b-again').hidden ? $('b-menu') : $('b-again')).focus();
-  const completed=G;reward(res).then(t => { if (t&&G===completed) { $('status').textContent += ' ' + t; say(t, true); } });
+  const res = myRes(); endSound(res); if (res === 'lose') setTimeout(() => sfx('witch'), 900); reactEnd(res);
+  $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST);
+  if(!ROOM){$('b-again').disabled=false;$('b-again').setAttribute('aria-disabled','false');}else $('b-retry-reward').hidden=true; ($('b-again').hidden ? $('b-menu') : $('b-again')).focus();
+  const completed=G;completed.resultMessage=$('status').textContent;reward(res).then(t => { if (t&&G===completed) { $('status').textContent=completed.resultMessage+' '+t; say(t,true,t===rewardText()[0]?'error':'reward'); } });
   if (ROOM && HOST) updateAgain();
 }
 function botTimer() {
@@ -852,21 +898,22 @@ function botTimer() {
 // ---------- дії гравця ----------
 const postAct = o => R.set(rref('actions/' + UID + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)), o).catch(() => {});
 function tapCard(i) {
-  if (!G || G.over) return;
-  if (!canDisc()) { say(m(G.stage === 'play' ? 'nturn' : 'nopairs')); return; }
-  if (selA === null) { selA = i; selB = null; render($('status').textContent); say(m('pickTwo')); return; }
-  if (selA === i) { selA = null; selB = null; render($('status').textContent); return; }
-  const a = myHand()[selA], b = myHand()[i];
-  if (!canPair(a, b)) { say(m(isWitch(a) || isWitch(b) ? 'pairWitch' : 'pairBad')); selA = null; selB = null; render($('status').textContent); return; }
-  selB = i; render($('status').textContent); $('b-pair').focus();
+  if (!G || G.over || !Number.isInteger(i) || !myHand()[i]) return;
+  if (!canDisc()) { say(m(G.stage === 'play' ? 'nturn' : 'nopairs'),false,'error'); return; }
+  if (selA === i) { selA=selB=null; refreshPairSelection(); return; }
+  if (selB === i) { selB=null; refreshPairSelection(); return; }
+  if (selA === null) { selA=i; selB=null; refreshPairSelection(); say(m('pickTwo')); return; }
+  const a=myHand()[selA], b=myHand()[i];
+  if (!canPair(a,b)) { selA=i; selB=null; refreshPairSelection(); say(m(isWitch(a)||isWitch(b)?'pairWitch':'pairBad'),false,'error'); return; }
+  selB=i; refreshPairSelection(); $('b-pair').focus();
 }
 function doPair() {
-  if (selA === null || selB === null) { say(m('pickFirst')); return; }
-  const i = selA, j = selB; selA = null; selB = null;
-  if (ROOM && !HOST) postAct({ a: 'pair', i, j }); else actPair(ME, i, j);
+  if (!canDisc() || selA===null || selB===null || !canPair(myHand()[selA],myHand()[selB])) { say(m('pickFirst'),false,'error'); return; }
+  const i=selA,j=selB; selA=selB=null; refreshPairSelection();
+  if (ROOM && !HOST) postAct({a:'pair',i,j}); else actPair(ME,i,j);
 }
 function doDraw(i) {
-  if (!canDraw()) { say(m('nturn')); return; }
+  if (!canDraw()) { say(m('nturn'),false,'error'); return; }
   if (ROOM && !HOST) postAct({ a: 'draw', i }); else { actDraw(ME, i); window.witchAnimateOwnHand?.(); }
 }
 // WITCH-FIX-001: local payment diagnostics and single-flight guard.
@@ -877,7 +924,7 @@ const payText = {
  ru: ['Оплата не подтверждена.', 'Ошибка выполнения. Проверьте баланс.', 'Алмаз возвращён.', 'Не удалось вернуть алмаз.'],
  de: ['Zahlung nicht bestätigt.', 'Aktion fehlgeschlagen. Guthaben prüfen.', 'Diamant erstattet.', 'Erstattung fehlgeschlagen.']
 };
-function payNotice(t) { $('witch-payment-live').textContent = t; if (!$('table-modal').hidden) $('tb-msg').textContent = t; else $('status').textContent = t; say(t); }
+function payNotice(t) { $('witch-payment-live').textContent = t; if (!$('table-modal').hidden) $('tb-msg').textContent = t; else $('status').textContent = t; say(t,false,t===payMsg(2)?'reward':'error'); }
 const payMsg = i => (payText[CC.getLang()] || payText.en)[i];
 let pendingPurchase = null;
 let unusedReceipt = null;
@@ -963,7 +1010,15 @@ async function doAutoD() {
   finally { witchPayBusy = false; $('b-autod').disabled = !G || G.over || G.p[ME].auto; }
 }
 $('b-pair').onclick = doPair; $('b-shuf').onclick = doShuffle; $('b-autod').onclick = doAutoD;
-$('b-again').onclick = () => { if (ROOM) toLobby(); else openTable(); };
+$('b-again').onclick = () => {
+ if(ROOM){toLobby();return;}
+ if(!G?.over||witchPayBusy)return;
+ const old=G;
+ $('o-deck').value=String(old.deck);fillPl('o-deck','o-pl',false);$('o-pl').value=String(old.n);$('o-lv').value=String(old.lv);
+ // A repeat must not silently buy another auto-discard.
+ $('o-autod').checked=false;
+ startBots(true);
+};
 $('b-menu').onclick = () => openTable();
 $('b-retry-settle').onclick=()=>{roomRetry=false;settleOnline();};
 // ---------- навігація: ←/→ по колу, ↑/↓ між зонами ----------
@@ -979,27 +1034,80 @@ document.addEventListener('keydown', e => {
   else { const st = e.key === 'ArrowDown' ? 1 : 2; for (let k = 1; k <= 2; k++) { const z = zs[(zi + st * k) % 3], it = items(z); if (it.length) { go(z, Math.min(lastI[z.id] || 0, it.length - 1)); return; } } }
 });
 // ---------- нагороди ----------
-async function reward(res) {
-  const game=G,uid=CC.user?.uid,mode=ROOM?'online':'bots';
-  if(!ROOM&&!witchLocalTest()){addResult(mode,res,0,0);forgetSaved('bots',game.gid);return publicModeWords()[0];}
-  if(!uid){addResult(mode,res,0,0);if(!ROOM)forgetSaved('bots');return m('login');}
-  if(mode==='online'){
-    // The local room settlement records all participants' results atomically.
-    return '';
-  }
-  const place=game.witch===ME?game.n:game.fin.indexOf(ME)+1;
-  try{
-    const r=await CC.witchShopCall('witchBotReward',{matchId:game.gid,lv:game.lv,k:game.n,deck:game.deck,place});
-    if(CC.user?.uid!==uid)return '';
-    ST.bots=Object.assign(EMPTY(),r.stats);saveStats();
-    forgetSaved('bots',game.gid);
-    const x=r.receipt;
-    return (x.gems?m('rw',x.gems):m('rw0'))+(x.bonus?' '+m('sb',x.streak,x.bonus):'')+' '+({uk:'Коефіцієнт шансу',en:'Chance coefficient',de:'Chancenfaktor',ru:'Коэффициент шанса'})[CC.getLang()]+': ×'+x.coefficient+'.';
-  }catch(e){
-    // Keep completed game for safe retry with the same match ID after re-entry.
-    return resumeWords()[5];
-  }
+let soloOwner=null;
+const soloInFlight=new Map(),soloConfirmed=new Set();
+const soloQueue=uid=>makeSoloQueue(localStorage,uid);
+const rewardText=()=>({
+ uk:['Нагорода очікує підтвердження.','Повторити нарахування','Шанс отримати алмази','Результат підтверджено.'],
+ en:['Reward awaiting confirmation.','Retry reward','Chance to earn diamonds','Result confirmed.'],
+ ru:['Награда ожидает подтверждения.','Повторить начисление','Шанс получить алмазы','Результат подтверждён.'],
+ de:['Belohnung wartet auf Bestätigung.','Belohnung erneut versuchen','Chance auf Diamanten','Ergebnis bestätigt.']
+}[CC.getLang()]);
+function savePendingSolo(game,uid){
+ const c=soloResult(game);if(!c||!uid||uid==='guest')return false;
+ try{return soloQueue(uid).add(c);}catch(e){console.warn('Witch pending storage',e);return false;}
 }
+async function submitSolo(c,uid){
+ const key=uid+':'+c.matchId;
+ if(soloInFlight.has(key))return soloInFlight.get(key);
+ const task=(async()=>{
+  if(CC.user?.uid!==uid)throw Error('Account changed');
+  const r=await CC.witchShopCall('witchBotReward',c);
+  if(CC.user?.uid!==uid)throw Error('Account changed');
+  soloConfirmed.add(key);
+  if(soloConfirmed.size>100)soloConfirmed.delete(soloConfirmed.values().next().value);
+  try{soloQueue(uid).remove(c);}catch(e){console.warn('Witch pending cleanup',e);}
+  forgetSaved('bots',c.matchId);
+  if(r.stats&&(r.stats.played||0)>=(ST.bots.played||0)){ST.bots=Object.assign(EMPTY(),r.stats);saveStats();}
+  return r;
+ })();
+ soloInFlight.set(key,task);
+ try{return await task;}finally{soloInFlight.delete(key);}
+}
+function formatSolo(c,r){
+ const x=r.receipt,words=rewardText(),chance=anyRewardChance(c);
+ return words[3]+' '+(x.gems?m('rw',x.gems):m('rw0'))+(x.bonus?' '+m('sb',x.streak,x.bonus):'')+' '+words[2]+': '+chance.toFixed(1)+'%. ×'+x.coefficient+'.';
+}
+function showSoloResult(game,text,pending){
+ if(G!==game||ROOM)return;
+ $('status').textContent=(game.resultMessage||$('status').textContent)+' '+text;
+ $('b-retry-reward').textContent=rewardText()[1];$('b-retry-reward').hidden=!pending;
+ say(text,true,pending?'error':'reward');
+}
+async function reward(res) {
+ const game=G,uid=CC.user?.uid,mode=ROOM?'online':'bots';
+ if(mode==='online')return '';
+ if(!witchLocalTest()||!uid){
+  addResult(mode,res,0,0);forgetSaved('bots',game.gid);
+  return !witchLocalTest()?publicModeWords()[0]:m('login');
+ }
+ if(soloOwner!==uid)return m('login');
+ const c=soloResult(game);if(!c)return rewardText()[0];
+ savePendingSolo(game,uid);
+ try{const r=await submitSolo(c,uid);if(G===game)$('b-retry-reward').hidden=true;return formatSolo(c,r);}
+ catch(e){console.warn('Witch reward pending',e?.code,e?.message);if(G===game){$('b-retry-reward').hidden=false;$('b-retry-reward').textContent=rewardText()[1];}return rewardText()[0];}
+}
+$('b-retry-reward').onclick=async()=>{
+ if(ROOM||!G?.over)return;
+ const game=G,uid=CC.user?.uid,c=soloResult(game);if(!c||!uid||soloOwner!==uid)return;
+ const b=$('b-retry-reward');b.disabled=true;
+ try{savePendingSolo(game,uid);const r=await submitSolo(c,uid);showSoloResult(game,formatSolo(c,r),false);}
+ catch(e){showSoloResult(game,rewardText()[0],true);}finally{b.disabled=false;}
+};
+let recoveringSolo=false;
+async function recoverSolo(){
+ const uid=CC.user?.uid;if(recoveringSolo||!uid||!witchLocalTest())return;
+ recoveringSolo=true;
+ try{
+  // Recover completed checkpoint from earlier versions even before the player opens it.
+  const saved=readSaved('bots');if(saved?.game?.over&&validCheckpoint(saved.game))savePendingSolo(saved.game,uid);
+  for(const c of soloQueue(uid).list()){
+   if(CC.user?.uid!==uid)break;
+   try{const r=await submitSolo(c,uid);if(!ROOM&&G?.gid===c.matchId)showSoloResult(G,formatSolo(c,r),false);}catch(e){break;}
+  }
+ }catch(e){console.warn('Witch solo recovery',e?.message);}finally{recoveringSolo=false;}
+}
+setInterval(recoverSolo,12000);
 // ---------- звуки (Web Audio API, без файлів; враховують sfx із ClubCore.settings()) ----------
 let AC = null;
 function actx() { try { if (!AC) { const A = window.AudioContext || window.webkitAudioContext; if (A) AC = new A(); } return AC; } catch (e) { return null; } }
@@ -1083,7 +1191,7 @@ function drawBubbles() {
   });
 }
 function bubble(seat, text) { BUB[seat] = { text, until: Date.now() + 5300 }; drawBubbles(); setTimeout(drawBubbles, 5400); }
-function showPhrase(seat,id,bot){if(!G?.p[seat]||!Number.isInteger(id)||id<1||id>109)return;const c=W17.cfg(), lang=c.commLang||CC.getLang(), emoji=W17.isEmoji(id); if((emoji?c.commEmoji:c.commPhrase)===false)return; bubble(seat,phText(id));const text=emoji?W17.names[lang][W17.index(id)]:id>=12?W17.phr[lang][W17.index(id)]:phText(id);const msg=(c.commSender===false?'':G.p[seat].name+': ')+text;const live=document.getElementById('w17-live');live.lang=lang;if(c.nvda!==false||c.talkBack!==false){live.textContent='';setTimeout(()=>live.textContent=msg,30)}if(c.voiceEnabled!==false)W17.speak(msg,c,lang);}
+function showPhrase(seat,id,bot){if(!G?.p[seat]||!Number.isInteger(id)||id<1||id>109)return;const c=W17.cfg(), lang=bot?CC.getLang():(c.commLang||CC.getLang()), emoji=W17.isEmoji(id); if((emoji?c.commEmoji:c.commPhrase)===false)return; bubble(seat,phText(id));const text=emoji?W17.names[lang][W17.index(id)]:id>=12?W17.phr[lang][W17.index(id)]:phText(id);const msg=(c.commSender===false?'':G.p[seat].name+': ')+text;if(bot){if(c.voiceEnabled!==false||c.nvda!==false||c.talkBack!==false)say(msg,true,'system');return;}const live=document.getElementById('w17-live');live.lang=lang;if(c.nvda!==false||c.talkBack!==false){live.textContent='';setTimeout(()=>live.textContent=msg,30)}if(c.voiceEnabled!==false)W17.speak(msg,c,lang);}
 let lastPhr = 0, lastBotPhr = 0;
 function sendPhrase(id) {
   if (!G || Date.now() - lastPhr < 3000) return; lastPhr = Date.now();
@@ -1091,7 +1199,7 @@ function sendPhrase(id) {
 }
 function botSay(seat, id, prob) {
   if (!G || seat == null || seat < 0 || !G.p[seat] || !G.p[seat].bot || G.p[seat].out || Math.random() > (prob == null ? 1 : prob)) return;
-  if (ROOM) { if (HOST) postChat({ q: id, seat, bot: 1, nickname: G.p[seat].name }); } else setTimeout(() => showPhrase(seat, id, true), 500);
+  if (ROOM) { if (HOST) postChat({ q: id, seat, bot: 1, nickname: G.p[seat].name }); } else {const game=G;setTimeout(()=>{if(G===game)showPhrase(seat,id,true);},500);}
 }
 const REPLY = { 1: [3, 8], 2: [9, 4], 3: [9, 2], 4: [11, 6], 5: [4, 7], 6: [8, 3], 7: [8, 5], 8: [1, 10], 9: [11, 4], 10: [4, 11], 11: [11] };
 const randBot = ex => { const c = G ? G.p.filter(p => p.bot && !p.out && p.id !== ex) : []; return c.length ? c[Math.floor(Math.random() * c.length)].id : -1; };
@@ -1102,8 +1210,7 @@ function botReply(from, id) {
 }
 // Контекстні реакції ботів: «Ха-ха, ти відьма!» тому, хто витяг Відьму або програв; інші репліки за подіями.
 function reactDraw(seat, from, c) {
-  if (isWitch(c)) { botSay(randBot(seat), 1, G.p[seat].bot ? 0.35 : 0.65); if (G.p[seat].bot) botSay(seat, 8, 0.4); }
-  else if (G.p[seat].bot && Math.random() < 0.08) botSay(seat, 10, 1);
+  if (G.p[seat].bot && Math.random() < 0.08) botSay(seat, 10, 1);
 }
 function reactShuf(seat) { if (!G.p[seat].bot) botSay(randBot(seat), 5, 0.25); }
 function reactEnd(res) { if (res === 'lose') botSay(randBot(ME), 1, 0.9); else botSay(randBot(ME), 11, 0.8); }
@@ -1126,7 +1233,7 @@ async function postChat(o){
   if(o.q)await roomAction('signal',{id,q:o.q,seat:o.seat,bot:!!o.bot});
   else await roomAction('message',{id,kind:o.kind||'text',...(o.kind==='voice'?{audio:o.audio,mime:o.mime,duration:o.duration}:{text:String(o.text||'').trim()})});
   return true;
- }catch(e){chatNotice(m('chatErr'));say(m('chatErr'));return false;}
+ }catch(e){chatNotice(m('chatErr'));say(m('chatErr'),false,'error');return false;}
 }
 function updateChatBtn(){const b=$('btn-chat');b.hidden=false;b.disabled=!ROOM;const n=$('chat-n');n.hidden=!unread;n.textContent=String(unread);b.setAttribute('aria-label',m('chat')+(unread?', '+m('chatUnread',unread):''));}
 function renderChat(){
@@ -1159,7 +1266,7 @@ function onSignals(v){
  }
  signalSeen=Object.fromEntries(keys.map(k=>[k,true]));signalFirst=false;
 }
-function handleMsg(x){if(x.uid===UID)return;if($('chat-panel').hidden){unread++;updateChatBtn();}sfx('chat');say(x.nickname+'. '+(x.kind==='voice'?chatWords()[4]:x.text),true);}
+function handleMsg(x){if(x.uid===UID)return;if($('chat-panel').hidden){unread++;updateChatBtn();}sfx('chat');CC.say(clean(x.nickname+'. '+(x.kind==='voice'?chatWords()[4]:x.text)),true);}
 function openChat(){if(!ROOM)return;$('chat-panel').hidden=false;$('btn-chat').setAttribute('aria-expanded','true');unread=0;updateChatBtn();renderChat();voiceUI();$('chat-in').focus();}
 function closeChat(){if($('chat-panel').hidden)return;cancelVoice();$('chat-panel').hidden=true;$('btn-chat').setAttribute('aria-expanded','false');$('btn-chat').focus();}
 $('btn-chat').onclick=()=>{$('chat-panel').hidden?openChat():closeChat();};$('chat-x').onclick=closeChat;
@@ -1262,7 +1369,7 @@ function avatarOf(uid) {
   if (!(uid in avCache)) { avCache[uid] = ''; R.get(R.ref(R.db, 'users/' + uid + '/avatar')).then(s => { avCache[uid] = s.val() || ''; uiLobby(); if(G) renderBoard(); }).catch(() => {}); }
   return avCache[uid];
 }
-function tbMsg(t) { $('tb-msg').textContent = t; say(t); }
+function tbMsg(t) { $('tb-msg').textContent = t; say(t,false,[m('copied'),lobbyWords()[25],lobbyWords()[28],resumeWords()[7]].includes(t)?'system':'error'); }
 const lobbyWords=()=>({
  uk:['Назад','Кількість суперників','Загальна кількість гравців','Мінімальна ставка','Відкриті кімнати','Обрати ставку','Зменшити ставку','Збільшити ставку','Готовий','Очікує підтвердження','Готовність','Хост','Ви','Очікуємо підтвердження хоста','Хост підтвердив. Оберіть власну ставку.','Очікуємо інших учасників','Підтвердити початок','Скасувати підготовку','Повторити операцію','Підготовка до гри','Створення кімнати','Вхід до кімнати','Ставки підтверджено. Починаємо гру…','Операцію не підтверджено. Спробуйте ще раз.','Баланс змінився. Підтвердьте ставки заново.','Ставка підтверджена','Закрити','Повернутися до кімнати','Дочекайтеся завершення розрахунку','Покинути кімнату?'],
  en:['Back','Opponents','Total players','Minimum stake','Open rooms','Choose stake','Decrease stake','Increase stake','Ready','Awaiting confirmation','Ready','Host','You','Waiting for host confirmation','Host confirmed. Choose your stake.','Waiting for other players','Confirm start','Cancel preparation','Retry operation','Game preparation','Create room','Join room','All bets confirmed. Starting…','Operation not confirmed. Try again.','Balance changed. Confirm bets again.','Stake confirmed','Close','Return to room','Wait for settlement','Leave room?'],
@@ -1351,8 +1458,8 @@ function updateResume(){
  const b=$('b-resume');if(!b)return;
  b.textContent=resumeWords()[0];b.hidden=!!ROOM||(!readSaved('bots')&&!readSaved('room'));
 }
-function resumeMessage(t){$('resume-live').textContent=t;say(t);}
-function saveBotCheckpoint(msg){if(!G||ROOM)return;putSaved('bots',{version:1,game:G,msg});updateResume();}
+function resumeMessage(t){$('resume-live').textContent=t;say(t,false,[resumeWords()[2],resumeWords()[3],resumeWords()[4],resumeWords()[5]].includes(t)?'error':'system');}
+function saveBotCheckpoint(msg){if(!G||ROOM||soloOwner!==(CC.user?.uid||'guest'))return;putSaved('bots',{version:1,game:G,msg});updateResume();}
 function validCheckpoint(g){
  if(!g||typeof g.gid!=='string'||!DECKS[g.deck]?.includes(g.n)||![1,2,3].includes(g.lv)||!Array.isArray(g.p)||g.p.length!==g.n||!Array.isArray(g.fin)||!Number.isInteger(g.disc)||g.disc<0)return false;
  if(!g.p.every((p,i)=>p.id===i&&Array.isArray(p.hand)&&(!p.out||p.hand.length===0)))return false;
@@ -1374,12 +1481,12 @@ function roomResumePlan(r,uid,hostSave){
  return 'host';
 }
 function restoreGame(saved,online=false){
- clearTimeout(botT);G=saved.game;cur={deck:G.deck,k:G.n,lv:G.lv};mkDeck(cur.deck);
+ clearTimeout(botT);G=saved.game;if(!online)soloOwner=CC.user?.uid||'guest';cur={deck:G.deck,k:G.n,lv:G.lv};mkDeck(cur.deck);
  G.p.forEach(p=>p.hand=p.hand.map(c=>CARD[c.id]));
  G.ai||={turn:0,memory:Array.from({length:G.n},()=>({})),announced:null};
  ME=online?G.p.findIndex(p=>p.uid===UID):0;overDone=null;selA=selB=mineSnap=null;
- $('welcome').hidden=true;$('game').hidden=false;$('end').hidden=!G.over;closeTable();render(saved.msg||m('welcome'));
- if(G.over)onOver();else botTimer();
+ $('welcome').hidden=true;$('game').hidden=false;$('end').hidden=!G.over;closeTable();render(m('welcome'));
+ resetNarrationHistory(G.gid);if(G.over)onOver();else botTimer();
  const f=$('g-hand').querySelector('button');if(f)f.focus();else $('h-game').focus();
 }
 let resumeBusy=false;
@@ -1405,17 +1512,26 @@ async function resumeSaved(){
  }catch(e){resumeMessage(resumeWords()[3]);return false;}finally{resumeBusy=false;updateResume();}
 }
 $('b-resume').onclick=resumeSaved;
-async function startBots() {
+async function startBots(direct=false) {
   if (witchPayBusy||ROOM) return;
   if(readSaved('room')){await resumeSaved();if(ROOM||readSaved('room'))return;}
   const prior=readSaved('bots');
-  if(prior?.game?.over){closeTable();$('welcome').hidden=false;resumeMessage(resumeWords()[5]);return;}
+  const completed=direct&&G?.over?G:prior?.game?.over?prior.game:null;
+  if(completed&&CC.user?.uid&&witchLocalTest()){
+   // The next game may start while the old receipt is pending, but only
+   // once the completed outcome is durable under the same account.
+   const uid=CC.user.uid,c=soloResult(completed);
+   const receipt=c&&CC.profile?.witchRewardReceipts?.[c.matchId];
+   const confirmed=c&&(soloConfirmed.has(uid+':'+c.matchId)||receipt&&['matchId','lv','k','deck','place'].every(k=>receipt[k]===c[k]));
+   if(!confirmed&&!savePendingSolo(completed,uid)){resumeMessage(resumeWords()[5]);return;}
+   if(!confirmed)recoverSolo();
+  }
   if(prior&&!prior.game.over&&!confirm(({uk:'Почати нову партію замість незавершеної?',en:'Start a new match instead of the unfinished one?',de:'Neue statt unvollendeter Partie starten?',ru:'Начать новую вместо незавершенной партии?'})[CC.getLang()]))return;
   witchPayBusy = true; $('b-start').disabled = true;
   const uid = CC.user?.uid, old = G, matchId = newWitchId(); let paid = false;
   try {
     pendingAuto = false;
-    if ($('o-autod').checked) {
+    if (!direct && $('o-autod').checked) {
       if (!witchLocalTest()) return;
       paid = await pay1('auto', matchId); if (!paid) return;
       if (ROOM || G !== old || CC.user?.uid !== uid || $('table-modal').hidden) { await refundUnused(uid); return; }
@@ -1428,7 +1544,7 @@ async function startBots() {
   } catch(e) { pendingAuto = false; console.error('FIX-007 start', e); if (paid && (G === old || !G?.p[ME]?.auto)) await refundUnused(uid); else payNotice(payMsg(1)); }
   finally { witchPayBusy = false; $('b-start').disabled = false; }
 }
-$('b-start').onclick = startBots;
+$('b-start').onclick = ()=>startBots(false);
 
 // ---------- онлайн-кімнати rooms/witch_{code} ----------
 const rref = p => R.ref(R.db, 'rooms/witch_' + ROOM + (p ? '/' + p : ''));
@@ -1508,10 +1624,11 @@ function enterRoom(code, host, recovery=null) {
   L('seats', v => {
     const prev = RS.seats; RS.seats = v || {};
     if (prev) Object.values(RS.seats).forEach(x => { if (x && x.uid && !Object.values(prev).some(y => y && y.uid === x.uid)) say(m('joined', x.nick)); });
-    maybeHostStart(); uiLobby(); setupPresence(); syncPresence(); publishLobby(); watchPay(); if (!HOST && RS.state && RS.meta) applyPublic();
+    maybeHostStart(); uiLobby(); setupPresence(); syncPresence(); publishLobby(); watchPay(); if (!HOST && RS.state && RS.meta) applyPublic();claim();
   });
   L('bets', v => { RS.bets = v || {}; uiLobby(); watchPay(); claim(); if(G) renderBoard(); });
   L('state', v => { RS.state = v; if (!HOST && v && RS.seats && RS.meta) applyPublic(); if(v?.over)settleOnline();claim(); });
+  L('voicePrivate/' + UID, v => {RS.voicePrivate=v;if(!HOST&&RS.state)applyPublic();});
   L('hands/' + UID, v => { MYIDS = Array.isArray(v) ? v : (v ? Object.values(v) : []); if (!HOST && RS.state) applyPublic(); });
   L('shares', v => { RS.shares = v || {}; claim(); });
   L('chat', onChat);L('signals',onSignals);
@@ -1522,7 +1639,7 @@ function enterRoom(code, host, recovery=null) {
 function leaveLocal() {
   cancelVoice();$('chat-log').replaceChildren();disarmPresence(); stopTimer(false); removeLobby();
   unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
-  ROOM = null; HOST = false; RS = {}; G = null; ME = 0; MYIDS = []; CHAT = []; unread = 0;
+  ROOM = null; HOST = false; RS = {}; G = null; ME = 0; MYIDS = []; CHAT = []; unread = 0; resetNarrationHistory(null);CC.clearNarration();
   $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); updateChatBtn();
   $('game').hidden = true; $('welcome').hidden = false; openTable('online');
 }
@@ -1592,7 +1709,7 @@ function onPhase() {
   const ph = RS.phase;
   if (ph == null) { if (RS.seen) {forgetSaved("room");forgetSaved("host");forgetSaved("hostAck");leaveLocal();} return; }
   RS.seen = true;
-  if (ph === 'lobby') { roomRetry=false; startedG = false; paying = false; refunding = false; claimed = false; overDone = null; G = null; stopTimer(false); $('game').hidden = true; $('welcome').hidden = true; openTable('online'); }
+  if (ph === 'lobby') { roomRetry=false; startedG = false; paying = false; refunding = false; claimed = false; overDone = null; G = null; resetNarrationHistory(null);CC.clearNarration(); stopTimer(false); $('game').hidden = true; $('welcome').hidden = true; openTable('online'); }
   if (ph === 'ready') {if($('table-modal').hidden)openTable('online');watchPay();}
   if (ph === 'paying') {tbMsg(resumeWords()[7]);sparkSync();}
   if (ph === 'aborted') {if($('table-modal').hidden)openTable('online');sparkSync();}
@@ -1670,8 +1787,8 @@ async function watchPay(){
  catch(e){roomRetry=true;tbMsg(lobbyWords()[23]);}finally{roomOpBusy=false;uiLobby();sparkSync();}
 }
 async function addBot(all) {
-  if (!HOST || RS.phase !== 'lobby') return;
-  try{await roomAction('bots',{all});}catch(e){tbMsg(lobbyWords()[23]);}
+  if (!HOST || RS.phase !== 'lobby'||roomOpBusy) return;
+  roomOpBusy=true;uiLobby();try{await roomAction('bots',{all});}catch(e){tbMsg(roomErrorWords(e));}finally{roomOpBusy=false;uiLobby();}
 }
 $('b-addbot').onclick = () => addBot(false); $('b-fill').onclick = () => addBot(true);
 async function startRoom(){
@@ -1689,10 +1806,10 @@ function pub(msg, isStart, notes) {
   if (!ROOM || !HOST || !G) return;
   const hands = {}; G.p.forEach(p => { if (p.uid) hands[p.uid] = p.hand.map(c => c.id); });
   const ver=Date.now()+Math.random(),code=ROOM,uid=UID,checkpoint={version:1,ver,game:JSON.parse(JSON.stringify(G)),msg};putSaved('host',checkpoint);
-  R.update(rref(), { hands, state: {
+  R.update(rref(), { hands, voicePrivate:privateEvents(notes||[],G.p,ver,G.gid), state: {
     names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), auto: G.p.map(p => p.auto ? 1 : 0),
-    stage: G.stage, turn: G.turn, tgt: G.tgt, sub: G.sub, fin: G.fin, over: G.over ? 1 : 0, witch: G.witch, disc: G.disc, last: G.last ? {seat:G.last.seat,witch:G.last.witch}:null,
-    msg, nt: (notes || []).map(n => [n.k, n.t]), start: isStart ? 1 : 0, ver, gid: G.gid,
+    stage: G.stage, turn: G.turn, tgt: G.tgt, sub: G.sub, fin: G.fin, over: G.over ? 1 : 0, witch: G.witch, disc: G.disc, last: G.last ? {seat:G.last.seat}:null,
+    msg, nt: (notes || []).map(n => {const e=publicEvent(n.e);return [n.k,localizedNote({...n,e},null).text,e];}), start: isStart ? 1 : 0, ver, gid: G.gid,
     timer: tm ? { ids: tm.ids, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } }).then(()=>{if(ROOM===code&&UID===uid&&CC.user?.uid===uid){const old=readSaved('hostAck');if(!old||old.ver<ver)putSaved('hostAck',checkpoint);}}).catch(()=>resumeMessage(resumeWords()[3]));
 }
 function applyPublic() {
@@ -1702,10 +1819,18 @@ function applyPublic() {
   const names = st.names || [], A = a => a || [];
   G = { gid: st.gid, n: names.length, deck: cur.deck, lv: cur.lv, stage: st.stage, turn: st.turn, tgt: st.tgt, sub: st.sub, over: !!st.over, witch: st.witch == null ? -1 : st.witch, disc: st.disc | 0, fin: A(st.fin), last: st.last || null,
     p: names.map((nm, i) => ({ id: i, name: nm, bot: !!A(st.bots)[i], out: !!A(st.out)[i], auto: !!A(st.auto)[i], hand: i === ME ? MYIDS.map(id => CARD[id]).filter(Boolean) : new Array(A(st.cnt)[i] | 0).fill(0) })) };
-  $('welcome').hidden = true; $('game').hidden = false; closeTable(); render(st.msg);
+  const nt=Object.values(st.nt||{}).map(([k,t,e],i)=>{
+    const rec=RS.voicePrivate, val=rec?.gid===st.gid&&rec.ver===st.ver?rec.items?.[i]:null;
+    return {k,t,e:e&&e.actor===ME&&val?{...e,...val}:e};
+  });
+  // DB callbacks can arrive in either order. Wait briefly for the personal draw/discard.
+  const need=nt.some(n=>n.e?.actor===ME&&((n.e.type==='draw'&&!n.e.card)||(n.e.type==='pair'&&n.e.named&&!n.e.rank)));
+  if(st.ver!==lastVer&&need&&RS.voiceWait!==st.ver){RS.voiceWait=st.ver;const code=ROOM;setTimeout(()=>{if(ROOM===code&&RS.state?.ver===st.ver){RS.voiceExpired=st.ver;applyPublic();}},500);return;}
+  if(st.ver!==lastVer&&need&&RS.voiceExpired!==st.ver)return;
+  const events=nt.map(n=>localizedNote(n,ME)),vis=events.map(n=>n.text).filter(Boolean).join(' ');
+  $('welcome').hidden = true; $('game').hidden = false; closeTable(); render(st.ver===lastVer?$('status').textContent:(vis||m('welcome')));
   if (st.ver !== lastVer) {
-    lastVer = st.ver; if (st.start) CC.greet(m('title'));
-    const nt = (st.nt || []).map(([k, t]) => ({ k, t })), sp = nt.length ? nt.map(n => n.t).join(' ') : st.msg; if (sp) say(sp, true); playNotes(nt);
+    lastVer=st.ver;narrateEvents(events,G.gid);if(nt.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12'))G.last={seat:ME,witch:1};playNotes(nt);
   }
   const tt = st.timer;
   if (tt && !G.over) { if (!tm || tm.key !== tt.id) { tm = { ids: tt.ids || [], key: tt.id, until: Date.now() + tt.left }; runTick(); announceConnection(m('tmrStart', namesOf(tm.ids), 60)); } showTimer(); } else if (tm) stopTimer(false);
@@ -1736,7 +1861,7 @@ async function settleOnline(){
  if(!ROOM||RS.phase!=='play'||RS.economy!=='atomic018b'||!RS.roundId||!RS.state?.over||RS.payoutDone||roomSettlementBusy||roomRetry)return;
  roomSettlementBusy=true;
  try{await roomAction('settle',{gid:RS.state.gid});}
- catch(e){roomRetry=true;tbMsg(lobbyWords()[23]);say(lobbyWords()[23],true);}
+ catch(e){roomRetry=true;tbMsg(lobbyWords()[23]);}
  finally{roomSettlementBusy=false;uiLobby();}
 }
 function allClaimed(){return humans().length>0&&humans().every(x=>RS.claimed?.[x.uid]===true);}
@@ -1752,11 +1877,11 @@ async function sparkSync(){
 }
 setInterval(()=>{if(ROOM){sparkSync();if(RS.state?.over&&!RS.payoutDone){roomRetry=false;settleOnline();}else if(HOST&&RS.phase==='ready'&&!roomOpBusy){roomRetry=false;watchPay();}}},3500);
 function claim(){
- const sh=RS.shares||{},b=RS.bets?.[UID],gid=RS.state?.gid;
- if(claimed||!RS.claimed?.[UID]||RS.economy!=='atomic018b'||!b?.paid||!gid||!Object.prototype.hasOwnProperty.call(sh,UID))return;
+ const sh=RS.shares||{},b=RS.bets?.[UID],gid=RS.state?.gid,ownSeat=Object.keys(RS.seats||{}).find(i=>RS.seats[i]?.uid===UID);
+ if(ownSeat==null||claimed||!RS.claimed?.[UID]||RS.economy!=='atomic018b'||!b?.paid||!gid||!Object.prototype.hasOwnProperty.call(sh,UID))return;
  claimed=true;const amt=sh[UID];
  if(CC.profile?.witchStats?.online){ST.online=Object.assign(EMPTY(),CC.profile.witchStats.online);saveStats();}
- say(amt?(RS.state.witch!==ME?m('payWin',amt):m('payBack',amt)):m('payLose'),true);
+ const text=amt?(RS.state.witch!==+ownSeat?m('payWin',amt):m('payBack',amt)):m('payLose');$('witch-payment-live').textContent=text;say(text,true,'reward');
 }
 // ---------- таймер очікування 60 с: лише для гравця, який вийшов або втратив зв'язок ----------
 const WAIT = 60000; let tm = null, tmTick = null;
@@ -1806,14 +1931,14 @@ $('extra-roster').onclick=()=>{$('extra-list').textContent=G?G.p.map(p=>p.name+'
 $('extra-settings').onclick=()=>extraOpen('extra-config');$('extra-help').onclick=()=>$('btn-rules').click();
 
 function applyLang() {
-  extraLang();updateResume();
+  extraLang();narrationUI();updateResume();
   CC.applyI18n(document); $('o-lng').value = CC.getLang(); document.title = m('title');
   Array.from(document.querySelectorAll('[data-aria]')).forEach(el => el.setAttribute('aria-label', m(el.dataset.aria)));
   fillPl('o-deck', 'o-pl', false); fillPl('o-cdeck', 'o-cpl', false); lobbyLang(); buildPhrases(); renderChat(); voiceUI(); updateChatBtn(); uiLobby(); if (ROOM || !$('rooms-list').children.length) { if (!ROOM && !$('pan-online').hidden) watchRooms(); }
   if (G) render($('status').textContent); if (!$('stats-modal').hidden) renderStats();
 }
 $('o-lng').onchange = e => CC.setLang(e.target.value);
-CC.on('lang', applyLang);
+CC.on('lang',()=>{clearTimeout(narratorTimer);readerPending=[];$('narration-live').textContent='';applyLang();});
 if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid) { statsUid = uid; loadStats(); } if(p?.witchStats){loadStats();if(!$('stats-modal').hidden)renderStats();} if (ROOM) uiLobby(); if(G) renderBoard(); });
 document.addEventListener('keydown', e => {
   if (e.code !== 'Escape') return;
@@ -1829,7 +1954,7 @@ async function autoResume(){
  if(autoTried===u||G||ROOM||roomParam)return;autoTried=u;updateResume();
  if(readSaved('room')||readSaved('bots')){closeTable();$('welcome').hidden=false;await resumeSaved();}
 }
-CC.on('auth',()=>{if(ROOM&&CC.user?.uid!==UID){leaveLocal();}updateResume();autoResume();});
+CC.on('auth',()=>{syncNarrationOwner();if(ROOM&&CC.user?.uid!==UID){leaveLocal();}if(!ROOM&&G&&soloOwner!==(CC.user?.uid||'guest')){clearTimeout(botT);G=null;$('game').hidden=true;$('welcome').hidden=false;}updateResume();autoResume();recoverSolo();});
 if (roomParam && CC.isValidRoomCode(roomParam)) { $('o-code').value = roomParam; onlineScreen='join'; openTable('online'); } else {if(readSaved('bots')||readSaved('room')){$('welcome').hidden=false;updateResume();}else openTable('bots');if(CC.user)autoResume();}
 </script>
 <script type="module" src="./witch-shop-preview.js?v=018B-fullshop1"></script>
