@@ -4,6 +4,10 @@ import { getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAn
   signInWithPopup, sendPasswordResetEmail, RecaptchaVerifier, signInWithPhoneNumber, EmailAuthProvider, linkWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction, onDisconnect, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { DAILY_V2, DAILY_SPARK, WITCH_SPARK_SOLO } from './witch-release-config.mjs';
+import {applyDaily,drawDaily} from './witch-spark/club-daily.mjs';
+import {makeOnlineClient} from './witch-spark/online-client.mjs';
+import {planAction} from './witch-spark/profile-actions.mjs';
 import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults } from './game-registry.mjs';
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
@@ -40,8 +44,45 @@ const db = getDatabase(app);
 if (isLocal) connectDatabaseEmulator(db, '127.0.0.1', 9000);
 auth.languageCode = 'uk';
 
-const C = { user: null, profile: null, DAILY: [5, 10, 10, 15, 20, 30, 50], PROMO_LIMIT: 3 };
+const C = { user: null, profile: null, DAILY: DAILY_V2 ? [10,15,20,25,30,40,50,60,75,150] : [5,10,10,15,20,30,50], PROMO_LIMIT: 3 };
 C.games = GAME_REGISTRY;
+C.dailyV2 = DAILY_V2;
+C.witchServiceEnabled = WITCH_SPARK_SOLO;
+C.witchOnlineEnabled = WITCH_SPARK_SOLO;
+const witchOnline = makeOnlineClient({db,ref,get,set,runTransaction,auth,connected:()=>dailyConnected,now:()=>Date.now()+(dailyServerOffset||0)});
+C.witchShopCall = async (name,data) => {
+  if(!WITCH_SPARK_SOLO || !dailyConnected) throw Error('Witch service unavailable');
+  const uid=auth.currentUser?.uid;if(!uid)throw Error('Login required');
+  if(name==='witchRoomAction')return witchOnline(data);
+  const plan=planAction(name,data),userRef=ref(db,'users/'+uid);
+  const valid=p=>p&&Number.isSafeInteger(p.gems)&&p.gems>=0;
+  if(plan.read){const p=(await get(userRef)).val();if(auth.currentUser?.uid!==uid||!valid(p))throw Error('Profile required');return plan.finish(p);}
+  const initial=(await get(userRef)).val();if(!valid(initial))throw Error('Profile required');
+  const tx=await runTransaction(userRef,p=>{
+    if(auth.currentUser?.uid!==uid)return;
+    if(p===null)return null;
+    if(!valid(p))return;
+    return plan.change(p);
+  },{applyLocally:false});
+  if(auth.currentUser?.uid!==uid)throw Error('Account changed');
+  const p=tx.snapshot.val();if(!valid(p))throw Error('Profile required');
+  return plan.finish(p,tx.committed);
+};
+let witchRecoverBusy=false;
+async function recoverWitchReceipts(){
+ const uid=auth.currentUser?.uid;
+ if(witchRecoverBusy||!uid||!dailyConnected)return;
+ const pending=Object.values(C.profile?.witchSparkRounds||{}).filter(r=>r&&!r.acked&&r.code&&r.round);
+ const tools=Object.entries(C.profile?.witchSparkTools||{}).filter(([,r])=>r?.status==='paid');
+ if(!pending.length&&!tools.length)return;
+ witchRecoverBusy=true;
+ try{
+  for(const r of pending){if(auth.currentUser?.uid!==uid)break;try{await witchOnline({code:r.code,roundId:r.round,action:'sync'});}catch(e){console.warn('Witch receipt pending',e.message);}}
+  for(const [id,r] of tools){if(auth.currentUser?.uid!==uid)break;try{await witchOnline({code:r.code,roundId:r.round,tool:r.tool,gid:r.gid,id,action:'tool'});}catch(e){console.warn('Witch tool pending',e.message);}}
+ }
+ finally{witchRecoverBusy=false;}
+}
+setInterval(recoverWitchReceipts,12000);
 const H = {};
 C.on = (e, f) => { (H[e] = H[e] || []).push(f); };
 const emit = (e, d) => (H[e] || []).forEach(f => { try { f(d); } catch (x) { console.error(x); } });
@@ -290,6 +331,7 @@ function watch(uid) {
     syncOwned(); applyTheme();
     syncStakeRefunds(uid, C.profile?.gemOperations);
     emit('profile', C.profile);
+    recoverWitchReceipts();
   }, e => C.say(errMsg(e)));
 }
 async function ensurePromos() {
@@ -460,6 +502,7 @@ onAuthStateChanged(auth, async user => {
 
 // ---------- щоденна нагорода (7 днів поспіль) ----------
 let dailyServerOffset = null;
+let dailyFunctionsConnected = false;
 let dailyConnected = false;
 let stakeConnectionEpoch = 0;
 onValue(ref(db, '.info/serverTimeOffset'), snap => {
@@ -469,18 +512,75 @@ onValue(ref(db, '.info/connected'), snap => {
   dailyConnected = snap.val() === true;
   if (dailyConnected) stakeConnectionEpoch++;
 });
-const dailyDate = (off = 0) => new Date(Date.now() + (dailyServerOffset ?? 0) + off * 86400000).toISOString().slice(0, 10);
+const dailyDate = (off = 0) => {
+  const now = new Date(Date.now() + (dailyServerOffset ?? 0));
+  const base = DAILY_V2 ? new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Kyiv', year:'numeric', month:'2-digit', day:'2-digit'}).format(now) : now.toISOString().slice(0,10);
+  const d = new Date(base+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+off); return d.toISOString().slice(0,10);
+};
+C.dailyCalendarDate = dailyDate;
+const DAILY_ITEM_NAMES = {"194628": "ghostly whispering", "218193": "witch death", "238501": "female ghost crying", "499652": "magic spell in weird language", "689096": "cauldronbubbling byodzta2023", "701358": "witch cackle", "707058": "witch laughtercackle", "715784": "magic whoosh", "741698": "spell witch", "743129": "creepy chanting of muffled wailing women singing", "867756": "giant cathedral bell colossal cinematic impact", "trap": "Пастка відьми", "background-014-card-cats": "Card Cats", "background-015-crazy-kitchen": "Crazy Kitchen", "background-016-funny-farm": "Funny Farm", "background-017-cartoon-city": "Cartoon City", "background-018-space-adventure": "Space Adventure"};
+const DAILY_LABELS = {
+ uk: ['Преміальний фон або звук (50% / 50%)','Елітна колекційна картка «Відьма»','Преміальний фон','Преміальний звук','Елітна картка: Дама пік','Категорію вже зібрано','Колекційні картки','Дама пік — елітна, кількість: {0}','Поки немає карток'],
+ en: ['Premium background or sound (50% / 50%)','Elite Old Maid collectible card','Premium background','Premium sound','Elite Queen of Spades','Category already complete','Collectible cards','Elite Queen of Spades, quantity: {0}','No cards yet'],
+ ru: ['Премиальный фон или звук (50% / 50%)','Элитная коллекционная карта «Ведьма»','Премиальный фон','Премиальный звук','Элитная карта: Дама пик','Категория уже собрана','Коллекционные карты','Дама пик — элитная, количество: {0}','Пока нет карт'],
+ de: ['Premium-Hintergrund oder Sound (50% / 50%)','Elite-Sammelkarte Schwarzer Peter','Premium-Hintergrund','Premium-Sound','Elite-Pik-Dame','Kategorie bereits vollständig','Sammelkarten','Elite-Pik-Dame, Anzahl: {0}','Noch keine Karten']
+};
+const dailyText = i => (DAILY_LABELS[C.getLang()] || DAILY_LABELS.uk)[i];
+C.dailySpecial = day => !DAILY_V2?'':day===5?dailyText(0):day===7?dailyText(1):'';
+C.dailyExtraLabel = extra => {
+ if (!extra || extra.kind==='none') return '';
+ if(extra.kind==='background'||extra.kind==='sound')return dailyText(extra.kind==='background'?2:3)+': '+(DAILY_ITEM_NAMES[extra.id]||extra.id);
+ if(extra.kind==='card')return dailyText(4);
+ if(extra.kind==='complete')return dailyText(5)+' — '+dailyText(extra.category==='background'?2:3);
+ return '';
+};
+C.dailyCollection = p => ({
+ heading:dailyText(6),
+ description:p?.clubCollectibles?.['witch-queen-spades-elite']?.count>0?dailyText(7).replace('{0}',String(p.clubCollectibles['witch-queen-spades-elite'].count)):dailyText(8)
+});
 C.dailyState = (p, date = dailyDate()) => {
   const d = p?.dailyStreak || {};
-  const day = Number.isInteger(d.day) && d.day >= 1 && d.day <= 7 ? d.day : 1;
+  const day = Number.isInteger(d.day) && d.day >= 1 && d.day <= C.DAILY.length ? d.day : 1;
   if (d.last >= date) return { done: true, day };
   const yesterday = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
-  return { done: false, day: d.last === yesterday && day === d.day && day < 7 ? day + 1 : 1 };
+  return { done: false, day: d.last === yesterday && day === d.day && day < C.DAILY.length ? day + 1 : 1 };
 };
 C.claimDaily = async () => {
   const uid = auth.currentUser?.uid;
   if (!uid) return fail(['needLogin']);
   if (!dailyConnected || dailyServerOffset === null) return fail(['eNet']);
+  if (DAILY_V2 && DAILY_SPARK) {
+    const date=dailyDate(),draw=drawDaily();
+    try {
+      const userRef=ref(db,'users/'+uid);
+      const initial=(await get(userRef)).val();if(!initial)return fail(['eGeneric','profile']);
+      const tx=await runTransaction(userRef,p=>{
+        if(auth.currentUser?.uid!==uid||dailyDate()!==date)return;
+        if(p===null)return null;
+        // During UTC/Kyiv migration, do not allow a second legacy claim on the same UTC date.
+        if(!p.dailyRewardLast && p.dailyStreak?.last===new Date(Date.now()+(dailyServerOffset??0)).toISOString().slice(0,10))return;
+        return applyDaily(p,date,draw);
+      },{applyLocally:false});
+      if(auth.currentUser?.uid!==uid)return {ok:false,code:'accountChanged'};
+      const receipt=tx.snapshot.val()?.dailyRewardLast;
+      if(!tx.committed)return fail([T('dailyDone'),receipt?.date===date?C.dailyExtraLabel(receipt.extra):''].filter(Boolean).join(' '));
+      if(!receipt||receipt.date!==date)return fail(['eGeneric','receipt']);
+      const reward={day:receipt.day,gems:receipt.amount,extra:receipt.extra};
+      return ok([T('dailyOk',reward.day,reward.gems),C.dailyExtraLabel(reward.extra)].filter(Boolean).join(' '),{reward});
+    } catch(e){return auth.currentUser?.uid===uid?fail(errMsg(e)):{ok:false,code:'accountChanged'};}
+  }
+  if (DAILY_V2) {
+    try {
+      const { getFunctions, httpsCallable, connectFunctionsEmulator } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js');
+      const f = getFunctions(app, 'us-central1');
+      if (isLocal && !dailyFunctionsConnected) { connectFunctionsEmulator(f,'127.0.0.1',5001); dailyFunctionsConnected=true; }
+      const {data} = await httpsCallable(f,'claimDailyBonusV2')({});
+      if (auth.currentUser?.uid !== uid) return {ok:false,code:'accountChanged'};
+      if (!data.awarded) return fail([T('dailyDone'), C.dailyExtraLabel(data.receipt?.extra)].filter(Boolean).join(' '));
+      const reward={day:data.day,gems:data.amount,extra:data.extra};
+      return ok([T('dailyOk',reward.day,reward.gems),C.dailyExtraLabel(reward.extra)].filter(Boolean).join(' '),{reward});
+    } catch(e) { return auth.currentUser?.uid===uid ? fail(errMsg(e)) : {ok:false,code:'accountChanged'}; }
+  }
   const date = dailyDate();
   let reward = null, reason = 'dailyDone';
   try {

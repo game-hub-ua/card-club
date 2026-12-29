@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Відьма</title>
+<style>
+  :root { --bg:#064e3b; --bg-d:#022c22; --border:#10b981; --mut:#a7f3d0; --panel:rgba(6,95,70,.95); --box:rgba(2,44,34,.8); --sec:#047857; --acc:#fbbf24; --txt:#f8fafc; --dng:#ef4444; --btn:var(--acc); --btn-txt:#1f2937; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--txt); background:linear-gradient(160deg,var(--bg),var(--bg-d)); background-attachment:fixed; padding:10px; }
+  main { max-width:760px; margin:0 auto; }
+  section { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:10px; }
+  h1,h2 { margin:0 0 8px; font-size:20px; } h1:focus,h2:focus { outline:none; }
+  label { display:block; margin:8px 0 4px; color:var(--mut); }
+  input,select,button,.btn { font:inherit; font-size:16px; min-height:48px; border-radius:10px; }
+  select, input[type=text] { width:100%; padding:8px 10px; background:var(--bg-d); color:var(--txt); border:1px solid var(--border); }
+  input[type=checkbox] { width:24px; height:24px; min-height:0; vertical-align:middle; margin-right:8px; }
+  button,.btn { background:var(--btn); color:var(--btn-txt); border:0; padding:8px 14px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+  .sec { background:var(--sec); color:var(--txt); } .dng { background:var(--dng); color:#fff; }
+  button:disabled,button[aria-disabled=true] { opacity:.55; cursor:default; }
+  button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-visible { outline:3px solid var(--txt); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; } .row > * { flex:1 1 auto; } .row.fit > * { flex:0 0 auto; }
+  .status { background:var(--box); border-left:4px solid var(--acc); border-radius:8px; padding:10px; margin:8px 0; min-height:48px; }
+  .info { display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:6px; color:var(--mut); }
+  .cnt { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+  .cn { flex:1 1 90px; background:var(--box); border:1px solid var(--border); border-radius:12px; padding:6px 10px; text-align:center; } .cn.me { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc); } .cn.out { opacity:.5; } .cn.turn { box-shadow:0 0 0 3px var(--acc); }
+  .cn small { display:block; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .cn b { display:block; font-size:34px; line-height:1.1; }
+  .opps { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+  .opp { position:relative; background:var(--box); color:var(--txt); border:1px solid var(--border); border-radius:10px; padding:8px 10px; min-width:110px; min-height:0; flex-direction:column; cursor:default; font-weight:400; }
+  .opp.turn { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); } .opp.out { opacity:.5; } .opp small { color:var(--mut); }
+  .bub { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); background:#fff; color:#111; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.4); z-index:6; }
+  .bub::after { content:''; position:absolute; top:100%; left:50%; margin-left:-6px; border:6px solid transparent; border-top-color:#fff; }
+  .phr { display:flex; gap:6px; overflow-x:auto; padding:4px 0 8px; scrollbar-width:thin; } .phr button { flex:0 0 auto; min-height:40px; padding:4px 12px; font-size:14px; white-space:nowrap; }
+  .felt { padding:8px; background:var(--box); background:radial-gradient(ellipse at 50% 45%, var(--table-felt, var(--sec)), color-mix(in srgb, var(--table-felt, var(--sec)) 50%, #000)); border:2px solid var(--border); border-radius:14px; box-shadow:inset 0 0 24px rgba(0,0,0,.35); margin:8px 0; }
+  .felt h2 { font-size:15px; color:var(--txt); margin:0 0 6px; }
+  .tgt,.hand { display:flex; flex-wrap:wrap; gap:6px; min-height:96px; }
+  .tgt button,.hbtn { background:transparent; border:0; padding:0; width:64px; height:92px; min-height:0; border-radius:8px; display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); position:relative; }
+  .hbtn.sel { transform:translateY(-10px); box-shadow:0 0 0 3px var(--acc); } .tgt button[aria-disabled=true],.hbtn[aria-disabled=true] { opacity:.8; }
+  .tgt button:focus-visible,.hbtn:focus-visible { outline:3px solid var(--acc); }
+  .card svg,.hbtn svg,.tgt svg { display:block; width:100%; height:100%; }
+  .witch { filter:drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 10px #f5c542) !important; animation:wpulse 1.6s ease-in-out infinite; }
+  @keyframes wpulse { 50% { filter:drop-shadow(0 0 9px #c084fc) drop-shadow(0 0 16px #fde047); } }
+  .shuf { animation:shufa .45s ease-in-out; } @keyframes shufa { 20% { transform:translateX(-10px) rotate(-2deg); } 60% { transform:translateX(10px) rotate(2deg); } }
+  #reveal { display:flex; align-items:center; gap:12px; background:var(--box); border:2px solid #a855f7; border-radius:12px; padding:8px; margin:8px 0; } #reveal .card { width:62px; height:90px; }
+  .badge { background:var(--dng); color:#fff; border-radius:999px; font-size:12px; padding:1px 8px; margin-left:6px; }
+  .sheet { position:fixed; right:10px; bottom:10px; width:min(400px,calc(100% - 20px)); max-height:78vh; overflow:auto; z-index:20; background:var(--panel); border:2px solid var(--acc); border-radius:14px; padding:12px; box-shadow:0 10px 36px rgba(0,0,0,.5); }
+  #chat-log { list-style:none; padding:0; margin:8px 0; max-height:30vh; overflow:auto; background:var(--box); border-radius:8px; } #chat-log li { padding:4px 8px; overflow-wrap:anywhere; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:12px; z-index:30; }
+  .modal > div { background:var(--panel); border:2px solid var(--acc); border-radius:14px; padding:16px; max-width:600px; width:100%; max-height:92vh; overflow:auto; }
+  #rules-panel { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(600px,92vw); max-height:86vh; overflow:auto; z-index:40; box-shadow:0 0 0 100vmax rgba(0,0,0,.7); border:2px solid var(--acc); }
+  table { width:100%; border-collapse:collapse; } th,td { border:1px solid var(--border); padding:6px 8px; text-align:left; }
+  .tabs button[aria-selected=true] { background:var(--btn); color:var(--btn-txt); } .tabs button { background:var(--sec); color:var(--txt); }
+  #rooms-list,#lobby-seats { list-style:none; padding:0; margin:6px 0; } #rooms-list li,#lobby-seats li { display:flex; gap:8px; align-items:center; justify-content:space-between; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:6px 10px; margin:4px 0; }
+  .av { flex:0 0 auto; width:36px; height:36px; border-radius:50%; display:inline-grid; place-items:center; color:#fff; font-weight:800; font-size:14px; background-size:cover; background-position:center; border:2px solid var(--acc); }
+  .who { display:flex; gap:8px; align-items:center; min-width:0; flex:1 1 auto; } .who span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  [hidden] { display:none !important; }
+
+  main {max-width:1280px}
+  #online-summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
+  #online-summary > div,.room-roster li {background:var(--box);border:1px solid var(--border);border-radius:12px;padding:8px;overflow-wrap:anywhere}
+  #online-summary strong {display:block;font-size:1.25rem;color:var(--acc)}
+  #game-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  #game-layout.online {grid-template-columns:minmax(0,3fr) minmax(220px,1fr)}
+  #game-main {min-width:0}
+  #table-board {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;border:4px solid var(--table-rim,var(--acc));border-radius:48px;background:radial-gradient(ellipse,var(--table-felt,var(--sec)),var(--bg-d));}
+  #g-ps {display:contents} #g-ps .opp {min-width:0;width:100%;align-self:center;overflow-wrap:anywhere;gap:3px}
+  #g-ps .opp.me {border:2px solid var(--acc)}
+  #table-board .felt {grid-column:1/-1;grid-row:2;margin:0;min-width:0}
+  #table-board.six .felt {grid-column:2;grid-row:2}
+  #g-ps .fan {display:flex;justify-content:center;height:34px;margin-top:3px} #g-ps .fan span {width:23px;height:34px;margin-left:-8px} #g-ps .fan span:first-child {margin-left:0} #g-ps .fan svg {width:100%;height:100%}
+  #g-ps .opp .av {width:32px;height:32px} #g-ps .opp small {white-space:normal}
+  .room-roster {list-style:none;padding:0;margin:8px 0;display:grid;gap:6px} .room-roster li {display:flex;gap:6px;align-items:center;flex-wrap:wrap} .room-roster li span:last-child {flex:1;min-width:100px}
+  #room-side {min-width:0} #room-side #chat-panel {position:static;width:100%;max-height:none;box-shadow:none;margin:8px 0;padding:8px}
+  #room-side #chat-log {min-height:140px}
+  @media(max-width:780px){#game-layout.online{grid-template-columns:minmax(0,1fr)} #online-summary{grid-template-columns:repeat(2,minmax(0,1fr))} #table-board{padding:6px;border-radius:28px;gap:5px} #g-ps .opp{padding:5px;font-size:13px} #table-board.six .felt{grid-column:1/-1;grid-row:2} #table-board.six .opp[data-pos="left"],#table-board.six .opp[data-pos="right"]{grid-row:3!important} #table-board.six .opp.me{grid-row:4!important}}
+
+#top-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px} #top-tools button{min-width:0;padding:6px;font-size:14px}
+#extra-tools{margin:12px 0} #extra-tools summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 4px;font-weight:600} .extra-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px} .extra-grid button{font-size:14px;padding:6px;overflow-wrap:anywhere} .extra-grid button:nth-child(n+5){grid-column:span 2}
+#table-board{border-color:var(--table-rim,var(--acc));border-radius:48px;padding:12px;gap:8px} #table-board.six .felt{grid-column:1/-1;grid-row:2} #g-ps .opp{display:flex;flex-direction:column;text-align:center;justify-content:center;align-items:center;min-height:78px;line-height:1.35} #g-ps .opp b,#g-ps .opp small{display:block;width:100%} #g-ps .fan{height:40px} #g-ps .fan span{height:40px;width:28px;margin-left:-12px} #g-ps .fan span:first-child{margin-left:0} #g-tgt{justify-content:center} #witch-payment-live:empty{padding:0!important} #g-hand .hbtn,#g-tgt button{width:var(--witch-card-w,64px);height:var(--witch-card-h,92px)} #g-hand{padding-top:8px} #g-acts button{font-size:14px;padding:8px} @media(max-width:480px){#table-board{border-radius:34px;padding:8px} .extra-grid button{font-size:12px} #g-ps .opp{font-size:13px} }
+#g-ps .participant-rank{font-weight:600;color:var(--txt);font-size:.85em;overflow-wrap:anywhere}
+
+/* WITCH 014: responsive table, including browser zoom */
+#game-main {container-type:inline-size;}
+#table-board {grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(6px,1.2cqi,14px);padding:clamp(6px,2cqi,18px);border-radius:clamp(18px,5cqi,48px);}
+#table-board .felt {grid-column:1/-1;grid-row:2;}
+#table-board.six .felt {grid-column:1/-1;grid-row:2;}
+#g-ps .opp {padding:8px 4px;min-width:0;align-self:stretch;justify-content:flex-start;font-size:1rem;overflow-wrap:break-word;}
+#g-ps .opp .av {width:clamp(36px,7cqi,60px);height:clamp(36px,7cqi,60px);font-size:1.15rem;}
+#g-ps .opp small {font-size:.85em;overflow-wrap:break-word;word-break:normal;}
+#g-ps .participant-rank {overflow-wrap:break-word;word-break:normal;}
+#g-ps .rank-prefix {display:block;}
+#g-ps .fan {width:100%;max-width:150px;min-width:0;height:auto;display:flex;justify-content:center;align-items:center;gap:2px;margin-top:auto;padding-top:5px;}
+#g-ps .fan span,#g-ps .fan span:first-child {flex:0 1 25px;min-width:0;width:auto;height:auto;aspect-ratio:2/3;margin:0;}
+#g-ps .fan svg {display:block;width:100%;height:100%;}
+#g-ps .opp[data-pos="left"],#g-ps .opp[data-pos="right"],#g-ps .opp.me {grid-row:auto!important;}
+#table-board:not(.six) .opp {grid-column:2/6!important;}
+#table-board:not(.six) .opp.me {grid-row:3!important;}
+#table-board.six .opp[data-rel="2"] {grid-column:1/3!important;grid-row:1!important;}
+#table-board.six .opp[data-rel="3"] {grid-column:3/5!important;grid-row:1!important;}
+#table-board.six .opp[data-rel="4"] {grid-column:5/7!important;grid-row:1!important;}
+#table-board.six .opp[data-rel="1"] {grid-column:1/3!important;grid-row:3!important;}
+#table-board.six .opp[data-rel="5"] {grid-column:5/7!important;grid-row:3!important;}
+#table-board.six .opp.me {grid-column:3/5!important;grid-row:3!important;}
+#g-ps .bub {white-space:normal;max-width:100%;overflow-wrap:anywhere;}
+#g-hand .hbtn,#g-tgt button {max-width:100%;height:auto;aspect-ratio:64/92;flex-shrink:0;}
+#g-acts button {min-width:0;overflow-wrap:break-word;}
+@container (max-width: 460px) {
+ #table-board.six .opp[data-rel="2"] {grid-column:1/4!important;grid-row:1!important;}
+ #table-board.six .opp[data-rel="3"] {grid-column:4/7!important;grid-row:1!important;}
+ #table-board.six .opp[data-rel="4"] {grid-column:2/6!important;grid-row:2!important;}
+ #table-board.six .felt {grid-row:3;}
+ #table-board.six .opp[data-rel="1"] {grid-column:1/4!important;grid-row:4!important;}
+ #table-board.six .opp[data-rel="5"] {grid-column:4/7!important;grid-row:4!important;}
+ #table-board.six .opp.me {grid-column:2/6!important;grid-row:5!important;}
+}
+@container (max-width: 260px) {
+ #table-board.six .opp[data-rel] {grid-column:1/-1!important;}
+ #table-board.six .opp[data-rel="3"] {grid-row:2!important;}
+ #table-board.six .opp[data-rel="4"] {grid-row:3!important;}
+ #table-board.six .felt {grid-row:4;}
+ #table-board.six .opp[data-rel="1"] {grid-row:5!important;}
+ #table-board.six .opp[data-rel="5"] {grid-row:6!important;}
+ #table-board.six .opp.me {grid-row:7!important;}
+}
+@media(max-width:480px){#top-tools,.extra-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.extra-grid button:nth-child(n+5){grid-column:auto}#top-tools button,.extra-grid button{font-size:.9rem;overflow-wrap:break-word}section{padding:8px}}
+
+ .w17{display:block;overflow:visible}.w17>button{width:100%;border:1px solid #d7ad60}.w17-tabs,.w17-phrases,.w17-emoji{display:grid;gap:6px;padding:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.w17-emoji{grid-template-columns:repeat(4,minmax(0,1fr))}.w17 button{white-space:normal;overflow-wrap:anywhere;min-height:44px}.w17-emoji button{font-size:11px;padding:4px;border:1px solid #d7ad60}.w17-emoji span{display:block;font-size:28px}.w17 [aria-pressed=true]{outline:2px solid #d7ad60}.bub{background:#211337;color:#fff;border:2px solid #d7ad60;animation:w17appear .3s ease-out}.bub::after{border-top-color:#d7ad60}@keyframes w17appear{from{opacity:0;transform:translateX(-50%) scale(.8)}to{opacity:1;transform:translateX(-50%) scale(1)}}@media(prefers-reduced-motion:reduce){.bub{animation:none}}
+
+.w17-emoji,.w17-phrases{max-height: min(48vh,420px);overflow-y:auto}.w17-emoji button{min-height:56px}.w17-emoji button span{font-size:30px;line-height:1.2}
+</style>
+<link rel="stylesheet" href="./witch-lobby.css?v=018B-layout1">
+</head>
+<body>
+<main id="main">
+  <div class="row fit" style="justify-content:space-between;">
+    <a id="back" class="btn sec" href="../index.html" data-k="back"></a>
+    <span id="gem"></span>
+    <select id="o-lng" aria-label="Language" style="width:auto;"><option value="uk">Українська</option><option value="en">English</option><option value="ru">Русский</option><option value="de">Deutsch</option></select>
+  </div>
+  <div class="row" id="top-tools" role="toolbar" data-aria="toolsAria">
+    <button type="button" id="btn-repeat" class="sec" data-k="repeat"></button>
+
+    <button type="button" id="btn-chat" class="sec" aria-expanded="false" aria-controls="chat-panel"><span data-k="chat"></span><span id="chat-n" class="badge" hidden></span></button>
+    <button type="button" id="btn-tbl" class="sec" aria-haspopup="dialog" data-k="tbl"></button>
+    <button type="button" id="btn-stats" class="sec" aria-haspopup="dialog" data-k="stats"></button>
+
+    <button type="button" id="b-resume" class="sec" hidden></button><button type="button" id="btn-table" hidden data-k="tbl"></button>
+  </div>
+
+  <details id="extra-tools"><summary id="extra-title"></summary><div class="extra-grid"><button class="sec" id="extra-roster"></button>    <button type="button" id="btn-rules" class="sec" aria-expanded="false" aria-controls="rules-panel" data-k="rules"></button><button class="sec" id="extra-shop"></button><button class="sec" id="extra-settings"></button><button class="sec" id="extra-help"></button><button class="sec" id="extra-collection" disabled></button></div><section id="extra-content" hidden><div id="extra-list" hidden></div><div id="extra-config" hidden><label for="card-size" id="size-label"></label><select id="card-size"></select></div></section></details>
+  <section id="rules-panel" hidden aria-labelledby="rules-h">
+    <h2 id="rules-h" tabindex="-1" data-k="rtitle"></h2>
+    <div data-rules-body></div>
+    <div class="row"><button type="button" id="btn-close-rules" data-k="close"></button></div>
+  </section>
+
+  <section id="welcome" aria-labelledby="h-welcome">
+    <h1 id="h-welcome" tabindex="-1" data-k="title"></h1>
+    <p data-k="welcome"></p>
+    <div class="row"><button type="button" id="b-open-tbl" data-k="tbl"></button></div><p id="resume-live" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="game" hidden aria-labelledby="h-game">
+    <h2 id="h-game" tabindex="-1" data-k="title"></h2>
+    <div class="info"><span id="i-mode"></span><span id="i-disc"></span></div>
+    <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div><div id="witch-payment-live" role="alert" aria-atomic="true" style="padding:8px;overflow-wrap:anywhere;color:#fff"></div>
+    <div id="connection-live" role="status" aria-live="polite" aria-atomic="true"></div><p id="timer" class="status" role="timer" aria-live="off" hidden></p>
+    <div id="online-summary" hidden></div><div id="game-layout"><div id="game-main">
+    <div id="reveal" hidden><span class="card witch" id="rv-card" aria-hidden="true"></span><b id="rv-t"></b></div>
+    <div id="table-board"><div id="g-ps" class="opps" role="group" data-aria="cntAria"></div><div class="felt">
+      <h2 id="tgt-h"></h2>
+      <div id="g-tgt" class="tgt" role="toolbar" aria-orientation="horizontal"></div>
+    </div>
+    </div><div id="w17-live" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div><div id="phr" class="phr" role="group" data-aria="phrAria"></div>
+    <div id="g-acts" class="row" role="toolbar" aria-orientation="horizontal">
+      <button type="button" id="b-pair" data-k="pairB"></button>
+      <button type="button" id="b-autod" class="sec" aria-pressed="false"></button>
+      <button type="button" id="b-shuf" class="sec"></button>
+    </div>
+    <div id="g-hand" class="hand" role="toolbar" aria-orientation="horizontal"></div>
+
+    <div id="end" class="row" hidden>
+      <button type="button" id="b-again" data-k="again"></button>
+      <button type="button" id="b-retry-settle" hidden></button><button type="button" id="b-menu" class="sec" data-k="tbl"></button>
+    </div>
+    </div><aside id="room-side" hidden><h2 id="room-roster-title"></h2><ul id="room-roster" class="room-roster"></ul></aside></div>
+  </section>
+</main>
+
+<section id="chat-panel" class="sheet" hidden aria-labelledby="chat-h">
+  <h2 id="chat-h" data-k="chatT"></h2>
+  <ul id="chat-log" role="log" aria-live="off"></ul><p id="chat-status" role="status" aria-live="polite"></p>
+  <form id="chat-form" autocomplete="off">
+    <label for="chat-in" data-k="chatLbl"></label>
+    <input id="chat-in" type="text" maxlength="200" autocomplete="off">
+    <div class="row"><button type="submit" data-k="send"></button><button type="button" id="chat-x" class="sec" data-k="close"></button></div><div class="row"><button type="button" id="voice-record"></button><button type="button" id="voice-stop" hidden></button><button type="button" id="voice-cancel" hidden></button></div>
+  </form>
+</section>
+
+<div id="stats-modal" class="modal" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="stats-h">
+    <h2 id="stats-h" tabindex="-1" data-k="stT"></h2>
+    <div id="stats-body"></div>
+    <div class="row"><button type="button" id="stats-x" data-k="close"></button></div>
+  </div>
+</div>
+
+<div id="table-modal" class="modal" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="tb-h">
+    <header class="witch-modal-head"><h2 id="tb-h" tabindex="-1" data-k="tbT"></h2><button type="button" id="tb-x" aria-label="Закрити">×</button></header>
+    <div class="row tabs" role="tablist">
+      <button type="button" role="tab" id="tab-bots" aria-selected="true" aria-controls="pan-bots" data-k="tabBots"></button>
+      <button type="button" role="tab" id="tab-online" aria-selected="false" aria-controls="pan-online" tabindex="-1" data-k="tabOnline"></button>
+    </div>
+    <div id="pan-bots" role="tabpanel" aria-labelledby="tab-bots"><p id="public-practice" role="status" hidden></p><div class="witch-form">
+      <label for="o-deck" data-k="deck"></label>
+      <select id="o-deck"><option value="36" selected data-k="n36"></option><option value="52" data-k="n52"></option></select>
+      <label for="o-pl" data-k="pl"></label><select id="o-pl"></select>
+      <label for="o-lv" data-k="lvl"></label>
+      <select id="o-lv"><option value="1" selected data-k="lv1"></option><option value="3" data-k="lv3"></option><option value="2" data-k="lv2"></option></select>
+      <label class="chk" for="o-autod"><input type="checkbox" id="o-autod"><span data-k="autoD"></span></label>
+      </div><div class="row"><button type="button" id="b-start" data-k="start"></button></div><div class="witch-decoration" aria-hidden="true"></div>
+    </div>
+    <div id="pan-online" role="tabpanel" aria-labelledby="tab-online" hidden>
+      <div id="on-menu"><p id="public-online-notice" role="status" hidden></p>
+        <div id="on-choice"><button type="button" id="b-show-create" data-k="createB"></button><button type="button" id="b-show-join" data-k="joinT"></button><div class="witch-decoration" aria-hidden="true"></div></div>
+        <div id="on-create" class="witch-form" hidden><button type="button" class="sec" id="b-back-create"></button>
+        <h3 data-k="create"></h3>
+        <label for="o-cdeck" data-k="deck"></label>
+        <select id="o-cdeck"><option value="36" selected data-k="n36"></option><option value="52" data-k="n52"></option></select>
+        <label for="o-cpl" id="l-opponents"></label><select id="o-cpl"></select><p id="create-total" aria-live="polite"></p>
+        <label for="o-clv" data-k="lvl"></label>
+        <select id="o-clv"><option value="1" selected data-k="lv1"></option><option value="3" data-k="lv3"></option><option value="2" data-k="lv2"></option></select>
+        <p id="create-min" aria-live="polite"></p><div class="row"><button type="button" id="b-create" data-k="createB"></button></div></div>
+        <div id="on-join" class="witch-form" hidden><button type="button" class="sec" id="b-back-join"></button><h3 data-k="joinT"></h3>
+        <label for="o-code" data-k="code"></label>
+        <input id="o-code" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+        <div class="row"><button type="button" id="b-join" class="sec" data-k="join"></button></div><details><summary id="rooms-summary"></summary><ul id="rooms-list" aria-live="polite"></ul></details></div>
+      </div>
+      <div id="on-lobby" hidden>
+        <div class="witch-info"><p id="room-code"></p><p id="lobby-balance"></p><p id="lobby-min"></p><p id="lobby-payout"></p>
+        <div class="row"><button type="button" id="b-copy-code" class="sec" data-k="copyCode"></button><button type="button" id="b-copy-link" class="sec" data-k="copyLink"></button></div>
+        </div><div id="bet-row">
+          <p id="quick-label"></p><div class="quick-bets" role="group" aria-labelledby="quick-label"><button type="button" data-bet="5" aria-pressed="false">5</button><button type="button" data-bet="10" aria-pressed="false">10</button><button type="button" data-bet="25" aria-pressed="false">25</button><button type="button" data-bet="50" aria-pressed="false">50</button></div>
+          <label for="i-bet" id="l-bet"></label>
+          <div class="bet-input"><button type="button" id="bet-minus">−</button><input id="i-bet" type="text" inputmode="numeric" maxlength="4" autocomplete="off"><button type="button" id="bet-plus">+</button></div>
+          <div class="row"><button type="button" id="b-bet" data-k="betOk"></button></div>
+        </div>
+        <ul id="lobby-seats"></ul><p id="room-ready" role="status" aria-live="polite" aria-atomic="true"></p><p id="pot" aria-live="polite"></p>
+        <div id="host-ctl" class="row" hidden>
+          <button type="button" id="b-addbot" class="sec" data-k="addBot"></button>
+          <button type="button" id="b-fill" class="sec" data-k="botFill"></button>
+          <button type="button" id="b-startroom" data-k="startRoom"></button>
+        </div>
+        <div class="row room-actions"><button type="button" id="b-cancel-ready" hidden></button><button type="button" id="b-retry-room" hidden></button></div><p id="room-msg" class="status" role="status" aria-live="polite"></p>
+        <div class="row"><button type="button" id="b-leave" class="dng" data-k="leave"></button></div>
+      </div>
+    </div>
+    <p id="tb-msg" class="status" aria-live="polite"></p>
+
+  </div>
+</div>
+
+<script type="module" src="../club-core.js?v=019E"></script>
+<script src="./witch-live.js?v=017B"></script>
+<script type="module">
+
+import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+const CC = window.ClubCore, $ = id => document.getElementById(id);
+const LANGS = ['uk', 'en', 'ru', 'de'];
+const X = {
+  uk: {
+    back: `← До каталогу`, repeat: `Повторити`, rules: `Правила`, tbl: `Стіл`, stats: `Статистика`, chat: `Чат`, close: `Закрити`, title: `Відьма`, rtitle: `Правила гри «Відьма»`, toolsAria: `Керування грою`, cntAria: `Кількість карт на руках`, phrAria: `Швидкі фрази`,
+    welcome: `Оберіть стіл: гра з ботами або онлайн-кімната. Усі 4 Дами в колоді, пікова Дама — це Відьма.`, tbT: `Налаштування столу`, tabBots: `Гра з ботами`, tabOnline: `Онлайн-кімната`,
+    deck: `Колода`, n36: `36 карт (6–Туз)`, n52: `52 карти (2–Туз)`, pl: `Кількість гравців`, plN: `Гравців: {0} (по {1} карт)`, plFix: `Кількість гравців змінено на {0}: для колоди {1} карт можливі лише такі варіанти.`,
+    lvl: `Рівень складності`, lv1: `Легкий`, lv3: `Середній`, lv2: `Важкий`, autoD: `Автоскидання пар (1 💎)`, start: `Почати гру`, again: `Нова гра`,
+    you: `Ви`, youTo: `вас`, bot: `Бот {0}`, hi: `Раді вітати вас у грі Відьма! Бажаю удачі!`, dkN: `колода {0}`, plLbl: `Гравців: {0}`, discN: `Скинуто пар: {0}`,
+    tgtMe: `Ваш хід: оберіть карту в гравця {0}`, tgtOt: `Хід: {0} тягне карту у {1}`, tgtPairs: `Скиньте всі пари зі своєї руки`, tgtOver: `Гру завершено`, backCard: `Карта {0} з {1}`,
+    pairB: `Скинути пару`, autoDOn: `Автоскидання пар: увімкнено`, shufB: `Перетасувати (1 💎)`,
+    turnMe: `Ваш хід: тягніть карту у {0}.`, turn: `Хід: {0} тягне карту у {1}.`, drawMe: `Ви витягнули: {0}.`, drawOt: `{0} витягнув карту у {1}.`,
+    pairMe: `Ви скинули пару: {0}.`, pair: `{0} скинув пару: {1}.`, pairsNMe: `Ви скинули пар: {0}.`, pairsN: `{0} скинув пар: {1}.`, shufMe: `Ви перетасували карти.`, shuf: `{0} перетасував карти.`,
+    witchMe: `Ой, ви витягнули Відьму — даму піки!`, witch: `{0} витягнув Відьму — даму піки!`, outMe: `Ви вийшли з гри без карт!`, outM: `{0} вийшов без карт.`, startPlay: `Пари скинуто. Починаємо тягнути карти.`,
+    endLose: `Гра закінчена. Ви залишилися з Відьмою і програли.`, endR: `Гра закінчена. Відьма — {0}.`, endWin: `Гра закінчена. Відьма — {0}. Ви перемогли!`, rvMe: `Відьма у вас!`, rv: `{0} забрав Відьму!`,
+    cw1: `карта`, cw2: `карти`, cw5: `карт`, scMe: `у вас {0}`, scOt: `у {0} {1}`,
+    pairBad: `Ці карти не утворюють пару.`, pairWitch: `Пікову Даму скидати не можна.`, pickFirst: `Оберіть першу карту пари.`, pickTwo: `Оберіть другу карту пари й натисніть «Скинути пару».`, nturn: `Зараз не ваш хід.`, nopairs: `У вас немає пар для скидання.`,
+    needLogin: `Увійдіть в акаунт на головній сторінці, щоб користуватися платними функціями.`, noGems: `Для цієї дії потрібен щонайменше 1 алмаз.`, autoOnM: `Автоскидання пар увімкнено.`, autoHave: `Автоскидання пар уже увімкнено.`,
+    rw: `Плюс {0} алмазів.`, rw0: `Цього разу без алмазів.`, sb: `Серія перемог {0}: бонус плюс {1} алмазів.`, login: `Увійдіть в акаунт на головній сторінці, щоб отримувати алмази.`,
+    stT: `Статистика в «Відьмі»`, stBots: `Гра з ботами`, stOnline: `Онлайн-кімнати`, stM: `Показник`, stPlayed: `Партій`, stWins: `Перемог`, stLosses: `Поразок (був Відьмою)`, stStreak: `Поточна серія перемог`, stBest: `Найкраща серія`, stGems: `Зароблено алмазів`, stNet: `Підсумок за ставками`,
+    stSay: `{0}: партій {1}, перемог {2}, поразок, коли були Відьмою, {3}, поточна серія {4}, найкраща {5}, алмазів від ботів {6}, підсумок за ставками {7}.`,
+    create: `Створити кімнату`, createB: `Створити кімнату`, joinT: `Відкриті кімнати`, code: `Код кімнати (6 цифр)`, join: `Увійти за кодом`, copyCode: `Копіювати код`, copyLink: `Копіювати посилання`, copied: `Скопійовано.`, copyFail: `Не вдалося скопіювати.`,
+    noRoom: `Кімнату не знайдено, вона заповнена або гра вже почалась.`, codeBad: `Код має містити рівно 6 цифр.`, roomCode: `Код кімнати: {0}. Місць: {1}.`, seat: `Місце {0}: {1}`, free: `вільно`, joined: `{0} приєднався до кімнати.`, wait: `Чекаємо, поки хост почне гру.`,
+    addBot: `Додати бота на вільне місце`, botFill: `Заповнити ботами`, startRoom: `Почати гру`, needSeats: `Спершу заповніть усі місця.`, needBets: `Не всі гравці підтвердили ставки.`, leave: `Вийти з кімнати`, roomsNone: `Відкритих кімнат поки немає.`, roomItem: `{0}: {1}, колода {2}, місць {3} з {4}, {5}`, joinB: `Увійти`,
+    betOk: `Підтвердити ставку`, bet: `Ваша ставка (від {0} до {1} алмазів)`, betBad: `Ставка має бути від {0} до {1} алмазів.`, hardMin: `Важкий рівень: мінімальна ставка 10 алмазів, а на балансі має бути щонайменше 10.`, betHi: `Ставка не може перевищувати ваш баланс: {0} алмазів.`,
+    betNote: `{0}: ставка {1}, {2}.`, conf: `підтверджено`, notConf: `не підтверджено`, pot: `Спільний банк: {0} алмазів.`, paying: `Списуємо ставки…`, abort: `Не вдалося списати ставку, гру скасовано.`, payWin: `Ви виграли частку банку: плюс {0} алмазів.`, payBack: `Вашу ставку {0} алмазів повернено.`, payLose: `Ви залишилися Відьмою: ставку програно.`,
+    tmr: `Гравець {0} поза грою. Автоматичний хід і заміна ботом через {1} с.`, tmrStart: `{0}: вихід або втрата зв'язку. Чекаємо {1} секунд, потім його замінить бот.`, subBot: `{0} не повернувся: слот тимчасово веде бот.`, rtnM: `{0} повернувся і знову керує своїм ходом.`,
+    chatT: `Чат кімнати`, chatLbl: `Повідомлення (до 200 символів)`, send: `Надіслати`, chatUnread: `Непрочитаних: {0}`, chatErr: `Не вдалося надіслати повідомлення.`,
+    p1: `Ха-ха, ти відьма!`, p2: `От халепа!`, p3: `Ой, лишенько!`, p4: `Гарний хід!`, p5: `Думаю...`, p6: `Ну тримайся!`, p7: `Тягни, не бійся!`, p8: `Тільки не відьма!`, p9: `Не пощастило!`, p10: `Яка гарна пара!`, p11: `Дякую за гру!`
+  },
+  en: {
+    back: `← Back to catalog`, repeat: `Repeat`, rules: `Rules`, tbl: `Table`, stats: `Statistics`, chat: `Chat`, close: `Close`, title: `Old Maid`, rtitle: `Rules of Old Maid (Witch)`, toolsAria: `Game controls`, cntAria: `Cards in hands`, phrAria: `Quick phrases`,
+    welcome: `Choose a table: a game with bots or an online room. All 4 queens are in the deck, and the queen of spades is the Witch.`, tbT: `Table settings`, tabBots: `Game with bots`, tabOnline: `Online room`,
+    deck: `Deck`, n36: `36 cards (6–Ace)`, n52: `52 cards (2–Ace)`, pl: `Number of players`, plN: `Players: {0} ({1} cards each)`, plFix: `Number of players changed to {0}: only these options are possible for a {1}-card deck.`,
+    lvl: `Difficulty level`, lv1: `Easy`, lv3: `Medium`, lv2: `Hard`, autoD: `Auto-discard pairs (1 💎)`, start: `Start game`, again: `New game`,
+    you: `You`, youTo: `you`, bot: `Bot {0}`, hi: `Welcome to the game Old Maid! Good luck!`, dkN: `deck {0}`, plLbl: `Players: {0}`, discN: `Pairs discarded: {0}`,
+    tgtMe: `Your turn: choose a card from {0}`, tgtOt: `Turn: {0} draws from {1}`, tgtPairs: `Discard all pairs from your hand`, tgtOver: `The game is over`, backCard: `Card {0} of {1}`,
+    pairB: `Discard pair`, autoDOn: `Auto-discard pairs: on`, shufB: `Shuffle (1 💎)`,
+    turnMe: `Your turn: draw a card from {0}.`, turn: `Turn: {0} draws a card from {1}.`, drawMe: `You drew: {0}.`, drawOt: `{0} drew a card from {1}.`,
+    pairMe: `You discarded a pair: {0}.`, pair: `{0} discarded a pair: {1}.`, pairsNMe: `You discarded pairs: {0}.`, pairsN: `{0} discarded pairs: {1}.`, shufMe: `You shuffled your cards.`, shuf: `{0} shuffled the cards.`,
+    witchMe: `Oh, you drew the Witch — the queen of spades!`, witch: `{0} drew the Witch — the queen of spades!`, outMe: `You are out of cards and out of the game!`, outM: `{0} is out of cards.`, startPlay: `Pairs discarded. Now we draw cards.`,
+    endLose: `The game is over. You are left with the Witch and lose.`, endR: `The game is over. The Witch is {0}.`, endWin: `The game is over. The Witch is {0}. You win!`, rvMe: `You have the Witch!`, rv: `{0} took the Witch!`,
+    cw1: `card`, cw2: `cards`, cw5: `cards`, scMe: `you have {0}`, scOt: `{0} has {1}`,
+    pairBad: `These cards do not make a pair.`, pairWitch: `The queen of spades cannot be discarded.`, pickFirst: `Choose the first card of the pair.`, pickTwo: `Choose the second card and press “Discard pair”.`, nturn: `It is not your turn now.`, nopairs: `You have no pairs to discard.`,
+    needLogin: `Sign in on the main page to use paid features.`, noGems: `You need at least 1 diamond for this.`, autoOnM: `Auto-discard of pairs is on.`, autoHave: `Auto-discard of pairs is already on.`,
+    rw: `Plus {0} diamonds.`, rw0: `No diamonds this time.`, sb: `Win streak {0}: bonus plus {1} diamonds.`, login: `Sign in on the main page to earn diamonds.`,
+    stT: `Old Maid statistics`, stBots: `Games with bots`, stOnline: `Online rooms`, stM: `Measure`, stPlayed: `Games played`, stWins: `Wins`, stLosses: `Losses (was the Witch)`, stStreak: `Current win streak`, stBest: `Best streak`, stGems: `Diamonds earned`, stNet: `Net result of bets`,
+    stSay: `{0}: games {1}, wins {2}, losses as the Witch {3}, current streak {4}, best {5}, diamonds from bots {6}, net bets {7}.`,
+    create: `Create room`, createB: `Create room`, joinT: `Open rooms`, code: `Room code (6 digits)`, join: `Join by code`, copyCode: `Copy code`, copyLink: `Copy link`, copied: `Copied.`, copyFail: `Could not copy.`,
+    noRoom: `Room not found, full, or the game has already started.`, codeBad: `The code must be exactly 6 digits.`, roomCode: `Room code: {0}. Seats: {1}.`, seat: `Seat {0}: {1}`, free: `free`, joined: `{0} joined the room.`, wait: `Waiting for the host to start the game.`,
+    addBot: `Add a bot to a free seat`, botFill: `Fill with bots`, startRoom: `Start game`, needSeats: `Fill all seats first.`, needBets: `Not all players have confirmed their bets.`, leave: `Leave room`, roomsNone: `There are no open rooms yet.`, roomItem: `{0}: {1}, deck {2}, seats {3} of {4}, {5}`, joinB: `Join`,
+    betOk: `Confirm bet`, bet: `Your bet ({0} to {1} diamonds)`, betBad: `The bet must be from {0} to {1} diamonds.`, hardMin: `Hard level: the minimum bet is 10 diamonds, and your balance must be at least 10.`, betHi: `The bet cannot exceed your balance: {0} diamonds.`,
+    betNote: `{0}: bet {1}, {2}.`, conf: `confirmed`, notConf: `not confirmed`, pot: `Shared pot: {0} diamonds.`, paying: `Charging bets…`, abort: `Could not charge a bet, the game is cancelled.`, payWin: `You won a share of the pot: plus {0} diamonds.`, payBack: `Your bet of {0} diamonds was returned.`, payLose: `You were left as the Witch: the bet is lost.`,
+    tmr: `Player {0} is away. Automatic move and bot takeover in {1} s.`, tmrStart: `{0}: left or lost connection. Waiting {1} seconds, then a bot takes over.`, subBot: `{0} did not return: a bot now plays the seat temporarily.`, rtnM: `{0} is back and controls the turn again.`,
+    chatT: `Room chat`, chatLbl: `Message (up to 200 characters)`, send: `Send`, chatUnread: `Unread: {0}`, chatErr: `Could not send the message.`,
+    p1: `Ha-ha, you're the witch!`, p2: `Oh, what a mess!`, p3: `Oh dear me!`, p4: `Nice move!`, p5: `Thinking...`, p6: `Brace yourself!`, p7: `Draw, don't be afraid!`, p8: `Anything but the witch!`, p9: `Bad luck!`, p10: `What a lovely pair!`, p11: `Thanks for the game!`
+  },
+  ru: {
+    back: `← В каталог`, repeat: `Повторить`, rules: `Правила`, tbl: `Стол`, stats: `Статистика`, chat: `Чат`, close: `Закрыть`, title: `Ведьма`, rtitle: `Правила игры «Ведьма»`, toolsAria: `Управление игрой`, cntAria: `Количество карт на руках`, phrAria: `Быстрые фразы`,
+    welcome: `Выберите стол: игра с ботами или онлайн-комната. Все 4 дамы в колоде, дама пик — это Ведьма.`, tbT: `Настройки стола`, tabBots: `Игра с ботами`, tabOnline: `Онлайн-комната`,
+    deck: `Колода`, n36: `36 карт (6–Туз)`, n52: `52 карты (2–Туз)`, pl: `Количество игроков`, plN: `Игроков: {0} (по {1} карт)`, plFix: `Количество игроков изменено на {0}: для колоды {1} карт возможны только такие варианты.`,
+    lvl: `Уровень сложности`, lv1: `Лёгкий`, lv3: `Средний`, lv2: `Тяжёлый`, autoD: `Автосброс пар (1 💎)`, start: `Начать игру`, again: `Новая игра`,
+    you: `Вы`, youTo: `вас`, bot: `Бот {0}`, hi: `Рады приветствовать вас в игре Ведьма! Желаю удачи!`, dkN: `колода {0}`, plLbl: `Игроков: {0}`, discN: `Сброшено пар: {0}`,
+    tgtMe: `Ваш ход: выберите карту у игрока {0}`, tgtOt: `Ход: {0} тянет карту у {1}`, tgtPairs: `Сбросьте все пары из своей руки`, tgtOver: `Игра завершена`, backCard: `Карта {0} из {1}`,
+    pairB: `Сбросить пару`, autoDOn: `Автосброс пар: включён`, shufB: `Перетасовать (1 💎)`,
+    turnMe: `Ваш ход: тяните карту у {0}.`, turn: `Ход: {0} тянет карту у {1}.`, drawMe: `Вы вытянули: {0}.`, drawOt: `{0} вытянул карту у {1}.`,
+    pairMe: `Вы сбросили пару: {0}.`, pair: `{0} сбросил пару: {1}.`, pairsNMe: `Вы сбросили пар: {0}.`, pairsN: `{0} сбросил пар: {1}.`, shufMe: `Вы перетасовали карты.`, shuf: `{0} перетасовал карты.`,
+    witchMe: `Ой, вы вытянули Ведьму — даму пик!`, witch: `{0} вытянул Ведьму — даму пик!`, outMe: `Вы вышли из игры без карт!`, outM: `{0} вышел без карт.`, startPlay: `Пары сброшены. Начинаем тянуть карты.`,
+    endLose: `Игра окончена. Вы остались с Ведьмой и проиграли.`, endR: `Игра окончена. Ведьма — {0}.`, endWin: `Игра окончена. Ведьма — {0}. Вы победили!`, rvMe: `Ведьма у вас!`, rv: `{0} забрал Ведьму!`,
+    cw1: `карта`, cw2: `карты`, cw5: `карт`, scMe: `у вас {0}`, scOt: `у {0} {1}`,
+    pairBad: `Эти карты не образуют пару.`, pairWitch: `Даму пик сбрасывать нельзя.`, pickFirst: `Выберите первую карту пары.`, pickTwo: `Выберите вторую карту пары и нажмите «Сбросить пару».`, nturn: `Сейчас не ваш ход.`, nopairs: `У вас нет пар для сброса.`,
+    needLogin: `Войдите в аккаунт на главной странице, чтобы пользоваться платными функциями.`, noGems: `Для этого действия нужен хотя бы 1 алмаз.`, autoOnM: `Автосброс пар включён.`, autoHave: `Автосброс пар уже включён.`,
+    rw: `Плюс {0} алмазов.`, rw0: `В этот раз без алмазов.`, sb: `Серия побед {0}: бонус плюс {1} алмазов.`, login: `Войдите в аккаунт на главной странице, чтобы получать алмазы.`,
+    stT: `Статистика в «Ведьме»`, stBots: `Игра с ботами`, stOnline: `Онлайн-комнаты`, stM: `Показатель`, stPlayed: `Партий`, stWins: `Побед`, stLosses: `Поражений (были Ведьмой)`, stStreak: `Текущая серия побед`, stBest: `Лучшая серия`, stGems: `Заработано алмазов`, stNet: `Итог по ставкам`,
+    stSay: `{0}: партий {1}, побед {2}, поражений в роли Ведьмы {3}, текущая серия {4}, лучшая {5}, алмазов от ботов {6}, итог по ставкам {7}.`,
+    create: `Создать комнату`, createB: `Создать комнату`, joinT: `Открытые комнаты`, code: `Код комнаты (6 цифр)`, join: `Войти по коду`, copyCode: `Копировать код`, copyLink: `Копировать ссылку`, copied: `Скопировано.`, copyFail: `Не удалось скопировать.`,
+    noRoom: `Комната не найдена, заполнена или игра уже началась.`, codeBad: `Код должен состоять ровно из 6 цифр.`, roomCode: `Код комнаты: {0}. Мест: {1}.`, seat: `Место {0}: {1}`, free: `свободно`, joined: `{0} присоединился к комнате.`, wait: `Ждём, пока хост начнёт игру.`,
+    addBot: `Добавить бота на свободное место`, botFill: `Заполнить ботами`, startRoom: `Начать игру`, needSeats: `Сначала заполните все места.`, needBets: `Не все игроки подтвердили ставки.`, leave: `Выйти из комнаты`, roomsNone: `Открытых комнат пока нет.`, roomItem: `{0}: {1}, колода {2}, мест {3} из {4}, {5}`, joinB: `Войти`,
+    betOk: `Подтвердить ставку`, bet: `Ваша ставка (от {0} до {1} алмазов)`, betBad: `Ставка должна быть от {0} до {1} алмазов.`, hardMin: `Тяжёлый уровень: минимальная ставка 10 алмазов, а на балансе должно быть не менее 10.`, betHi: `Ставка не может превышать ваш баланс: {0} алмазов.`,
+    betNote: `{0}: ставка {1}, {2}.`, conf: `подтверждена`, notConf: `не подтверждена`, pot: `Общий банк: {0} алмазов.`, paying: `Списываем ставки…`, abort: `Не удалось списать ставку, игра отменена.`, payWin: `Вы выиграли долю банка: плюс {0} алмазов.`, payBack: `Ваша ставка {0} алмазов возвращена.`, payLose: `Вы остались Ведьмой: ставка проиграна.`,
+    tmr: `Игрок {0} вне игры. Автоматический ход и замена ботом через {1} с.`, tmrStart: `{0}: выход или потеря связи. Ждём {1} секунд, затем его заменит бот.`, subBot: `{0} не вернулся: место временно ведёт бот.`, rtnM: `{0} вернулся и снова управляет своим ходом.`,
+    chatT: `Чат комнаты`, chatLbl: `Сообщение (до 200 символов)`, send: `Отправить`, chatUnread: `Непрочитанных: {0}`, chatErr: `Не удалось отправить сообщение.`,
+    p1: `Ха-ха, ты ведьма!`, p2: `Вот незадача!`, p3: `Ой, беда!`, p4: `Хороший ход!`, p5: `Думаю...`, p6: `Ну держись!`, p7: `Тяни, не бойся!`, p8: `Только не ведьма!`, p9: `Не повезло!`, p10: `Какая красивая пара!`, p11: `Спасибо за игру!`
+  },
+  de: {
+    back: `← Zum Katalog`, repeat: `Wiederholen`, rules: `Regeln`, tbl: `Tisch`, stats: `Statistik`, chat: `Chat`, close: `Schließen`, title: `Hexe`, rtitle: `Regeln von Hexe (Schwarzer Peter)`, toolsAria: `Spielsteuerung`, cntAria: `Karten auf der Hand`, phrAria: `Schnelle Sätze`,
+    welcome: `Wählen Sie einen Tisch: Spiel gegen Bots oder Online-Raum. Alle 4 Damen sind im Spiel, die Pik-Dame ist die Hexe.`, tbT: `Tischeinstellungen`, tabBots: `Spiel gegen Bots`, tabOnline: `Online-Raum`,
+    deck: `Kartenspiel`, n36: `36 Karten (6–Ass)`, n52: `52 Karten (2–Ass)`, pl: `Anzahl der Spieler`, plN: `Spieler: {0} (je {1} Karten)`, plFix: `Spielerzahl auf {0} geändert: Für ein Spiel mit {1} Karten sind nur diese Varianten möglich.`,
+    lvl: `Schwierigkeitsstufe`, lv1: `Leicht`, lv3: `Mittel`, lv2: `Schwer`, autoD: `Paare automatisch ablegen (1 💎)`, start: `Spiel starten`, again: `Neues Spiel`,
+    you: `Sie`, youTo: `Ihnen`, bot: `Bot {0}`, hi: `Willkommen im Spiel Hexe! Viel Glück!`, dkN: `Spiel {0}`, plLbl: `Spieler: {0}`, discN: `Abgelegte Paare: {0}`,
+    tgtMe: `Sie sind dran: Wählen Sie eine Karte von {0}`, tgtOt: `Zug: {0} zieht von {1}`, tgtPairs: `Legen Sie alle Paare aus Ihrer Hand ab`, tgtOver: `Das Spiel ist beendet`, backCard: `Karte {0} von {1}`,
+    pairB: `Paar ablegen`, autoDOn: `Paare automatisch ablegen: an`, shufB: `Mischen (1 💎)`,
+    turnMe: `Sie sind dran: Ziehen Sie eine Karte von {0}.`, turn: `Zug: {0} zieht eine Karte von {1}.`, drawMe: `Sie haben gezogen: {0}.`, drawOt: `{0} hat eine Karte von {1} gezogen.`,
+    pairMe: `Sie haben ein Paar abgelegt: {0}.`, pair: `{0} hat ein Paar abgelegt: {1}.`, pairsNMe: `Sie haben Paare abgelegt: {0}.`, pairsN: `{0} hat Paare abgelegt: {1}.`, shufMe: `Sie haben die Karten gemischt.`, shuf: `{0} hat die Karten gemischt.`,
+    witchMe: `Oh, Sie haben die Hexe gezogen — die Pik-Dame!`, witch: `{0} hat die Hexe gezogen — die Pik-Dame!`, outMe: `Sie haben keine Karten mehr und sind aus dem Spiel!`, outM: `{0} hat keine Karten mehr.`, startPlay: `Paare abgelegt. Jetzt werden Karten gezogen.`,
+    endLose: `Das Spiel ist vorbei. Sie bleiben mit der Hexe übrig und verlieren.`, endR: `Das Spiel ist vorbei. Die Hexe ist {0}.`, endWin: `Das Spiel ist vorbei. Die Hexe ist {0}. Sie haben gewonnen!`, rvMe: `Sie haben die Hexe!`, rv: `{0} hat die Hexe genommen!`,
+    cw1: `Karte`, cw2: `Karten`, cw5: `Karten`, scMe: `Sie haben {0}`, scOt: `{0} hat {1}`,
+    pairBad: `Diese Karten bilden kein Paar.`, pairWitch: `Die Pik-Dame darf nicht abgelegt werden.`, pickFirst: `Wählen Sie die erste Karte des Paares.`, pickTwo: `Wählen Sie die zweite Karte und drücken Sie «Paar ablegen».`, nturn: `Sie sind gerade nicht dran.`, nopairs: `Sie haben keine Paare zum Ablegen.`,
+    needLogin: `Melden Sie sich auf der Hauptseite an, um kostenpflichtige Funktionen zu nutzen.`, noGems: `Dafür brauchen Sie mindestens 1 Diamanten.`, autoOnM: `Automatisches Ablegen der Paare ist an.`, autoHave: `Automatisches Ablegen der Paare ist schon an.`,
+    rw: `Plus {0} Diamanten.`, rw0: `Diesmal keine Diamanten.`, sb: `Siegesserie {0}: Bonus plus {1} Diamanten.`, login: `Melden Sie sich auf der Hauptseite an, um Diamanten zu verdienen.`,
+    stT: `Hexe-Statistik`, stBots: `Spiele gegen Bots`, stOnline: `Online-Räume`, stM: `Wert`, stPlayed: `Partien`, stWins: `Siege`, stLosses: `Niederlagen (war die Hexe)`, stStreak: `Aktuelle Siegesserie`, stBest: `Beste Serie`, stGems: `Verdiente Diamanten`, stNet: `Einsatzergebnis`,
+    stSay: `{0}: Partien {1}, Siege {2}, Niederlagen als Hexe {3}, aktuelle Serie {4}, beste {5}, Diamanten von Bots {6}, Einsatzergebnis {7}.`,
+    create: `Raum erstellen`, createB: `Raum erstellen`, joinT: `Offene Räume`, code: `Raumcode (6 Ziffern)`, join: `Mit Code beitreten`, copyCode: `Code kopieren`, copyLink: `Link kopieren`, copied: `Kopiert.`, copyFail: `Kopieren fehlgeschlagen.`,
+    noRoom: `Raum nicht gefunden, voll oder das Spiel hat schon begonnen.`, codeBad: `Der Code muss genau 6 Ziffern haben.`, roomCode: `Raumcode: {0}. Plätze: {1}.`, seat: `Platz {0}: {1}`, free: `frei`, joined: `{0} ist dem Raum beigetreten.`, wait: `Warten, bis der Host das Spiel startet.`,
+    addBot: `Bot auf freien Platz setzen`, botFill: `Mit Bots füllen`, startRoom: `Spiel starten`, needSeats: `Besetzen Sie zuerst alle Plätze.`, needBets: `Nicht alle Spieler haben ihre Einsätze bestätigt.`, leave: `Raum verlassen`, roomsNone: `Es gibt noch keine offenen Räume.`, roomItem: `{0}: {1}, Spiel {2}, Plätze {3} von {4}, {5}`, joinB: `Beitreten`,
+    betOk: `Einsatz bestätigen`, bet: `Ihr Einsatz ({0} bis {1} Diamanten)`, betBad: `Der Einsatz muss zwischen {0} und {1} Diamanten liegen.`, hardMin: `Stufe Schwer: Mindesteinsatz 10 Diamanten, und das Guthaben muss mindestens 10 betragen.`, betHi: `Der Einsatz darf Ihr Guthaben nicht übersteigen: {0} Diamanten.`,
+    betNote: `{0}: Einsatz {1}, {2}.`, conf: `bestätigt`, notConf: `nicht bestätigt`, pot: `Gemeinsamer Pott: {0} Diamanten.`, paying: `Einsätze werden abgebucht…`, abort: `Ein Einsatz konnte nicht abgebucht werden, das Spiel wurde abgebrochen.`, payWin: `Sie haben einen Anteil am Pott gewonnen: plus {0} Diamanten.`, payBack: `Ihr Einsatz von {0} Diamanten wurde zurückgegeben.`, payLose: `Sie sind als Hexe übrig geblieben: Der Einsatz ist verloren.`,
+    tmr: `Spieler {0} ist abwesend. Automatischer Zug und Botübernahme in {1} s.`, tmrStart: `{0}: Raum verlassen oder Verbindung verloren. Wir warten {1} Sekunden, dann übernimmt ein Bot.`, subBot: `{0} ist nicht zurückgekehrt: ein Bot spielt den Platz vorübergehend.`, rtnM: `{0} ist zurück und steuert den Zug wieder selbst.`,
+    chatT: `Raumchat`, chatLbl: `Nachricht (bis 200 Zeichen)`, send: `Senden`, chatUnread: `Ungelesen: {0}`, chatErr: `Die Nachricht konnte nicht gesendet werden.`,
+    p1: `Ha-ha, du bist die Hexe!`, p2: `So ein Pech!`, p3: `Oh je, oh je!`, p4: `Guter Zug!`, p5: `Ich überlege...`, p6: `Na, halt dich fest!`, p7: `Zieh nur, keine Angst!`, p8: `Nur nicht die Hexe!`, p9: `Pech gehabt!`, p10: `Was für ein schönes Paar!`, p11: `Danke fürs Spiel!`
+  }
+};
+X.uk.rulesArr = [
+  `Мета. Не залишитися з Відьмою — пікова Дама. Гравець, у якого наприкінці лишилася Відьма, програє; решта, що вийшли без карт, перемагають.`,
+  `Колода й гравці. Усі 4 Дами залишаються в колоді. Колода 36 карт: 2 гравці (по 18 карт) або 6 гравців (по 6 карт). Колода 52 карти: лише 2 гравці (по 26 карт). Так усі отримують парну кількість карт; інші варіанти недоступні.`,
+  `Пари. Дві карти одного номіналу (шістки, королі, валети тощо) скидаються у відбій. Дві непікові Дами теж утворюють пару. Пікову Даму скидати в парі заборонено. Наприкінці лишаються пікова Дама й остання непарна Дама.`,
+  `Хід. Спочатку всі скидають пари зі своєї руки. Потім гравці по колу тягнуть закриту карту з руки сусіда, після чого мусять скинути всі пари, що з'явилися. Хто лишився без карт, виходить із гри й перемагає. Гра триває, доки не лишиться один гравець — Відьма.`,
+  `Скидання пар. Безкоштовно вручну: оберіть першу карту, потім другу й натисніть «Скинути пару». Кнопка «Автоскидання пар (1 💎)» за 1 алмаз на партію скидає всі дозволені пари автоматично.`,
+  `Перетасування. Кнопка «Перетасувати (1 💎)» над рукою за 1 алмаз випадково перемішує ваші карти (у грі з ботами й в онлайні, якщо в руці щонайменше 2 карти). Боти забувають відомі позиції карт в перетасованій руці; в онлайні новий порядок синхронізується.`,
+  `Рівні й алмази. На Легкому рівні боти тягнуть навмання, на Середньому використовують коротку власну пам’ять, на Важкому — довшу пам’ять та пошук пар серед відомих карт. Проти ботів за перемогу нараховуються алмази за відсотковими шансами, як у «Дураку» (Легкий — базові, Важкий — підвищені, плюс бонус за кожну 5-ту перемогу поспіль); гості без нагород.`,
+  `Онлайн-кімнати. «Стіл» → «Онлайн-кімната»: створіть кімнату (колода, 2 або 6 місць, рівень) і поділіться кодом чи посиланням або оберіть відкриту кімнату зі списку. Хост може додати ботів. На Легкому рівні ставка від 0 алмазів, на Середньому — від 5, на Важкому — від 10. Ставки списуються на старті, а банк ділиться порівну між усіма, хто не залишився Відьмою; якщо переможців-людей немає, ставки повертаються. Поки гравець на зв'язку, часу на хід немає; таймер 60 секунд вмикається лише після виходу чи втрати зв'язку, далі слот веде бот.`,
+  `Диктор, лічильники та звуки. Диктор називає витягнуті карти словами, скинуті пари, перетасування й регулярно кількість карт на руках; символи мастей і смайли не озвучуються. Лічильники карт видно біля кожного гравця. Звукові ефекти синтезуються й вимикаються в налаштуваннях сайту; коли хтось витягує Відьму, лунає її сміх.`,
+  `Фрази й чат. Панель із 11 швидких фраз показує бабл і озвучує репліку з емоційною інтонацією; боти відповідають за контекстом. В онлайн-кімнаті є текстовий чат із лічильником непрочитаних, вхідні повідомлення озвучуються. Кнопка «Статистика» показує партії, перемоги, поразки у ролі Відьми, серії та алмази.`,
+  `Клавіші. H — правила, R — повторити, T — озвучити рахунок карт. ←/→ по колу, ↑/↓ між зонами: дії, колода сусіда, ваша рука.`
+];
+X.en.rulesArr = [
+  `Goal. Do not be left with the Witch, the queen of spades. The player left with the Witch loses; everyone who goes out of cards wins.`,
+  `Deck and players. All 4 queens stay in the deck. A 36-card deck: 2 players (18 cards each) or 6 players (6 cards each). A 52-card deck: only 2 players (26 cards each). This way everyone gets an even number of cards; other counts are unavailable.`,
+  `Pairs. Two cards of the same rank (sixes, kings, jacks and so on) are discarded. Two non-spade queens also make a pair. The queen of spades may never be discarded in a pair. In the end the queen of spades and the last odd queen remain.`,
+  `Turns. First everybody discards pairs from their hand. Then players in turn draw a face-down card from the neighbour's hand and must discard every pair that appears. Whoever runs out of cards leaves the game and wins. The game goes on until one player — the Witch — is left.`,
+  `Discarding pairs. Free and manual: choose the first card, then the second and press “Discard pair”. The “Auto-discard pairs (1 💎)” button costs 1 diamond per game and discards all allowed pairs automatically.`,
+  `Shuffling. The “Shuffle (1 💎)” button above your hand costs 1 diamond and randomly reorders your cards (against bots and online, with at least 2 cards in hand). Bots forget remembered positions in a shuffled hand; online the new order is synchronized.`,
+  `Levels and diamonds. On Easy bots draw at random, on Medium they use short personal memory, on Hard longer memory and known matching cards. Against bots a win earns diamonds with the same percentage chances as in Durak (Easy is basic, Hard is increased, plus a bonus for every 5th win in a row); guests play without rewards.`,
+  `Online rooms. “Table” → “Online room”: create a room (deck, 2 or 6 seats, level) and share the code or link, or pick an open room from the list. The host may add bots. On Easy the bet starts at 0 diamonds, on Medium at 5, on Hard at 10. Bets are charged at the start and the pot is split equally between everyone who is not left as the Witch; if there are no human winners the bets are returned. While a player is connected there is no time limit; a 60-second timer starts only after leaving or losing connection, then a bot takes the seat.`,
+  `Narrator, counters and sounds. The narrator names drawn cards in words, discarded pairs, shuffles and regularly the number of cards in hands; suit symbols and emoticons are never read out. Card counters are shown next to every player. Sound effects are synthesized and follow the site's sound setting; when someone draws the Witch, her cackle is heard.`,
+  `Phrases and chat. The panel of 11 quick phrases shows a bubble and speaks the line with an emotional intonation; bots answer in context. An online room has a text chat with an unread counter, and incoming messages are read out. The Statistics button shows games, wins, losses as the Witch, streaks and diamonds.`,
+  `Keys. H — rules, R — repeat, T — read out the card count. ←/→ in a loop, ↑/↓ between zones: actions, the neighbour's cards, your hand.`
+];
+X.ru.rulesArr = [
+  `Цель. Не остаться с Ведьмой — дамой пик. Игрок, у которого в конце осталась Ведьма, проигрывает; остальные, вышедшие без карт, побеждают.`,
+  `Колода и игроки. Все 4 дамы остаются в колоде. Колода 36 карт: 2 игрока (по 18 карт) или 6 игроков (по 6 карт). Колода 52 карты: только 2 игрока (по 26 карт). Так все получают чётное число карт; другие варианты недоступны.`,
+  `Пары. Две карты одного номинала (шестёрки, короли, валеты и т. д.) сбрасываются. Две непиковые дамы тоже образуют пару. Даму пик сбрасывать в паре запрещено. В конце остаются дама пик и последняя непарная дама.`,
+  `Ход. Сначала все сбрасывают пары из своей руки. Затем игроки по кругу тянут закрытую карту из руки соседа и обязаны сбросить все появившиеся пары. Кто остался без карт, выходит из игры и побеждает. Игра идёт, пока не останется один игрок — Ведьма.`,
+  `Сброс пар. Бесплатно вручную: выберите первую карту, затем вторую и нажмите «Сбросить пару». Кнопка «Автосброс пар (1 💎)» за 1 алмаз на партию сбрасывает все разрешённые пары автоматически.`,
+  `Перетасовка. Кнопка «Перетасовать (1 💎)» над рукой за 1 алмаз случайно перемешивает ваши карты (против ботов и онлайн, если в руке не менее 2 карт). Боты забывают известные позиции карт в перетасованной руке; онлайн новый порядок синхронизируется.`,
+  `Уровни и алмазы. На Лёгком уровне боты тянут наугад, на Среднем используют краткую собственную память, на Тяжёлом — более долгую память и поиск известных пар. Против ботов за победу начисляются алмазы с теми же процентными шансами, что и в «Дураке» (Лёгкий — базовые, Тяжёлый — повышенные, плюс бонус за каждую 5-ю победу подряд); гости без наград.`,
+  `Онлайн-комнаты. «Стол» → «Онлайн-комната»: создайте комнату (колода, 2 или 6 мест, уровень) и поделитесь кодом или ссылкой либо выберите открытую комнату из списка. Хост может добавить ботов. На Лёгком уровне ставка от 0 алмазов, на Среднем от 5, на Тяжёлом от 10. Ставки списываются на старте, а банк делится поровну между всеми, кто не остался Ведьмой; если игроков-победителей нет, ставки возвращаются. Пока игрок на связи, времени на ход нет; таймер 60 секунд включается только после выхода или потери связи, затем место ведёт бот.`,
+  `Диктор, счётчики и звуки. Диктор называет вытянутые карты словами, сброшенные пары, перетасовки и регулярно количество карт на руках; символы мастей и смайлы не озвучиваются. Счётчики карт видны рядом с каждым игроком. Звуковые эффекты синтезируются и отключаются в настройках сайта; когда кто-то вытягивает Ведьму, звучит её смех.`,
+  `Фразы и чат. Панель из 11 быстрых фраз показывает бабл и озвучивает реплику с эмоциональной интонацией; боты отвечают по контексту. В онлайн-комнате есть текстовый чат со счётчиком непрочитанных, входящие сообщения озвучиваются. Кнопка «Статистика» показывает партии, победы, поражения в роли Ведьмы, серии и алмазы.`,
+  `Клавиши. H — правила, R — повторить, T — озвучить счёт карт. ←/→ по кругу, ↑/↓ между зонами: действия, карты соседа, ваша рука.`
+];
+X.de.rulesArr = [
+  `Ziel. Nicht mit der Hexe, der Pik-Dame, übrig bleiben. Wer am Ende die Hexe hat, verliert; alle anderen, die ihre Karten los sind, gewinnen.`,
+  `Kartenspiel und Spieler. Alle 4 Damen bleiben im Spiel. 36 Karten: 2 Spieler (je 18 Karten) oder 6 Spieler (je 6 Karten). 52 Karten: nur 2 Spieler (je 26 Karten). So erhalten alle eine gerade Kartenzahl; andere Varianten sind nicht verfügbar.`,
+  `Paare. Zwei Karten gleichen Werts (Sechsen, Könige, Buben usw.) werden abgelegt. Zwei Damen, die keine Pik-Damen sind, bilden ebenfalls ein Paar. Die Pik-Dame darf nie in einem Paar abgelegt werden. Am Ende bleiben die Pik-Dame und die letzte ungepaarte Dame übrig.`,
+  `Ablauf. Zuerst legen alle Paare aus ihrer Hand ab. Dann ziehen die Spieler reihum eine verdeckte Karte aus der Hand des Nachbarn und müssen jedes entstandene Paar ablegen. Wer keine Karten mehr hat, scheidet aus und gewinnt. Das Spiel dauert, bis nur noch ein Spieler — die Hexe — übrig ist.`,
+  `Paare ablegen. Kostenlos von Hand: Wählen Sie die erste Karte, dann die zweite und drücken Sie «Paar ablegen». Die Taste «Paare automatisch ablegen (1 💎)» kostet 1 Diamanten pro Partie und legt alle erlaubten Paare automatisch ab.`,
+  `Mischen. Die Taste «Mischen (1 💎)» über Ihrer Hand kostet 1 Diamanten und ordnet Ihre Karten zufällig neu (gegen Bots und online, bei mindestens 2 Karten). Bots vergessen bekannte Kartenpositionen in einer gemischten Hand; online wird die neue Reihenfolge synchronisiert.`,
+  `Stufen und Diamanten. Bei Leicht ziehen die Bots zufällig, bei Mittel nutzen sie ein kurzes persönliches Gedächtnis, bei Schwer ein längeres Gedächtnis und bekannte passende Karten. Gegen Bots bringt ein Sieg Diamanten mit denselben prozentualen Chancen wie bei Durak (Leicht ist die Basis, Schwer erhöht, plus Bonus für jeden 5. Sieg in Folge); Gäste spielen ohne Belohnung.`,
+  `Online-Räume. «Tisch» → «Online-Raum»: Erstellen Sie einen Raum (Spiel, 2 oder 6 Plätze, Stufe) und teilen Sie Code oder Link, oder wählen Sie einen offenen Raum aus der Liste. Der Host kann Bots hinzufügen. Bei Leicht beginnt der Einsatz bei 0 Diamanten, bei Mittel bei 5, bei Schwer bei 10. Die Einsätze werden zu Beginn abgebucht, und der Pott wird gleichmäßig unter allen aufgeteilt, die nicht als Hexe übrig bleiben; gibt es keine menschlichen Sieger, werden die Einsätze zurückgegeben. Solange ein Spieler verbunden ist, gibt es kein Zeitlimit; ein 60-Sekunden-Timer startet erst nach dem Verlassen oder Verbindungsverlust, dann übernimmt ein Bot.`,
+  `Sprecher, Zähler und Töne. Der Sprecher nennt gezogene Karten in Worten, abgelegte Paare, das Mischen und regelmäßig die Kartenzahl auf den Händen; Farbsymbole und Emoticons werden nie vorgelesen. Kartenzähler stehen bei jedem Spieler. Soundeffekte werden synthetisiert und folgen der Toneinstellung der Seite; wenn jemand die Hexe zieht, ertönt ihr Kichern.`,
+  `Sätze und Chat. Die Leiste mit 11 schnellen Sätzen zeigt eine Sprechblase und spricht die Zeile mit emotionaler Betonung; Bots antworten passend. Ein Online-Raum hat einen Textchat mit Zähler für Ungelesenes, eingehende Nachrichten werden vorgelesen. Die Taste «Statistik» zeigt Partien, Siege, Niederlagen als Hexe, Serien und Diamanten.`,
+  `Tasten. H — Regeln, R — Wiederholen, T — Kartenzahl vorlesen. ←/→ im Kreis, ↑/↓ zwischen den Bereichen: Aktionen, Karten des Nachbarn, Ihre Hand.`
+];
+CC.addI18n(X);
+const m = (k, ...a) => CC.t(k, ...a);
+const rl = c => CC.rankLabel(c);
+const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const R = CC.rtdb;
+
+// ---------- чиста озвучка карт: лише слова, без символів мастей і емодзі ----------
+const RN = {
+  uk: { 2: 'два', 3: 'три', 4: 'чотири', 5: "п'ять", 6: 'шість', 7: 'сім', 8: 'вісім', 9: "дев'ять", 10: 'десять', 11: 'валет', 12: 'дама', 13: 'король', 14: 'туз' },
+  en: { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'jack', 12: 'queen', 13: 'king', 14: 'ace' },
+  ru: { 2: 'два', 3: 'три', 4: 'четыре', 5: 'пять', 6: 'шесть', 7: 'семь', 8: 'восемь', 9: 'девять', 10: 'десять', 11: 'валет', 12: 'дама', 13: 'король', 14: 'туз' },
+  de: { 2: 'zwei', 3: 'drei', 4: 'vier', 5: 'fünf', 6: 'sechs', 7: 'sieben', 8: 'acht', 9: 'neun', 10: 'zehn', 11: 'Bube', 12: 'Dame', 13: 'König', 14: 'Ass' }
+};
+const SN = { uk: { h: 'чирви', d: 'бубни', c: 'трефи', s: 'піки' }, en: { h: 'hearts', d: 'diamonds', c: 'clubs', s: 'spades' }, ru: { h: 'червей', d: 'бубен', c: 'треф', s: 'пик' }, de: { h: 'Herz', d: 'Karo', c: 'Kreuz', s: 'Pik' } };
+const fc = c => { const l = CC.getLang(), r = RN[l][c.v], s = SN[l][c.suit]; return l === 'en' ? `${r} of ${s}` : (l === 'de' ? `${s} ${r}` : `${r} ${s}`); };
+const clean = t => String(t).replace(/[\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0F\u200D]/gu, ' ').replace(/\s{2,}/g, ' ').trim();
+const say = (t, q) => CC.say(clean(t), q);
+function announceConnection(text) {
+  const el = $('connection-live');
+  if (el && el.textContent !== text) el.textContent = text;
+  say(text, true);
+}
+
+// ---------- SVG-карти: кремовий папір, кутові індекси, класичні пипки та ілюстровані фігурні карти ----------
+const SUIT_SYMS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="sy-h" viewBox="0 0 100 100"><path d="M50 92C12 62 2 38 18 20C32 6 46 14 50 28C54 14 68 6 82 20C98 38 88 62 50 92Z"/></symbol>
+<symbol id="sy-d" viewBox="0 0 100 100"><path d="M50 3L89 50L50 97L11 50Z"/></symbol>
+<symbol id="sy-c" viewBox="0 0 100 100"><circle cx="50" cy="27" r="22"/><circle cx="26" cy="60" r="22"/><circle cx="74" cy="60" r="22"/><path d="M50 48L36 96H64Z"/></symbol>
+<symbol id="sy-s" viewBox="0 0 100 100"><path d="M50 4C10 44 4 70 28 76C39 78 47 73 49 66C48 80 43 90 35 97H65C57 90 52 80 51 66C53 73 61 78 72 76C96 70 90 44 50 4Z"/></symbol>
+<pattern id="bkp" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#1d3a8a"/><path d="M0 5H10M5 0V10" stroke="#c9a227" stroke-width=".7"/><circle cx="5" cy="5" r="1.4" fill="#e5b82a"/></pattern>
+</defs></svg>`;
+const INK = '#1b2a5e', RED = '#cf2a2a', YEL = '#e5b82a', BLU = '#1e4aa0', SKIN = '#f3d8bd', CREAM = '#fbf8f1';
+const sym = (s, x, y, w, col) => `<use href="#sy-${s}" x="${x - w / 2}" y="${y - w / 2}" width="${w}" height="${w}" fill="${col}"/>`;
+const PIPS = {
+  2: [[50, 30], [50, 110]], 3: [[50, 30], [50, 70], [50, 110]], 4: [[31, 30], [69, 30], [31, 110], [69, 110]],
+  5: [[31, 30], [69, 30], [50, 70], [31, 110], [69, 110]], 6: [[31, 30], [69, 30], [31, 70], [69, 70], [31, 110], [69, 110]],
+  7: [[31, 30], [69, 30], [50, 50], [31, 70], [69, 70], [31, 110], [69, 110]], 8: [[31, 30], [69, 30], [50, 50], [31, 70], [69, 70], [50, 90], [31, 110], [69, 110]],
+  9: [[31, 30], [69, 30], [31, 56.7], [69, 56.7], [50, 70], [31, 83.3], [69, 83.3], [31, 110], [69, 110]],
+  10: [[31, 30], [69, 30], [50, 43], [31, 56.7], [69, 56.7], [31, 83.3], [69, 83.3], [50, 97], [31, 110], [69, 110]]
+};
+// Верхня половина фігурної карти (область x 22..78, y 23..70); нижня половина — те саме, повернуте на 180°.
+function faceHalf(v, suit, col) {
+  const hair = `<path d="M41 37Q37 47 41 54Q45 49 44 40ZM59 37Q63 47 59 54Q55 49 56 40Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/>`;
+  const head = `<ellipse cx="50" cy="40" rx="7.5" ry="9" fill="${SKIN}" stroke="${INK}" stroke-width=".7"/><path d="M45.5 38.5h3M51.5 38.5h3M50 39.5v4M47.5 46h5" stroke="${INK}" stroke-width=".8" fill="none"/>`;
+  const mark = sym(suit, 28.5, 30, 11, col);
+  if (v === 11) { // Валет
+    return `<path d="M24 70Q26 52 40 51H60Q74 52 76 70Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/>
+<path d="M40 51L61 70H52L36 54Z" fill="${BLU}"/><path d="M45 58l6 6M41 56l8 8" stroke="${YEL}" stroke-width="1.6" fill="none"/>
+<path d="M24 70Q23 57 33 53L37 58Q30 62 31 70ZM76 70Q77 57 67 53L63 58Q70 62 69 70Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/>
+<path d="M44 49H56L58 53H42Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/>${hair}${head}
+<path d="M39 32L41 23H59L61 32Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/><rect x="39" y="30" width="22" height="3" fill="#1b1b1b"/><path d="M43 25h4v3h-4zM53 25h4v3h-4z" fill="${CREAM}"/>
+<path d="M73 70V30" stroke="${YEL}" stroke-width="2.4"/><path d="M73 30Q65 29 63 24Q69 24 73 26Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/>${mark}`;
+  }
+  if (v === 12) { // Дама
+    return `<path d="M26 70Q28 52 40 51H60Q72 52 74 70Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/>
+<path d="M30 62Q36 56 41 60Q47 56 50 60Q54 56 59 60Q64 56 70 62V66Q64 61 59 65Q54 61 50 65Q47 61 41 65Q36 61 30 66Z" fill="${BLU}"/>
+<path d="M27 70Q27 58 34 54L38 60Q33 64 33 70ZM73 70Q73 58 66 54L62 60Q67 64 67 70Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/>
+<path d="M44 50H56L55 54H45Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/><circle cx="46" cy="51" r="1" fill="${CREAM}"/><circle cx="50" cy="52" r="1.2" fill="${YEL}" stroke="${INK}" stroke-width=".3"/><circle cx="54" cy="51" r="1" fill="${CREAM}"/>
+<path d="M39 30Q35 52 31 64L40 58Q42 44 42 34ZM61 30Q65 52 69 64L60 58Q58 44 58 34Z" fill="#bcd0ee" stroke="${INK}" stroke-width=".6"/>
+<path d="M40 35Q38 45 41 52Q44 47 43 39ZM60 35Q62 45 59 52Q56 47 57 39Z" fill="#6b3d1f" stroke="${INK}" stroke-width=".4"/>${head}
+<path d="M40 31L40 24L44 28L50 22L56 28L60 24L60 31Z" fill="${YEL}" stroke="${INK}" stroke-width=".7"/><rect x="40" y="29.5" width="20" height="2.6" fill="#1b1b1b"/>
+<path d="M30 70Q31 58 35 50" stroke="#3f7d2f" stroke-width="1.2" fill="none"/><circle cx="35" cy="48" r="3.2" fill="${RED}" stroke="${INK}" stroke-width=".4"/>${mark}`;
+  }
+  // Король
+  return `<path d="M26 70Q28 52 40 51H60Q72 52 74 70Z" fill="${RED}" stroke="${INK}" stroke-width=".7"/>
+<path d="M30 70Q36 58 44 52L50 53Q40 60 38 70ZM70 70Q64 58 56 52L50 53Q60 60 62 70Z" fill="${CREAM}" stroke="${INK}" stroke-width=".6"/>
+<path d="M34 66l2-1M40 62l2-1M60 62l-2-1M66 66l-2-1" stroke="${BLU}" stroke-width="1.2"/>
+<path d="M26 70Q26 57 36 53L40 59Q32 63 33 70ZM74 70Q74 57 64 53L60 59Q68 63 67 70Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/><path d="M28 64h6M66 64h6" stroke="${INK}" stroke-width=".6"/>
+<path d="M44 52H56V70H44Z" fill="${RED}"/><path d="M45 56h10M45 60h10M45 64h10" stroke="${YEL}" stroke-width="1.1"/>
+${hair}${head}<path d="M43 44Q50 58 57 44L57 48Q50 59 43 48Z" fill="${CREAM}" stroke="${INK}" stroke-width=".5"/>
+<path d="M38 32L38 23L43 28L50 21L57 28L62 23L62 32Z" fill="${YEL}" stroke="${INK}" stroke-width=".7"/><rect x="38" y="30" width="24" height="3" fill="#1b1b1b"/><circle cx="43" cy="28" r="1.1" fill="${RED}"/><circle cx="50" cy="23.5" r="1.3" fill="${RED}"/><circle cx="57" cy="28" r="1.1" fill="${RED}"/>
+<path d="M72 24V48" stroke="#aeb4bd" stroke-width="2.2"/><path d="M68 46H76" stroke="${YEL}" stroke-width="2.4"/><circle cx="72" cy="50" r="2" fill="${YEL}" stroke="${INK}" stroke-width=".4"/>${mark}`;
+}
+const rankIdx = (c, lbl, col) => {
+  const f = lbl.length > 1 ? 15 : 19;
+  return `<text x="10" y="21" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-weight="700" font-size="${f}" fill="${col}">${esc(lbl)}</text>${sym(c.suit, 10, 33, 11, col)}`;
+};
+function cardSvg(c) {
+  const col = c.col === 'red' ? '#d4202a' : '#16181d', lbl = rl(c);
+  let body = '';
+  if (c.v >= 11 && c.v <= 13) {
+    body = `<rect x="19.5" y="20.5" width="61" height="99" fill="none" stroke="${BLU}" stroke-width="1.1"/><rect x="22" y="23" width="56" height="94" fill="none" stroke="${BLU}" stroke-width=".5"/>
+<g>${faceHalf(c.v, c.suit, col)}</g><g transform="rotate(180 50 70)">${faceHalf(c.v, c.suit, col)}</g>`;
+  } else if (c.v === 14) {
+    body = sym(c.suit, 50, 70, c.suit === 's' ? 54 : 48, col);
+  } else {
+    body = (PIPS[c.v] || []).map(([x, y]) => (y > 70 ? `<g transform="rotate(180 ${x} ${y})">${sym(c.suit, x, y, 21, col)}</g>` : sym(c.suit, x, y, 21, col))).join('');
+  }
+  return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><rect x="1" y="1" width="98" height="138" rx="9" fill="${CREAM}" stroke="#a79f8e" stroke-width="1.2"/>${body}${rankIdx(c, lbl, col)}<g transform="rotate(180 50 70)">${rankIdx(c, lbl, col)}</g></svg>`;
+}
+const cardHtml = c => cardSvg(c);
+const backSvg = () => `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><rect x="1" y="1" width="98" height="138" rx="9" fill="${CREAM}" stroke="#a79f8e" stroke-width="1.2"/><rect x="7" y="7" width="86" height="126" rx="5" fill="url(#bkp)" stroke="${YEL}" stroke-width="1.6"/><rect x="12" y="12" width="76" height="116" rx="3" fill="none" stroke="${CREAM}" stroke-width=".8"/><ellipse cx="50" cy="70" rx="16" ry="22" fill="#1d3a8a" stroke="${YEL}" stroke-width="1.6"/><path d="M50 53L61 70L50 87L39 70Z" fill="${YEL}" stroke="${INK}" stroke-width=".5"/><circle cx="50" cy="70" r="3" fill="${RED}"/></svg>`;
+
+// ---------- ядро гри «Відьма» ----------
+// @@CORE_BEGIN
+const DECKS = { 36: [2, 6], 52: [2] };
+const SUITS = [['h', '♥', 'red'], ['d', '♦', 'red'], ['c', '♣', 'black'], ['s', '♠', 'black']];
+
+const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const nearest = (n, a) => a.reduce((b, x) => (Math.abs(x - n) < Math.abs(b - n) || (Math.abs(x - n) === Math.abs(b - n) && x > b)) ? x : b, a[0]);
+const CARD = {};
+const mkDeck = n => { if (n !== 36 && n !== 52) throw new Error("INVALID_DECK"); const d = []; for (const [s, sym, col] of SUITS) for (let v = n === 36 ? 6 : 2; v <= 14; v++) { const c = { id: s + v, v, suit: s, sym, col }; CARD[c.id] = c; d.push(c); } return d; };
+const isWitch = c => !!c && c.suit === 's' && c.v === 12;
+const canPair = (a, b) => !!a && !!b && a !== b && a.v === b.v && !isWitch(a) && !isWitch(b);
+const findPair = h => { for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) if (canPair(h[i], h[j])) return [i, j]; return null; };
+let G = null, cur = null, botT = null, ME = 0, ROOM = null, HOST = false, UID = '', RS = {}, unsub = [], lastAct = {}, startedG = false, paying = false, refunding = false, claimed = false, overDone = null, presIdx = null;
+const botCtl = p => !!(p.bot || p.sub);
+const alive = () => G.p.filter(p => !p.out);
+const nextActive = from => { for (let k = 1; k <= G.n; k++) { const i = (from + k) % G.n; if (!G.p[i].out) return i; } return from; };
+const isYou = id => !ROOM && id === ME;
+const nameTo = id => isYou(id) ? m('youTo') : G.p[id].name;
+const N = (notes, k, t) => notes.push({ k, t });
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+function cn(n) {
+  const l = CC.getLang(), a = Math.abs(n) % 100, b = a % 10;
+  let k = 'cw5';
+  if (l === 'uk' || l === 'ru') { if (b === 1 && a !== 11) k = 'cw1'; else if (b >= 2 && b <= 4 && (a < 12 || a > 14)) k = 'cw2'; }
+  else if (n === 1) k = 'cw1'; else k = 'cw2';
+  return n + ' ' + m(k);
+}
+function scoreLine() {
+  const parts = alive().map(p => isYou(p.id) ? m('scMe', cn(p.hand.length)) : m('scOt', p.name, cn(p.hand.length)));
+  return cap1(parts.join(', ')) + '.';
+}
+function buildGame(c) {
+  const deck = shuf(mkDeck(c.deck)), per = Math.floor(deck.length / c.k);
+  const g = { gid: Date.now() + '-' + Math.random(), n: c.k, deck: c.deck, lv: c.lv, starter:Math.floor(Math.random()*c.k), p: [], stage: 'pairs', turn: -1, tgt: -1, sub: '', fin: [], over: false, witch: -1, disc: 0, ai: {turn:0, memory:Array.from({length:c.k},()=>({})), announced:null} };
+  for (let i = 0; i < c.k; i++) {
+    const s = ROOM ? (RS.seats || {})[i] : null;
+    g.p.push({ id: i, uid: s && s.uid ? s.uid : null, bot: ROOM ? !(s && s.uid) : i > 0, name: ROOM ? (s ? s.nick : m('bot', i)) : (i === 0 ? m('you') : m('bot', i)), hand: deck.slice(i * per + Math.min(i, deck.length % c.k), (i + 1) * per + Math.min(i + 1, deck.length % c.k)), out: false, auto: false, sub: false });
+  }
+  return g;
+}
+// Individual observations only. A transfer reveals its card to the two
+// participants; everyone else learns only that the source lost a card.
+// Private opponent hands are never searched, even on Hard.
+function trackKnow(ev) {
+  if (!ev || !G.ai) return;
+  const A=G.ai;
+  if(ev.t==='draw') A.turn++;
+  // The game announces Witch transfers to everyone. The new card is appended
+  // at the end of the hand, so its position can be inferred from the public count.
+  // This is public information, not another bot's private memory.
+  if(ev.t==='draw'&&ev.announcedWitch)A.announced={seat:ev.to,index:ev.appendIndex,turn:A.turn};
+  else if(A.announced){
+    const W=A.announced;
+    if(ev.t==='shuffle'&&W.seat===ev.seat)A.announced=null;
+    else if((ev.t==='draw'&&W.seat===ev.from)||(ev.t==='pair'&&W.seat===ev.seat)){
+      // Only the last position can be tracked without knowing removed slots.
+      if(W.index===ev.previousCount-1)W.index=ev.newCount-1;
+      else A.announced=null;
+    }
+  }
+  for(let observer=0;observer<G.n;observer++){
+    const mem=A.memory[observer];
+    if(ev.t==='shuffle'||ev.t==='pair'){
+      // Opponent positions are no longer reliable after a shuffle or discard.
+      delete mem[ev.seat]; continue;
+    }
+    if(ev.t!=='draw')continue;
+    const participates=observer===ev.from||observer===ev.to;
+    if(mem[ev.from]){
+      if(participates) mem[ev.from]=mem[ev.from].filter(x=>x.index!==ev.index).map(x=>({...x,index:x.index>ev.index?x.index-1:x.index}));
+      else delete mem[ev.from];
+    }
+    if(observer===ev.from){
+      // I know which card left my own hand and the newly appended slot.
+      const row=(mem[ev.to]||[]).filter(x=>x.index!==ev.appendIndex);
+      row.push({index:ev.appendIndex,witch:isWitch(ev.card),rank:ev.card.v,turn:A.turn});
+      mem[ev.to]=row;
+    }
+    delete mem[observer]; // own hand is visible directly; nothing to remember.
+  }
+}
+const AI_POLICY={1:{strategy:0,age:0,limit:0},3:{strategy:0.6,age:12,limit:2},2:{strategy:0.9,age:Infinity,limit:Infinity}};
+function chooseBotIndex({level,count,ownRanks,observations,turn},rng=Math.random){
+  if(!Number.isInteger(count)||count<1)return -1;
+  const random=()=>Math.floor(rng()*count);
+  const policy=AI_POLICY[level]||AI_POLICY[1];
+  if(count===1||!policy.strategy||rng()>=policy.strategy)return random();
+  const remembered=observations.filter(x=>Number.isInteger(x.index)&&x.index>=0&&x.index<count&&turn-x.turn<=policy.age).sort((a,b)=>b.turn-a.turn).slice(0,policy.limit);
+  const info=new Map(remembered.map(x=>[x.index,x]));
+  const scores=Array.from({length:count},(_,i)=>{
+    const x=info.get(i); if(!x)return 0;
+    if(x.witch)return -10;
+    if(ownRanks.includes(x.rank))return 3;
+    return -1;
+  });
+  const best=Math.max(...scores), choices=scores.flatMap((v,i)=>v===best?[i]:[]);
+  return choices[Math.floor(rng()*choices.length)];
+}
+function removeOut(seat, notes) {
+  const p = G.p[seat];
+  if (!p.out && !p.hand.length) { p.out = true; G.fin.push(seat); N(notes, 'out', isYou(seat) ? m('outMe') : m('outM', p.name)); return true; }
+  return false;
+}
+function discardPair(seat, i, j, notes) {
+  const p = G.p[seat], a = p.hand[i], lo = Math.min(i, j), hi = Math.max(i, j);
+  p.hand.splice(hi, 1); p.hand.splice(lo, 1); G.disc++;
+  N(notes, 'pair', isYou(seat) ? m('pairMe', RN[CC.getLang()][a.v]) : m('pair', p.name, RN[CC.getLang()][a.v]));
+  trackKnow({t:"pair",seat,previousCount:p.hand.length+2,newCount:p.hand.length});
+}
+function autoPairs(seat, notes, quiet) {
+  const p = G.p[seat]; let f, cnt = 0, last = null;
+  while ((f = findPair(p.hand))) { last = p.hand[f[0]]; if (quiet) { const lo = Math.min(...f), hi = Math.max(...f); p.hand.splice(hi, 1); p.hand.splice(lo, 1); G.disc++; trackKnow({t:"pair",seat,previousCount:p.hand.length+2,newCount:p.hand.length}); } else discardPair(seat, f[0], f[1], notes); cnt++; }
+  if (quiet && cnt) N(notes, 'pair', isYou(seat) ? m('pairsNMe', cnt) : m('pairsN', p.name, cnt));
+  return cnt;
+}
+function setTurn(seat, notes) {
+  G.turn = seat; G.tgt = nextActive(seat); G.sub = 'draw';
+  N(notes, 'turn', isYou(seat) ? m('turnMe', G.p[G.tgt].name) : m('turn', G.p[seat].name, nameTo(G.tgt)));
+}
+function pairsDone(notes) {
+  if (G.stage !== 'pairs' || alive().some(p => findPair(p.hand))) return;
+  G.stage = 'play'; N(notes, 'res', m('startPlay'));
+  if (alive().length <= 1) return endGame(notes);
+  N(notes, 'score', scoreLine());
+  const first=G.starter??0;setTurn(G.p[first].out ? nextActive(first) : first, notes);
+}
+function startPairs(notes) {
+  G.p.forEach(p => { if (p.bot || p.auto) autoPairs(p.id, notes, true); });
+  G.p.forEach(p => removeOut(p.id, notes));
+  pairsDone(notes);
+}
+function endTurn(notes) {
+  removeOut(G.turn, notes);
+  if (alive().length <= 1) return endGame(notes);
+  N(notes, 'score', scoreLine());
+  setTurn(nextActive(G.turn), notes);
+}
+function actDraw(seat, i) {
+  if (!G || G.over || G.stage !== 'play' || seat !== G.turn || G.sub !== 'draw') return false;
+  const t = G.tgt, th = G.p[t].hand; if (!(i >= 0 && i < th.length)) return false;
+  const notes = [], p = G.p[seat], c = th.splice(i, 1)[0]; p.hand.push(c);
+  N(notes, 'draw', isYou(seat) ? m('drawMe', fc(c)) : m('drawOt', p.name, nameTo(t)));
+  if (isWitch(c)) N(notes, 'witch', isYou(seat) ? m('witchMe') : m('witch', p.name));
+  trackKnow({ t: 'draw', from: t, to: seat, index:i, appendIndex:p.hand.length-1, previousCount:th.length+1,newCount:th.length,announcedWitch:isWitch(c), card: c }); reactDraw(seat, t, c);
+  removeOut(t, notes); G.sub = 'disc';
+  if (botCtl(p) || p.auto) { autoPairs(seat, notes, false); endTurn(notes); }
+  else if (!findPair(p.hand)) endTurn(notes);
+  else N(notes, 'res', m('pickFirst'));
+  G.last = { seat, card: c.id, witch: isWitch(c) ? 1 : 0 };
+  step(notes); return true;
+}
+function actPair(seat, i, j) {
+  if (!G || G.over) return false; const p = G.p[seat];
+  const okStage = G.stage === 'pairs' || (G.stage === 'play' && seat === G.turn && G.sub === 'disc');
+  if (!okStage || p.out || !(i >= 0 && j >= 0 && i !== j && i < p.hand.length && j < p.hand.length) || !canPair(p.hand[i], p.hand[j])) return false;
+  const notes = []; discardPair(seat, i, j, notes);
+  if (G.stage === 'pairs') { removeOut(seat, notes); pairsDone(notes); } else if (!findPair(p.hand)) endTurn(notes);
+  step(notes); return true;
+}
+function actShuffle(seat) {
+  if (!G || G.over) return false; const p = G.p[seat]; if (p.out || p.hand.length < 2) return false;
+  shuf(p.hand); trackKnow({ t: 'shuffle', seat }); reactShuf(seat);
+  const notes = []; N(notes, 'shuf', isYou(seat) ? m('shufMe') : m('shuf', p.name));
+  step(notes); return true;
+}
+function actAuto(seat) {
+  if (!G || G.over) return false; const p = G.p[seat]; if (p.auto) return false;
+  p.auto = true; const notes = [];
+  if (G.stage === 'pairs') { autoPairs(seat, notes, true); removeOut(seat, notes); pairsDone(notes); }
+  else if (G.stage === 'play' && seat === G.turn && G.sub === 'disc') { autoPairs(seat, notes, false); endTurn(notes); }
+  step(notes); return true;
+}
+// Decision receives only own ranks, target card count and personal memory.
+function botPick() {
+  const observations=[...(G.ai?.memory[G.turn]?.[G.tgt]||[])];
+  const W=G.ai?.announced;
+  if(G.lv!==1&&W?.seat===G.tgt){
+    const i=observations.findIndex(x=>x.index===W.index);
+    const known={index:W.index,witch:true,turn:W.turn};
+    if(i<0)observations.push(known);else observations[i]=known;
+  }
+  return chooseBotIndex({level:G.lv,count:G.p[G.tgt].hand.length,
+    ownRanks:G.p[G.turn].hand.filter(c=>!isWitch(c)).map(c=>c.v),
+    observations,turn:G.ai?.turn||0});
+}
+function botMove() {
+  if (!G || G.over || G.stage !== 'play' || G.sub !== 'draw') return;
+  if (botCtl(G.p[G.turn])) actDraw(G.turn, botPick());
+}
+function endGame(notes) {
+  G.over = true; stopTimer(false);
+  const w = alive()[0]; G.witch = w ? w.id : -1;
+  N(notes, 'end', ROOM ? m('endR', w ? w.name : '') : (G.witch === ME ? m('endLose') : m('endWin', w ? w.name : '')));
+}
+const myRes = () => G.witch === ME ? 'lose' : 'win';
+// @@CORE_END
+
+// ---------- відображення та керування ----------
+document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
+let selA = null, selB = null, mineSnap = null, revT = null;
+const myHand = () => G.p[ME].hand;
+function fillZone(z, n, mk) {
+  const kids = Array.from(z.children), idx = kids.indexOf(document.activeElement);
+  z.innerHTML = '';
+  for (let i = 0; i < n; i++) { const b = mk(i); b.tabIndex = i === (idx >= 0 ? Math.min(idx, n - 1) : 0) ? 0 : -1; z.appendChild(b); }
+  if (idx >= 0 && z.children.length) z.children[Math.min(idx, z.children.length - 1)].focus();
+}
+const canDisc = () => G && !G.over && !G.p[ME].out && (G.stage === 'pairs' || (G.stage === 'play' && G.turn === ME && G.sub === 'disc'));
+const canDraw = () => G && !G.over && G.stage === 'play' && G.turn === ME && G.sub === 'draw';
+function infoText() { return [m('plLbl', G.n), m('dkN', G.deck), m('lv' + G.lv)].join(' · '); }
+function render(msg) {
+  if (!G) return;
+  $('status').textContent = msg; $('i-mode').textContent = infoText(); $('i-disc').textContent = m('discN', G.disc);
+  const hand = myHand();
+  if (selA !== null && selA >= hand.length) selA = null; if (selB !== null && selB >= hand.length) selB = null; if (!canDisc()) { selA = null; selB = null; }
+
+  // колода сусіда
+  const tn = G.stage === 'play' && !G.over && G.tgt >= 0 ? G.p[G.tgt].hand.length : 0, draw = canDraw();
+  $('tgt-h').textContent = G.over ? m('tgtOver') : (G.stage === 'pairs' ? m('tgtPairs') : (draw ? m('tgtMe', G.p[G.tgt].name) : m('tgtOt', G.p[G.turn].name, nameTo(G.tgt))));
+  fillZone($('g-tgt'), tn, i => {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = backSvg(); b.setAttribute('aria-label', m('backCard', i + 1, tn));
+    if (draw) b.onclick = () => doDraw(i); else b.setAttribute('aria-disabled', 'true');
+    return b;
+  });
+  // моя рука
+  const h = $('g-hand'), keep = document.activeElement && document.activeElement.parentNode === h ? Array.prototype.indexOf.call(h.children, document.activeElement) : -1;
+  h.innerHTML = '';
+  hand.forEach((c, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hbtn' + (i === selA || i === selB ? ' sel' : '') + (isWitch(c) ? ' witch' : ''); b.innerHTML = cardHtml(c);
+    b.setAttribute('aria-label', fc(c)); b.setAttribute('aria-pressed', String(i === selA || i === selB));
+    if (!canDisc()) b.setAttribute('aria-disabled', 'true');
+    b.tabIndex = i === Math.min(Math.max(keep, 0), hand.length - 1) ? 0 : -1; b.onclick = () => tapCard(i); h.appendChild(b);
+  });
+  if (keep >= 0 && h.children.length) h.children[Math.min(keep, h.children.length - 1)].focus();
+  const ok = selA !== null && selB !== null && canPair(hand[selA], hand[selB]);
+  $('b-pair').disabled = !ok; $('b-pair').setAttribute('aria-disabled', String(!ok));
+  $('b-autod').disabled = !witchLocalTest() || G.over || G.p[ME].out || G.p[ME].auto; $('b-autod').textContent = G.p[ME].auto ? m('autoDOn') : m('autoD'); $('b-autod').setAttribute('aria-pressed', String(!!G.p[ME].auto));
+  $('b-shuf').textContent = m('shufB'); $('b-shuf').disabled = !witchLocalTest() || hand.length < 2 || G.over;
+  renderBoard();
+  mineDiff(); showTimer(); drawBubbles();
+}
+function boardLabels() {
+  return ({uk:['Гравців','Ваша ставка','Банк кімнати','Ваші алмази','Гравці в кімнаті','Ставка','Не підтверджено','Бот — без ставки','Ваш хід'],en:['Players','Your bet','Room pot','Your gems','Room players','Bet','Unconfirmed','Bot — no bet','Your turn'],de:['Spieler','Dein Einsatz','Raumpot','Deine Diamanten','Spieler im Raum','Einsatz','Unbestätigt','Bot — kein Einsatz','Du bist dran'],ru:['Игроков','Ваша ставка','Банк комнаты','Ваши алмазы','Игроки комнаты','Ставка','Не подтверждено','Бот — без ставки','Ваш ход']})[CC.getLang()] || [];
+}
+function renderBoard() {
+  if (!G) return;
+  const l=boardLabels(), online=!!ROOM, bets=RS.bets||{}, seats=RS.seats||{}, board=$('table-board'), side=$('room-side');
+  const six=G.p.length===6; board.classList.toggle('six',six); $('game-layout').classList.toggle('online',online); side.hidden=!online;
+  const chat=$('chat-panel'); if(online && chat.parentNode!==side) side.appendChild(chat); if(!online && chat.parentNode===side) document.body.appendChild(chat);
+  const betText=p=>{const x=seats[p.id], b=x&&x.uid&&bets[x.uid]; return p.bot?l[7]:b&&b.confirmed?`${l[5]}: ${b.amount|0} 💎`:l[6];};
+  const pot=Object.values(seats).reduce((sum,x)=>{const b=x&&x.uid&&bets[x.uid];return sum+(b&&b.paid?(b.amount|0):0);},0);
+  const summary=$('online-summary'); summary.hidden=!online;
+  if(online){const mine=bets[UID];summary.innerHTML=[[l[0],`${G.p.length}/${G.n||G.p.length}`],[l[1],mine&&mine.confirmed?`${mine.amount|0} 💎`:l[6]],[l[2],`${pot} 💎`],[l[3],`${gems()} 💎`]].map(([a,b])=>`<div>${esc(a)}<strong>${esc(b)}</strong></div>`).join('');}
+  $('room-roster-title').textContent=`${l[4]} (${G.p.length})${online?' · '+ROOM:''}`;
+  const roster=$('room-roster'); roster.replaceChildren(); $('g-ps').replaceChildren();
+  G.p.forEach(p=>{
+    const rel=(p.id-ME+G.p.length)%G.p.length, x=seats[p.id], active=!G.over&&G.stage==='play'&&p.id===G.turn;
+    const e=document.createElement('div');e.className='opp'+(p.id===ME?' me':'')+(active?' turn':'')+(p.out?' out':'');e.dataset.seat=p.id;e.dataset.rel=rel;
+    const pos=six?[[2,4],[1,3],[1,1],[2,1],[3,1],[3,3]][rel]:rel===0?[2,3]:[2,1];e.style.gridColumn=pos[0];e.style.gridRow=pos[1];if(six&&rel===1)e.dataset.pos='left';if(six&&rel===5)e.dataset.pos='right';
+    const name=document.createElement('b');name.textContent=p.name;const count=document.createElement('small');count.textContent=cn(p.hand.length);e.append(name,count);
+    const identity={...p,uid:x?.uid||p.uid}; const av=document.createElement('span');av.className='av';av.setAttribute('aria-hidden','true');participantAvatar(av,identity);e.prepend(av);const rank=document.createElement('small');rank.className='participant-rank';rank.textContent=participantRank(identity,G.lv);if(p.bot){const parts=rank.textContent.split(" — ");const prefix=document.createElement("span");prefix.className="rank-prefix";prefix.textContent=parts[0];rank.replaceChildren(prefix,document.createTextNode(parts[1]||""));}e.insertBefore(rank,count);
+    if(online){const bet=document.createElement('small');bet.textContent=betText(p);e.append(bet);const li=document.createElement('li');const copy=av.cloneNode(true);const text=document.createElement('span');text.textContent=`${p.name} · ${participantRank(identity,G.lv)} · ${cn(p.hand.length)} · ${betText(p)}`;li.append(copy,text);roster.append(li);}
+    {const t=document.createElement('small');t.textContent=active?(p.id===ME?l[8]:({uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] && p.bot ? {uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] : {uk:'Хід гравця',en:'Player’s turn',de:'Spieler ist dran',ru:'Ход игрока'}[CC.getLang()])):p.out?extraWords()[12]:G.stage==='play'?extraWords()[11]:extraWords()[13];e.append(t);}
+    if(p.id!==ME&&p.hand.length){const fan=document.createElement('div');fan.className='fan';fan.setAttribute('aria-hidden','true');for(let i=0;i<Math.min(6,p.hand.length);i++){const c=document.createElement('span');c.innerHTML=backSvg();fan.append(c);}e.append(fan);}
+    $('g-ps').append(e);
+  });
+}
+// В онлайні публічні повідомлення не називають карту; власну витягнуту карту озвучуємо за зміною руки.
+function mineDiff() {
+  if (!ROOM || !G) { mineSnap = null; return; }
+  const ids = myHand().map(c => c.id);
+  if (mineSnap && mineSnap.gid === G.gid && G.stage === 'play') { ids.filter(id => !mineSnap.ids.includes(id)).forEach(id => say(m('drawMe', fc(CARD[id])), true)); }
+  mineSnap = { gid: G.gid, ids };
+}
+function getTableSummary() { return G ? scoreLine()+' '+G.p.map(p=>p.name+' — '+participantRank({...p,uid:RS.seats?.[p.id]?.uid||p.uid},G.lv)).join('. ') : m('welcome'); }
+function getRulesText() { return X[CC.getLang()].rulesArr.join('\n'); }
+CC.registerGameShortcuts({ getRulesText, getTableSummary, rulesPanelId: 'rules-panel', repeatBtnId: 'btn-repeat', rulesBtnId: 'btn-rules', tableBtnId: 'btn-table', closeRulesBtnId: 'btn-close-rules' });
+
+function showReveal() {
+  if (!G.last || !G.last.witch) return;
+  const seat = G.last.seat, you = seat === ME && !ROOM;
+  $('rv-card').innerHTML = cardHtml(CARD['s12']); $('rv-t').textContent = you ? m('rvMe') : m('rv', G.p[seat].name); $('reveal').hidden = false;
+  clearTimeout(revT); revT = setTimeout(() => { $('reveal').hidden = true; }, 3800);
+}
+function playNotes(notes) {
+  const ks = new Set(notes.map(n => n.k));
+  if (ks.has('draw')) sfx('draw');
+  if (ks.has('witch')) { setTimeout(() => sfx('witch'), 250); showReveal(); }
+  else if (ks.has('pair')) setTimeout(() => sfx('pair'), 250);
+  if (ks.has('shuf')) sfx('shuf');
+  if (ks.has('turn')) window.witchPlayEvent?.('turn-start');
+  if (ks.has('out')) window.witchPlayEvent?.('player-finished');
+}
+function step(notes, isStart) {
+  const vis = notes.map(n => n.t).join(' '); render(vis);
+  const sp = vis; if (sp) say(sp, true);
+  if(isStart) window.witchPlayEvent?.('match-start');
+  playNotes(notes); if(!ROOM)saveBotCheckpoint(vis);pub(vis, !!isStart, notes); if (G.over) onOver(); botTimer();
+}
+function start(matchId) {
+  clearTimeout(botT); stopTimer(false);
+  const c = ROOM ? { deck: RS.meta.deck, k: RS.meta.k, lv: RS.meta.lv } : { deck: +$('o-deck').value, k: +$('o-pl').value, lv: +$('o-lv').value };
+  cur = c; mkDeck(c.deck); G = buildGame(c); if (!ROOM && typeof matchId === "string") G.gid = matchId; ME = 0;
+  if (ROOM) G.gid=RS.roundId;
+  if (ROOM) G.p.forEach((p, i) => { if (p.uid === UID) ME = i; });
+  overDone = null; selA = null; selB = null; mineSnap = null; $('reveal').hidden = true;
+  if (!ROOM && pendingAuto) { G.p[ME].auto = true; pendingAuto = false; }
+  $('welcome').hidden = true; $('game').hidden = false; $('end').hidden = true; closeTable();
+  const notes = []; N(notes, 'res', m('hi')); startPairs(notes);
+  CC.greet(m('title')); step(notes, true);
+  const f = $('g-hand').querySelector('button'); if (f) f.focus();
+}
+let pendingAuto = false;
+function onOver() {
+  if (overDone === G.gid) return; overDone = G.gid;
+  const res = myRes(); $('status').textContent += ' '+resumeWords()[8]+': '+(res==='lose'?G.n:G.fin.indexOf(ME)+1)+'/'+G.n+'.'; endSound(res); if (res === 'lose') setTimeout(() => sfx('witch'), 900); reactEnd(res);
+  $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST); ($('b-again').hidden ? $('b-menu') : $('b-again')).focus();
+  const completed=G;reward(res).then(t => { if (t&&G===completed) { $('status').textContent += ' ' + t; say(t, true); } });
+  if (ROOM && HOST) updateAgain();
+}
+function botTimer() {
+  clearTimeout(botT);
+  if (ROOM && HOST) checkTimer();
+  if (!G || G.over || (ROOM && !HOST)) return;
+  if (G.stage === 'play' && G.sub === 'draw' && botCtl(G.p[G.turn])) botT = setTimeout(botMove, 900);
+}
+// ---------- дії гравця ----------
+const postAct = o => R.set(rref('actions/' + UID + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)), o).catch(() => {});
+function tapCard(i) {
+  if (!G || G.over) return;
+  if (!canDisc()) { say(m(G.stage === 'play' ? 'nturn' : 'nopairs')); return; }
+  if (selA === null) { selA = i; selB = null; render($('status').textContent); say(m('pickTwo')); return; }
+  if (selA === i) { selA = null; selB = null; render($('status').textContent); return; }
+  const a = myHand()[selA], b = myHand()[i];
+  if (!canPair(a, b)) { say(m(isWitch(a) || isWitch(b) ? 'pairWitch' : 'pairBad')); selA = null; selB = null; render($('status').textContent); return; }
+  selB = i; render($('status').textContent); $('b-pair').focus();
+}
+function doPair() {
+  if (selA === null || selB === null) { say(m('pickFirst')); return; }
+  const i = selA, j = selB; selA = null; selB = null;
+  if (ROOM && !HOST) postAct({ a: 'pair', i, j }); else actPair(ME, i, j);
+}
+function doDraw(i) {
+  if (!canDraw()) { say(m('nturn')); return; }
+  if (ROOM && !HOST) postAct({ a: 'draw', i }); else { actDraw(ME, i); window.witchAnimateOwnHand?.(); }
+}
+// WITCH-FIX-001: local payment diagnostics and single-flight guard.
+let witchPayBusy = false;
+const payText = {
+ uk: ['Оплату не підтверджено.', 'Помилка виконання. Перевірте баланс.', 'Алмаз повернено.', 'Не вдалося повернути алмаз.'],
+ en: ['Payment not confirmed.', 'Action failed. Check balance.', 'Diamond refunded.', 'Refund failed.'],
+ ru: ['Оплата не подтверждена.', 'Ошибка выполнения. Проверьте баланс.', 'Алмаз возвращён.', 'Не удалось вернуть алмаз.'],
+ de: ['Zahlung nicht bestätigt.', 'Aktion fehlgeschlagen. Guthaben prüfen.', 'Diamant erstattet.', 'Erstattung fehlgeschlagen.']
+};
+function payNotice(t) { $('witch-payment-live').textContent = t; if (!$('table-modal').hidden) $('tb-msg').textContent = t; else $('status').textContent = t; say(t); }
+const payMsg = i => (payText[CC.getLang()] || payText.en)[i];
+let pendingPurchase = null;
+let unusedReceipt = null;
+const newWitchId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,'0')).join('');
+async function witchCall(name, r, status) {
+  if (!witchLocalTest() || CC.auth?.currentUser?.uid !== r.uid) throw new Error('AUTH_OR_MODE');
+  const result = await CC.witchShopCall(name,{id:r.id,action:r.action,matchId:r.matchId});
+  if (!result?.ok || result.id !== r.id || result.action !== r.action || result.matchId !== r.matchId || result.status !== status || (status !== 'refunded' && result.cost !== 1)) throw new Error('INVALID_RECEIPT');
+  return result;
+}
+async function pay1(action, matchId = G?.gid) {
+  if (!witchLocalTest() || unusedReceipt) return false;
+  const uid = CC.user?.uid;
+  if (!uid || CC.auth?.currentUser?.uid !== uid || !/^[a-zA-Z0-9._-]{1,80}$/.test(matchId || '')) { payNotice(payMsg(0)); return false; }
+  if (pendingPurchase && (pendingPurchase.uid !== uid || pendingPurchase.action !== action || pendingPurchase.matchId !== matchId)) { payNotice('FIX-013: pending purchase'); return false; }
+  if (!pendingPurchase) pendingPurchase = {uid,action,matchId,id:newWitchId()};
+  try {
+    await witchCall('witchPurchase',pendingPurchase,'paid');
+    unusedReceipt = pendingPurchase; pendingPurchase = null; return true;
+  } catch(e) { console.error('FIX-013 reserve',e); await refundUnused(uid); return false; }
+}
+async function refundUnused(uid) {
+  const r = unusedReceipt || pendingPurchase;
+  if (!r || r.uid !== uid) return;
+  try {
+    const result = await witchCall('witchRefund',r,'refunded');
+    unusedReceipt = null; pendingPurchase = null;
+    payNotice(result.cost === 1 ? payMsg(2) : payMsg(0));
+  } catch(e) { console.error('FIX-013 refund',e); payNotice(payMsg(3)); }
+}
+async function usePaid(uid) {
+  const r = unusedReceipt;
+  if (!r || r.uid !== uid) return false;
+  try { await witchCall('witchUse',r,'used'); unusedReceipt = null; return true; }
+  catch(e) { console.error('FIX-013 use',e); payNotice(payMsg(1)); return false; }
+}
+// Online guest tools use one emulator transaction: debit plus durable host action.
+async function guestPaidTool(tool){
+ if(witchPayBusy||!ROOM||HOST||!G||G.over||!RS.roundId)return;
+ const key='witch018b.tool.'+UID+'.'+ROOM+'.'+G.gid+'.'+tool;
+ let id;try{id=localStorage.getItem(key);}catch(e){}
+ id=id||Date.now()+'_'+newWitchId();try{localStorage.setItem(key,id);}catch(e){}
+ witchPayBusy=true;
+ try{await roomAction('tool',{tool,id,gid:G.gid});try{localStorage.removeItem(key);}catch(e){} say(tool==='shuf'?m('shufMe'):lobbyWords()[25],true);}
+ catch(e){
+  // A definitive precondition failure cannot have debited. Unknown transport results keep the same ID.
+  if(e?.code==='functions/failed-precondition')try{localStorage.removeItem(key);}catch(e2){}
+  payNotice(lobbyWords()[23]);
+ }finally{witchPayBusy=false;}
+}
+async function doShuffle() {
+  if (witchPayBusy || !G || G.over || myHand().length < 2) return;
+  if(ROOM&&!HOST)return guestPaidTool('shuf');
+  const game = G, uid = CC.user?.uid; witchPayBusy = true;
+  try {
+    if (!(await pay1('shuffle'))) return;
+    if (G !== game || G.over || myHand().length < 2 || CC.user?.uid !== uid) { await refundUnused(uid); return; }
+    if (!(await usePaid(uid))) return;
+    if (G !== game || G.over || myHand().length < 2 || CC.user?.uid !== uid) { payNotice(payMsg(1)); return; }
+    const h = $('g-hand'); h.classList.add('shuf'); setTimeout(() => h.classList.remove('shuf'), 500);
+    if (ROOM && !HOST) { postAct({ a: 'shuf' }); say(m('shufMe'), true); sfx('shuf'); } else if (!actShuffle(ME)) payNotice(payMsg(1));
+  } catch(e) { console.error('WITCH-FIX-001 shuffle', e); payNotice(payMsg(1)); } finally { witchPayBusy = false; }
+}
+// WITCH-FIX-007: paid diagnostic, loopback offline only.
+const witchLocalTest = () => CC.witchServiceEnabled === true;
+function testNotice(t) { const el = $('witch-payment-live'); el.textContent = t; console.info(t); try { say(t, true); } catch(e) { console.error(e); } }
+async function doAutoD() {
+  if (!witchLocalTest() || witchPayBusy || !G || G.over || G.p[ME].out || G.p[ME].auto) return;
+  if(ROOM&&!HOST)return guestPaidTool('auto');
+  const game = G, uid = CC.user?.uid, seat = ME;
+  witchPayBusy = true; $('b-autod').disabled = true;
+  let paid = false;
+  try {
+    paid = await pay1('auto'); if (!paid) return;
+    if (G !== game || G.over || G.p[seat].out || G.p[seat].auto || CC.user?.uid !== uid) { await refundUnused(uid); return; }
+    if (!(await usePaid(uid))) return;
+    if (G !== game || G.over || G.p[seat].out || G.p[seat].auto || CC.user?.uid !== uid) { payNotice(payMsg(1)); return; }
+    const before = G.p[seat].hand.length;
+    if (ROOM && !HOST) { postAct({ a: 'auto' }); } else if (!actAuto(seat)) { payNotice(payMsg(1)); return; }
+    unusedReceipt = null;
+    testNotice(`FIX-008: OK; ${before} → ${G.p[seat].hand.length}; 1 💎.`);
+  } catch(e) { console.error('FIX-007 auto',e); if (paid && !game.p[seat].auto) await refundUnused(uid); else payNotice(payMsg(1)); }
+  finally { witchPayBusy = false; $('b-autod').disabled = !G || G.over || G.p[ME].auto; }
+}
+$('b-pair').onclick = doPair; $('b-shuf').onclick = doShuffle; $('b-autod').onclick = doAutoD;
+$('b-again').onclick = () => { if (ROOM) toLobby(); else openTable(); };
+$('b-menu').onclick = () => openTable();
+$('b-retry-settle').onclick=()=>{roomRetry=false;settleOnline();};
+// ---------- навігація: ←/→ по колу, ↑/↓ між зонами ----------
+const lastI = {};
+document.addEventListener('keydown', e => {
+  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+  if (!$('table-modal').hidden || !$('stats-modal').hidden) return;
+  const ae = document.activeElement, zs = ['g-acts', 'g-tgt', 'g-hand'].map($), zi = zs.findIndex(z => z && z.contains(ae)); if (zi < 0) return;
+  const items = z => Array.from(z.querySelectorAll('button')).filter(x => x.offsetParent !== null);
+  const go = (z, i) => { const it = items(z); it.forEach(x => { x.tabIndex = -1; }); it[i].tabIndex = 0; it[i].focus(); lastI[z.id] = i; };
+  e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const it = items(zs[zi]); if (!it.length) return; go(zs[zi], (it.indexOf(ae) + (e.key === 'ArrowRight' ? 1 : it.length - 1)) % it.length); }
+  else { const st = e.key === 'ArrowDown' ? 1 : 2; for (let k = 1; k <= 2; k++) { const z = zs[(zi + st * k) % 3], it = items(z); if (it.length) { go(z, Math.min(lastI[z.id] || 0, it.length - 1)); return; } } }
+});
+// ---------- нагороди ----------
+async function reward(res) {
+  const game=G,uid=CC.user?.uid,mode=ROOM?'online':'bots';
+  if(!ROOM&&!witchLocalTest()){addResult(mode,res,0,0);forgetSaved('bots',game.gid);return publicModeWords()[0];}
+  if(!uid){addResult(mode,res,0,0);if(!ROOM)forgetSaved('bots');return m('login');}
+  if(mode==='online'){
+    // The local room settlement records all participants' results atomically.
+    return '';
+  }
+  const place=game.witch===ME?game.n:game.fin.indexOf(ME)+1;
+  try{
+    const r=await CC.witchShopCall('witchBotReward',{matchId:game.gid,lv:game.lv,k:game.n,deck:game.deck,place});
+    if(CC.user?.uid!==uid)return '';
+    ST.bots=Object.assign(EMPTY(),r.stats);saveStats();
+    forgetSaved('bots',game.gid);
+    const x=r.receipt;
+    return (x.gems?m('rw',x.gems):m('rw0'))+(x.bonus?' '+m('sb',x.streak,x.bonus):'')+' '+({uk:'Коефіцієнт шансу',en:'Chance coefficient',de:'Chancenfaktor',ru:'Коэффициент шанса'})[CC.getLang()]+': ×'+x.coefficient+'.';
+  }catch(e){
+    // Keep completed game for safe retry with the same match ID after re-entry.
+    return resumeWords()[5];
+  }
+}
+// ---------- звуки (Web Audio API, без файлів; враховують sfx із ClubCore.settings()) ----------
+let AC = null;
+function actx() { try { if (!AC) { const A = window.AudioContext || window.webkitAudioContext; if (A) AC = new A(); } return AC; } catch (e) { return null; } }
+function unlockAudio() { try { const a = actx(); if (a && a.state === 'suspended') a.resume().catch(() => {}); } catch (e) {} }
+['pointerdown', 'click', 'keydown', 'touchstart', 'touchend'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+const sfxOn = () => { try { return CC.settings().sfx !== false; } catch (e) { return true; } };
+function tone(a, out, f0, t, d, o) {
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f0, t);
+  if (o.f1) osc.frequency.exponentialRampToValueAtTime(o.f1, t + d);
+  if (o.vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = 5.5; lg.gain.value = o.vib; l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(t + d + 0.05); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol || 0.4, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  osc.connect(g); g.connect(out); osc.start(t); osc.stop(t + d + 0.05);
+}
+function noiseBurst(a, out, t, d, f, q, vol) {
+  const n = Math.floor(a.sampleRate * d), buf = a.createBuffer(1, n, a.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = a.createBufferSource(), flt = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; flt.type = 'bandpass'; flt.frequency.value = f; flt.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(flt); flt.connect(g); g.connect(out); src.start(t);
+}
+// «Смішок відьми» (і-хі-хі-хі): п'ять коротких «хі» з висхідним ковзанням, частотною модуляцією й придихом між ними.
+function laugh(a, out, t) {
+  [620, 880, 780, 940, 820].forEach((f, i) => {
+    const t0 = t + i * 0.16, car = a.createOscillator(), mod = a.createOscillator(), mg = a.createGain(), g = a.createGain(), flt = a.createBiquadFilter();
+    car.type = 'sawtooth'; car.frequency.setValueAtTime(f * 0.8, t0); car.frequency.exponentialRampToValueAtTime(f * 1.25, t0 + 0.11);
+    mod.type = 'sine'; mod.frequency.value = 38; mg.gain.value = f * 0.22; mod.connect(mg); mg.connect(car.frequency);
+    flt.type = 'bandpass'; flt.frequency.value = 1500 + (i % 2) * 400; flt.Q.value = 3.5;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.45, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+    car.connect(flt); flt.connect(g); g.connect(out); car.start(t0); mod.start(t0); car.stop(t0 + 0.16); mod.stop(t0 + 0.16);
+    noiseBurst(a, out, Math.max(t, t0 - 0.03), 0.05, 3500, 1.2, 0.25);
+  });
+}
+function sfx(kind) {
+  try {
+    if (window.witchSoundEnabled?.() === false) return;
+    const event = {draw:'draw-card',pair:'discard-pair',shuf:'shuffle',chat:'chat-message'}[kind];
+    if(event && window.witchPlayEvent?.(event)) return;
+    if (!sfxOn()) return;
+    const a = actx(); if (!a) return; if (a.state === 'suspended') a.resume().catch(() => {});
+    const out = a.createGain(); out.gain.value = 0.3; out.connect(a.destination); const t = a.currentTime + 0.01;
+    if (kind === 'draw') { noiseBurst(a, out, t, 0.12, 2200, 0.7, 0.8); noiseBurst(a, out, t + 0.07, 0.08, 3200, 0.9, 0.5); }
+    else if (kind === 'pair') { noiseBurst(a, out, t, 0.06, 1800, 0.9, 0.7); tone(a, out, 660, t + 0.05, 0.2, { type: 'triangle', vol: 0.3 }); tone(a, out, 990, t + 0.12, 0.28, { type: 'triangle', vol: 0.26 }); }
+    else if (kind === 'shuf') [0, 1, 2, 3, 4, 5].forEach(i => noiseBurst(a, out, t + i * 0.06, 0.07, 1400 + (i % 3) * 700, 0.8, 0.6));
+    else if (kind === 'witch') laugh(a, out, t);
+    else if (kind === 'chat') { tone(a, out, 880, t, 0.3, { vol: 0.22 }); tone(a, out, 1320, t + 0.09, 0.34, { vol: 0.18 }); }
+  } catch (e) {}
+}
+function endSound(res) {
+  try {
+    if(window.witchPlayEvent?.(res==='win'?'victory':'defeat')) return;
+    if (!sfxOn()) return; const a = actx(); if (!a) return;
+    if (a.state === 'suspended') a.resume().catch(() => {});
+    const out = a.createGain(); out.gain.value = 0.18; out.connect(a.destination); const t = a.currentTime + 0.05;
+    if (res === 'win') [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(a, out, f, t + i * 0.11, 1.2 - i * 0.06, { type: 'triangle', vol: 0.35 }));
+    else [349.23, 329.63, 311.13, 261.63].forEach((f, i) => tone(a, out, f, t + i * 0.5, i === 3 ? 1.3 : 0.55, { type: 'triangle', vol: 0.45, vib: 5, f1: f * (i === 3 ? 0.93 : 0.97) }));
+  } catch (e) {}
+}
+
+// ---------- швидкі фрази: бабли, емоційна озвучка, відповіді ботів ----------
+const PH = [[1.3, 1.1], [0.85, 0.92], [1.25, 1.08], [1.15, 1.05], [0.9, 0.82], [1.18, 1.12], [1.05, 1.0], [1.2, 1.1], [0.92, 0.95], [1.1, 1.05], [1.12, 1.0]].map(([p, r], i) => ({ id: i + 1, p, r }));
+const phText = id => id<=11?m('p'+id):W17.isEmoji(id)?W17.emoji[W17.index(id)]:W17.phr[CC.getLang()][W17.index(id)];
+const VL = { uk: 'uk-UA', en: 'en-US', ru: 'ru-RU', de: 'de-DE' };
+function speakEmo(text, pitch, rate, botSeat) {
+  try {
+    const s = CC.settings(); if (s.voice === 'off' || !('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(clean(text)), shift = botSeat >= 0 ? (botSeat % 2 ? 0.22 : -0.18) : 0;
+    u.lang = VL[CC.getLang()]; u.pitch = Math.max(0.1, Math.min(2, pitch + shift)); u.rate = rate; u.volume = Math.max(0, Math.min(1, (s.vol == null ? 80 : s.vol) / 100));
+    const vi = CC.voiceInfo(), v = vi && vi.name ? speechSynthesis.getVoices().find(x => x.name === vi.name) : null; if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const BUB = {};
+function drawBubbles() {
+  Array.from(document.querySelectorAll('.bub')).forEach(x => x.remove());
+  Object.keys(BUB).forEach(k => {
+    if (BUB[k].until < Date.now()) { delete BUB[k]; return; }
+    const host = document.querySelector(`#g-ps [data-seat="${k}"]`); if (!host) return;
+    const b = document.createElement('div'); b.className = 'bub'; if(W17.cfg().animations===false)b.style.animation='none'; b.setAttribute('aria-hidden', 'true'); b.textContent = BUB[k].text; host.appendChild(b);
+  });
+}
+function bubble(seat, text) { BUB[seat] = { text, until: Date.now() + 5300 }; drawBubbles(); setTimeout(drawBubbles, 5400); }
+function showPhrase(seat,id,bot){if(!G?.p[seat]||!Number.isInteger(id)||id<1||id>109)return;const c=W17.cfg(), lang=c.commLang||CC.getLang(), emoji=W17.isEmoji(id); if((emoji?c.commEmoji:c.commPhrase)===false)return; bubble(seat,phText(id));const text=emoji?W17.names[lang][W17.index(id)]:id>=12?W17.phr[lang][W17.index(id)]:phText(id);const msg=(c.commSender===false?'':G.p[seat].name+': ')+text;const live=document.getElementById('w17-live');live.lang=lang;if(c.nvda!==false||c.talkBack!==false){live.textContent='';setTimeout(()=>live.textContent=msg,30)}if(c.voiceEnabled!==false)W17.speak(msg,c,lang);}
+let lastPhr = 0, lastBotPhr = 0;
+function sendPhrase(id) {
+  if (!G || Date.now() - lastPhr < 3000) return; lastPhr = Date.now();
+  if (ROOM) postChat({ q: id, seat: ME }); else { showPhrase(ME, id, false); botReply(ME, id); }
+}
+function botSay(seat, id, prob) {
+  if (!G || seat == null || seat < 0 || !G.p[seat] || !G.p[seat].bot || G.p[seat].out || Math.random() > (prob == null ? 1 : prob)) return;
+  if (ROOM) { if (HOST) postChat({ q: id, seat, bot: 1, nickname: G.p[seat].name }); } else setTimeout(() => showPhrase(seat, id, true), 500);
+}
+const REPLY = { 1: [3, 8], 2: [9, 4], 3: [9, 2], 4: [11, 6], 5: [4, 7], 6: [8, 3], 7: [8, 5], 8: [1, 10], 9: [11, 4], 10: [4, 11], 11: [11] };
+const randBot = ex => { const c = G ? G.p.filter(p => p.bot && !p.out && p.id !== ex) : []; return c.length ? c[Math.floor(Math.random() * c.length)].id : -1; };
+function botReply(from, id) {
+  if (!G || (ROOM && !HOST) || Date.now() - lastBotPhr < 2500 || Math.random() > 0.8) return;
+  const bot = randBot(from); if (bot < 0) return; const r = REPLY[id] || [4,11], rid = r[Math.floor(Math.random() * r.length)];
+  lastBotPhr = Date.now() + 1500; const game=G,room=ROOM;setTimeout(()=>{if(G===game&&ROOM===room)botSay(bot,rid,1);},900+Math.random()*900);
+}
+// Контекстні реакції ботів: «Ха-ха, ти відьма!» тому, хто витяг Відьму або програв; інші репліки за подіями.
+function reactDraw(seat, from, c) {
+  if (isWitch(c)) { botSay(randBot(seat), 1, G.p[seat].bot ? 0.35 : 0.65); if (G.p[seat].bot) botSay(seat, 8, 0.4); }
+  else if (G.p[seat].bot && Math.random() < 0.08) botSay(seat, 10, 1);
+}
+function reactShuf(seat) { if (!G.p[seat].bot) botSay(randBot(seat), 5, 0.25); }
+function reactEnd(res) { if (res === 'lose') botSay(randBot(ME), 1, 0.9); else botSay(randBot(ME), 11, 0.8); }
+function buildPhrases(){const box=$('phr'),lang=CC.getLang(),u=W17.ui[lang];box.innerHTML='';box.classList.add('w17');const toggle=document.createElement('button');toggle.textContent='💬 '+u[0];toggle.setAttribute('aria-expanded','false');box.append(toggle);const panel=document.createElement('div');panel.hidden=true;box.append(panel);const tabs=document.createElement('div');tabs.className='w17-tabs';panel.append(tabs);const grid=document.createElement('div');panel.append(grid);function choose(emoji){grid.replaceChildren();grid.className=emoji?'w17-emoji':'w17-phrases';Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(emoji))));(emoji?W17.emoji:W17.phr[lang]).forEach((v,i)=>{const b=document.createElement('button');b.type='button';if(emoji){const icon=document.createElement('span');icon.textContent=v;icon.setAttribute('aria-hidden','true');b.append(icon);b.setAttribute('aria-label',W17.names[lang][i]);}else b.textContent=v;b.onclick=()=>{if(!G)return;if(Date.now()-lastPhr<3000){$('w17-live').textContent=u[11];return;}sendPhrase(W17.id(i,emoji));panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();};grid.append(b);});} [u[1],u[2]].forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>choose(!!i);tabs.append(b)});toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)choose(false)};box.onkeydown=e=>{if(e.key==='Escape'){panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus()}};}
+
+// ---------- текстовий чат rooms/witch_{code}/chat ----------
+let CHAT=[],chatSeen={},chatFirst=true,unread=0,signalSeen={},signalFirst=true,voiceJob=null,chatSending=false;
+const chatWords=()=>({
+ uk:['Записати голосове повідомлення','Зупинити й надіслати','Скасувати запис','Запис… до 10 секунд','Голосове повідомлення','Мікрофон недоступний або заборонений','Запис надто великий або порожній','Запис скасовано','Повідомлення надіслано','Відтворити голосове повідомлення','Очікуємо дозволу на мікрофон…'],
+ en:['Record voice message','Stop and send','Cancel recording','Recording… up to 10 seconds','Voice message','Microphone unavailable or denied','Recording too large or empty','Recording cancelled','Message sent','Play voice message','Waiting for microphone permission…'],
+ ru:['Записать голосовое сообщение','Остановить и отправить','Отменить запись','Запись… до 10 секунд','Голосовое сообщение','Микрофон недоступен или запрещён','Запись слишком большая или пустая','Запись отменена','Сообщение отправлено','Воспроизвести голосовое сообщение','Ожидаем разрешения на микрофон…'],
+ de:['Sprachnachricht aufnehmen','Stoppen und senden','Aufnahme abbrechen','Aufnahme… bis 10 Sekunden','Sprachnachricht','Mikrofon nicht verfügbar oder verweigert','Aufnahme zu groß oder leer','Aufnahme abgebrochen','Nachricht gesendet','Sprachnachricht abspielen','Warte auf Mikrofonfreigabe…']
+}[CC.getLang()]);
+function chatNotice(t){$('chat-status').textContent=t;}
+function voiceUI(){const w=chatWords();$('voice-record').textContent=w[0];$('voice-stop').textContent=w[1];$('voice-cancel').textContent=w[2];$('voice-record').hidden=!!voiceJob;$('voice-stop').hidden=!voiceJob?.rec;$('voice-cancel').hidden=!voiceJob;}
+async function postChat(o){
+ if(!ROOM)return false;
+ const id=Date.now()+'_'+newWitchId();
+ try{
+  if(o.q)await roomAction('signal',{id,q:o.q,seat:o.seat,bot:!!o.bot});
+  else await roomAction('message',{id,kind:o.kind||'text',...(o.kind==='voice'?{audio:o.audio,mime:o.mime,duration:o.duration}:{text:String(o.text||'').trim()})});
+  return true;
+ }catch(e){chatNotice(m('chatErr'));say(m('chatErr'));return false;}
+}
+function updateChatBtn(){const b=$('btn-chat');b.hidden=false;b.disabled=!ROOM;const n=$('chat-n');n.hidden=!unread;n.textContent=String(unread);b.setAttribute('aria-label',m('chat')+(unread?', '+m('chatUnread',unread):''));}
+function renderChat(){
+ const log=$('chat-log');
+ // Keep playback intact on unrelated UI updates, while allowing new entries.
+ const existing=new Map(Array.from(log.children).map(el=>[el.dataset.key,el]));
+ const wanted=new Set(CHAT.map(x=>x.key));
+ for(const [key,li] of existing)if(!wanted.has(key))li.remove();
+ for(const x of CHAT){
+  if(existing.has(x.key))continue;
+  const li=document.createElement('li');li.dataset.key=x.key;li.textContent=x.nickname+': ';
+  if(x.kind==='voice'&&['audio/webm','audio/ogg','audio/mp4'].includes(x.mime)&&typeof x.audio==='string'&&/^[A-Za-z0-9+/]+={0,2}$/.test(x.audio)&&x.audio.length<=180000){
+   const b=document.createElement('button');b.type='button';b.textContent=chatWords()[9]+' ('+x.duration+' s)';b.setAttribute('aria-label',x.nickname+': '+b.textContent);
+   const player=document.createElement('audio');player.controls=true;player.preload='none';player.hidden=true;player.setAttribute('aria-label',x.nickname+': '+chatWords()[4]);
+   b.onclick=()=>{if(!player.src)player.src='data:'+x.mime+';base64,'+x.audio;player.hidden=false;player.play().catch(()=>chatNotice(m('chatErr')));};
+   li.append(b,player);
+  }else li.append(document.createTextNode(String(x.text||'')));
+  log.appendChild(li);
+ }
+ log.scrollTop=log.scrollHeight;
+}
+function onChat(v){
+ v=v||{};const keys=Object.keys(v).sort();CHAT=keys.filter(k=>v[k]&&!v[k].q).slice(-40).map(k=>({...v[k],key:k}));renderChat();
+ if(!chatFirst)for(const x of CHAT)if(!chatSeen[x.key])handleMsg(x);
+ chatSeen=Object.fromEntries(CHAT.map(x=>[x.key,true]));chatFirst=false;
+}
+function onSignals(v){
+ v=v||{};const keys=Object.keys(v);if(!signalFirst)for(const k of keys.sort())if(!signalSeen[k]){
+  const x=v[k];if(x&&Number.isInteger(x.q)&&x.q>=1&&x.q<=109&&G&&Date.now()-x.ts<6500){showPhrase(+x.seat,x.q,!!x.bot);if(HOST&&!x.bot)botReply(+x.seat,x.q);}
+ }
+ signalSeen=Object.fromEntries(keys.map(k=>[k,true]));signalFirst=false;
+}
+function handleMsg(x){if(x.uid===UID)return;if($('chat-panel').hidden){unread++;updateChatBtn();}sfx('chat');say(x.nickname+'. '+(x.kind==='voice'?chatWords()[4]:x.text),true);}
+function openChat(){if(!ROOM)return;$('chat-panel').hidden=false;$('btn-chat').setAttribute('aria-expanded','true');unread=0;updateChatBtn();renderChat();voiceUI();$('chat-in').focus();}
+function closeChat(){if($('chat-panel').hidden)return;cancelVoice();$('chat-panel').hidden=true;$('btn-chat').setAttribute('aria-expanded','false');$('btn-chat').focus();}
+$('btn-chat').onclick=()=>{$('chat-panel').hidden?openChat():closeChat();};$('chat-x').onclick=closeChat;
+$('chat-form').onsubmit=async e=>{e.preventDefault();const input=$('chat-in'),v=input.value.trim();if(!v||chatSending)return;chatSending=true;try{if(await postChat({text:v})){if(input.value.trim()===v)input.value='';chatNotice(chatWords()[8]);}}finally{chatSending=false;input.focus();}};
+function cancelVoice(){const j=voiceJob;if(!j)return;j.cancel=true;clearTimeout(j.timer);if(j.rec?.state==='recording')j.rec.stop();j.stream?.getTracks().forEach(t=>t.stop());voiceJob=null;voiceUI();chatNotice(chatWords()[7]);}
+async function startVoice(){
+ if(voiceJob||!ROOM)return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){chatNotice(chatWords()[5]);return;}
+ const j={room:ROOM,uid:UID,cancel:false,chunks:[],size:0};voiceJob=j;voiceUI();chatNotice(chatWords()[10]);
+ try{
+  j.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(j.cancel||voiceJob!==j||ROOM!==j.room){j.stream.getTracks().forEach(t=>t.stop());return;}
+  const choices=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'];
+  const mime=choices.find(t=>MediaRecorder.isTypeSupported(t));if(!mime)throw Error('format');
+  j.rec=new MediaRecorder(j.stream,{mimeType:mime,audioBitsPerSecond:48000});j.start=Date.now();
+  j.rec.ondataavailable=e=>{if(e.data.size){j.size+=e.data.size;if(j.size<=135000)j.chunks.push(e.data);else{j.tooLarge=true;if(j.rec.state==='recording')j.rec.stop();}}};
+  j.rec.onerror=()=>{cancelVoice();chatNotice(chatWords()[5]);};
+  j.rec.onstop=async()=>{
+   clearTimeout(j.timer);j.stream.getTracks().forEach(t=>t.stop());if(voiceJob===j)voiceJob=null;voiceUI();
+   if(j.cancel||ROOM!==j.room||UID!==j.uid)return;
+   if(j.tooLarge||!j.size){chatNotice(chatWords()[6]);return;}
+   try{
+    const blob=new Blob(j.chunks,{type:j.rec.mimeType.split(';')[0]}),bytes=new Uint8Array(await blob.arrayBuffer());let raw='';
+    for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    if(ROOM!==j.room||UID!==j.uid)return;
+    if(await postChat({kind:'voice',mime:blob.type,audio:btoa(raw),duration:Math.max(1,Math.min(12,Math.ceil((Date.now()-j.start)/1000)))}))chatNotice(chatWords()[8]);
+   }catch(e){chatNotice(m('chatErr'));}
+  };
+  j.rec.start(500);j.timer=setTimeout(()=>{if(j.rec.state==='recording')j.rec.stop();},10000);voiceUI();chatNotice(chatWords()[3]);$('voice-stop').focus();
+ }catch(e){j.stream?.getTracks().forEach(t=>t.stop());if(voiceJob===j)voiceJob=null;voiceUI();chatNotice(chatWords()[5]);}
+}
+$('voice-record').onclick=startVoice;$('voice-stop').onclick=()=>{if(voiceJob?.rec?.state==='recording')voiceJob.rec.stop();};$('voice-cancel').onclick=cancelVoice;
+window.addEventListener('pagehide',cancelVoice);
+// ---------- статистика гравця у «Відьмі» (локально й у users/{uid}/witchStats) ----------
+const EMPTY = () => ({ played: 0, wins: 0, losses: 0, streak: 0, best: 0, gems: 0, net: 0 });
+let ST = { bots: EMPTY(), online: EMPTY() }, statsUid = null, statsBack = null;
+const SK = () => (witchLocalTest()?'witch_stats_':'witch_practice_stats_') + ((CC.user && CC.user.uid) || 'guest');
+function loadStats() {
+  let v = null;try { v = JSON.parse(localStorage.getItem(SK())); } catch (e) {}
+  if(witchLocalTest() && CC.user && CC.profile?.witchStats)v={...v,...CC.profile.witchStats};
+  ST = { bots: Object.assign(EMPTY(), v && v.bots), online: Object.assign(EMPTY(), v && v.online) };
+}
+async function saveStats() {
+  try { localStorage.setItem(SK(), JSON.stringify(ST)); } catch (e) {}
+  /* Authoritative statistics are written by callable settlement, not by the browser. */
+}
+function addResult(mode, res, gems, net) {
+  const s = ST[mode]; s.played++;
+  if (res === 'win') { s.wins++; s.streak++; s.best = Math.max(s.best, s.streak); } else { s.streak = 0; s.losses++; }
+  s.gems += gems | 0; s.net += net | 0; saveStats();
+}
+const addNet = n => { ST.online.net += n | 0; saveStats(); };
+const onlineStatKey=(id,kind)=>'witch018b.online.'+(CC.user?.uid||'guest')+'.'+id+'.'+kind;
+const onlineStatSeen=(id,kind)=>{try{return localStorage.getItem(onlineStatKey(id,kind))==='1';}catch(e){return false;}};
+const markOnlineStat=(id,kind)=>{try{localStorage.setItem(onlineStatKey(id,kind),'1');}catch(e){}};
+
+const statLine = (name, s) => m('stSay', name, s.played, s.wins, s.losses, s.streak, s.best, s.gems, s.net);
+function renderStats() {
+  const rows = [['stPlayed', 'played'], ['stWins', 'wins'], ['stLosses', 'losses'], ['stStreak', 'streak'], ['stBest', 'best'], ['stGems', 'gems'], ['stNet', 'net']];
+  const t = document.createElement('table'), mk = (tag, txt, sc) => { const e = document.createElement(tag); e.textContent = txt; if (sc) e.scope = sc; return e; };
+  const hr = document.createElement('tr'); hr.append(mk('th', m('stM'), 'col'), mk('th', m('stBots'), 'col'), mk('th', m('stOnline'), 'col')); t.appendChild(hr);
+  rows.forEach(([k, f]) => { const r = document.createElement('tr'); r.append(mk('th', m(k), 'row'), mk('td', ST.bots[f]), mk('td', ST.online[f])); t.appendChild(r); });
+  $('stats-body').innerHTML = ''; $('stats-body').appendChild(t);
+}
+function openStats() { statsBack = document.activeElement; renderStats(); $('stats-modal').hidden = false; modalBackground(true); $('stats-h').focus(); say(statLine(m('stBots'), ST.bots) + ' ' + statLine(m('stOnline'), ST.online)); }
+function closeStats() { $('stats-modal').hidden = true; modalBackground(false); if (statsBack && statsBack.focus) statsBack.focus(); }
+$('btn-stats').onclick = () => { if ($('stats-modal').hidden) openStats(); else closeStats(); };
+$('stats-x').onclick = closeStats;
+$('stats-modal').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); $('stats-x').focus(); } });
+
+// ---------- вікно «Стіл»: гра з ботами й онлайн-кімната ----------
+let tbBack = null, roomsUnsub = null, MYIDS = [], lastVer = null;
+const avCache = {}, rankCache = Object.create(null);
+function participantRank(p, lv) {
+ const lang=CC.getLang();
+ const words=({uk:['БОТ','Початківець','Гравець','Професіонал','Майстер','Звання недоступне'],en:['BOT','Beginner','Player','Professional','Master','Rank unavailable'],de:['BOT','Anfänger','Spieler','Profi','Meister','Rang nicht verfügbar'],ru:['БОТ','Новичок','Игрок','Профессионал','Мастер','Звание недоступно']})[lang] || ['BOT','Beginner','Player','Professional','Master','Rank unavailable'];
+ if(p.bot) return words[0]+' — '+words[lv===2?3:lv===3?2:1];
+ const uid=p.uid || (!ROOM && p.id===ME ? CC.user?.uid : null);
+ let profile=uid && uid===CC.user?.uid ? CC.profile : rankCache[uid];
+ if(uid && uid!==CC.user?.uid && !(uid in rankCache) && R && R.db){
+   rankCache[uid]=null;
+   R.get(R.ref(R.db,'users/'+uid)).then(s=>{const v=s.val();rankCache[uid]=v?{games:v.games,wins:v.wins}:null;uiLobby();if(G)renderBoard();}).catch(()=>{});
+ }
+ if(!profile || !CC.levelInfo) return words[5];
+ const rank=CC.levelInfo(profile).rank;return words[rank==='master'?4:rank==='player'?2:1];
+}
+function participantAvatar(el,p){
+ if(p.bot){paintAv(el,p.name,'');el.textContent='🤖';return;}
+ const uid=p.uid || (!ROOM && p.id===ME ? CC.user?.uid : null);
+ paintAv(el,p.name,uid?(uid===CC.user?.uid?(CC.getAvatar?.()||''):avatarOf(uid)):'');
+}
+const hue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) % 360; return h; };
+function paintAv(el, nm, url) {
+  const ok = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(url || '');
+  if (ok) { el.style.backgroundImage = `url("${url}")`; el.textContent = ''; }
+  else { const h = hue(nm); el.style.backgroundImage = `linear-gradient(135deg,hsl(${h},65%,45%),hsl(${(h + 50) % 360},65%,32%))`; el.textContent = (Array.from(String(nm || '?').trim())[0] || '?').toUpperCase(); }
+}
+function avatarOf(uid) {
+  if (uid === UID) return CC.getAvatar ? CC.getAvatar() : '';
+  if (!(uid in avCache)) { avCache[uid] = ''; R.get(R.ref(R.db, 'users/' + uid + '/avatar')).then(s => { avCache[uid] = s.val() || ''; uiLobby(); if(G) renderBoard(); }).catch(() => {}); }
+  return avCache[uid];
+}
+function tbMsg(t) { $('tb-msg').textContent = t; say(t); }
+const lobbyWords=()=>({
+ uk:['Назад','Кількість суперників','Загальна кількість гравців','Мінімальна ставка','Відкриті кімнати','Обрати ставку','Зменшити ставку','Збільшити ставку','Готовий','Очікує підтвердження','Готовність','Хост','Ви','Очікуємо підтвердження хоста','Хост підтвердив. Оберіть власну ставку.','Очікуємо інших учасників','Підтвердити початок','Скасувати підготовку','Повторити операцію','Підготовка до гри','Створення кімнати','Вхід до кімнати','Ставки підтверджено. Починаємо гру…','Операцію не підтверджено. Спробуйте ще раз.','Баланс змінився. Підтвердьте ставки заново.','Ставка підтверджена','Закрити','Повернутися до кімнати','Дочекайтеся завершення розрахунку','Покинути кімнату?'],
+ en:['Back','Opponents','Total players','Minimum stake','Open rooms','Choose stake','Decrease stake','Increase stake','Ready','Awaiting confirmation','Ready','Host','You','Waiting for host confirmation','Host confirmed. Choose your stake.','Waiting for other players','Confirm start','Cancel preparation','Retry operation','Game preparation','Create room','Join room','All bets confirmed. Starting…','Operation not confirmed. Try again.','Balance changed. Confirm bets again.','Stake confirmed','Close','Return to room','Wait for settlement','Leave room?'],
+ ru:['Назад','Количество соперников','Всего игроков','Минимальная ставка','Открытые комнаты','Выберите ставку','Уменьшить ставку','Увеличить ставку','Готов','Ожидает подтверждения','Готовность','Хост','Вы','Ожидаем подтверждения хоста','Хост подтвердил. Выберите ставку.','Ожидаем остальных участников','Подтвердить начало','Отменить подготовку','Повторить операцию','Подготовка к игре','Создание комнаты','Вход в комнату','Ставки подтверждены. Начинаем…','Операция не подтверждена. Повторите.','Баланс изменился. Подтвердите ставки заново.','Ставка подтверждена','Закрыть','Вернуться в комнату','Дождитесь расчёта','Покинуть комнату?'],
+ de:['Zurück','Gegner','Spieler insgesamt','Mindesteinsatz','Offene Räume','Einsatz wählen','Einsatz verringern','Einsatz erhöhen','Bereit','Wartet auf Bestätigung','Bereit','Host','Du','Warte auf Host-Bestätigung','Host bestätigt. Einsatz wählen.','Warte auf weitere Spieler','Start bestätigen','Vorbereitung abbrechen','Vorgang wiederholen','Spielvorbereitung','Raum erstellen','Raum beitreten','Einsätze bestätigt. Spiel startet…','Vorgang nicht bestätigt. Erneut versuchen.','Guthaben geändert. Einsätze erneut bestätigen.','Einsatz bestätigt','Schließen','Zum Raum zurück','Abrechnung abwarten','Raum verlassen?']
+}[CC.getLang()]||[]);
+let onlineScreen='choice', betContext='', roomOpBusy=false, roomRetry=false, roomSettlementBusy=false;
+function roomMenu(screen,focus=false){
+ onlineScreen=screen;for(const name of ['choice','create','join'])$('on-'+name).hidden=name!==screen;
+ if(!ROOM&&!$('pan-online').hidden)$('tb-h').textContent=screen==='create'?lobbyWords()[20]:screen==='join'?lobbyWords()[21]:m('tbT');
+ if(focus)$('tb-h').focus();
+}
+function createSummary(){
+ const w=lobbyWords(),k=+$('o-cpl').value,lv=+$('o-clv').value;
+ $('create-total').textContent=w[2]+': '+k+' ('+w[12]+' + '+(k-1)+')';
+ $('create-min').textContent=w[3]+': '+roomMinimum(lv)+' 💎';
+}
+function lobbyLang(){
+ const w=lobbyWords();
+ for(const [id,i] of Object.entries({'b-back-create':0,'b-back-join':0,'l-opponents':1,'rooms-summary':4,'quick-label':5,'b-startroom':16,'b-cancel-ready':17,'b-retry-room':18}))$(id).textContent=w[i];
+ for(const [id,i] of Object.entries({'bet-minus':6,'bet-plus':7,'tb-x':26}))$(id).setAttribute('aria-label',w[i]);
+ $('b-show-join').textContent=w[21];$('b-join').textContent=({uk:'Підтвердити',en:'Confirm',ru:'Подтвердить',de:'Bestätigen'})[CC.getLang()];
+ createSummary();roomMenu(onlineScreen);
+}
+$('b-show-create').onclick=()=>roomMenu('create',true);$('b-show-join').onclick=()=>roomMenu('join',true);
+$('b-back-create').onclick=$('b-back-join').onclick=()=>roomMenu('choice',true);
+$('o-cpl').onchange=$('o-clv').onchange=createSummary;
+function syncBetInput(){
+ const a=$('i-bet').value.trim(),v=/^\d+$/.test(a)?Number(a):NaN,lo=minBet(),hi=balance();
+ const locked=roomOpBusy||$('bet-row').hidden;
+ for(const b of document.querySelectorAll('[data-bet]')){const n=Number(b.dataset.bet);b.disabled=locked||!validRoomBet(n,RS.meta?.lv,hi);b.setAttribute('aria-pressed',String(n===v));b.setAttribute('aria-label',n+' '+({uk:'алмазів',en:'gems',ru:'алмазов',de:'Edelsteine'})[CC.getLang()]);}
+ $('i-bet').disabled=locked;$('bet-minus').disabled=locked||!(hi>=lo)||v<=lo;$('bet-plus').disabled=locked||!(hi>=lo)||v>=hi;
+ $('b-bet').disabled=locked||!validRoomBet(v,RS.meta?.lv,hi);
+}
+function adjustBet(delta){const v=Number($('i-bet').value);$('i-bet').value=String(Math.max(minBet(),Math.min(balance(),(Number.isSafeInteger(v)?v:minBet())+delta)));syncBetInput();}
+for(const b of document.querySelectorAll('[data-bet]'))b.onclick=()=>{$('i-bet').value=b.dataset.bet;syncBetInput();};
+$('bet-minus').onclick=()=>adjustBet(-1);$('bet-plus').onclick=()=>adjustBet(1);$('i-bet').oninput=syncBetInput;
+function fillPl(deckId, plId, announce) {
+  const sel = $(plId), deck = +$(deckId).value, opts = DECKS[deck], prev = +sel.value || 2;
+  const val = opts.includes(prev) ? prev : nearest(prev, opts);
+  sel.innerHTML = opts.map(n => `<option value="${n}">${esc(plId==='o-cpl'?String(n-1):m('plN', n, (deck % n ? `${Math.floor(deck/n)}–${Math.ceil(deck/n)}` : deck/n)))}</option>`).join(''); sel.value = String(val);
+  if (announce && val !== prev) say(m('plFix', val, deck));
+}
+function setTab(t) {
+  const on = t === 'online'||!!ROOM;
+  $('tab-bots').setAttribute('aria-selected', String(!on)); $('tab-online').setAttribute('aria-selected', String(on));
+  $('tab-bots').tabIndex = on ? -1 : 0; $('tab-online').tabIndex = on ? 0 : -1;
+  $('pan-bots').hidden = on; $('pan-online').hidden = !on;
+  if (on && !ROOM) {roomMenu(onlineScreen);watchRooms();} else {stopRoomsWatch();if(!on)$('tb-h').textContent=m('tbT');}
+  uiLobby();
+}
+function modalBackground(block){
+ $('main').inert=block; $('chat-panel').inert=block;
+}
+function openTable(tab) {
+  if ($('table-modal').hidden) tbBack = document.activeElement;
+  $('table-modal').hidden = false; modalBackground(true); setTab(tab || (ROOM ? 'online' : 'bots')); $('tb-msg').textContent = ''; $('tb-h').focus();
+}
+function closeTable() {
+  if ($('table-modal').hidden) return; $('table-modal').hidden = true; modalBackground(false); stopRoomsWatch();
+  if (tbBack && tbBack.focus && document.contains(tbBack)) tbBack.focus();
+}
+$('btn-tbl').onclick = () => { if ($('table-modal').hidden) openTable(); else closeTable(); };
+$('b-open-tbl').onclick = () => openTable(); $('tb-x').onclick = closeTable;
+$('tab-bots').onclick = () => setTab('bots'); $('tab-online').onclick = () => setTab('online');
+$('table-modal').addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    const f = Array.from($('table-modal').querySelectorAll('button,select,input,summary,[tabindex="0"]')).filter(x => x.offsetParent !== null && !x.disabled && x.tabIndex >= 0);
+    if (!f.length) return; const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && /^tab-/.test(document.activeElement.id)) { e.preventDefault(); const t = document.activeElement.id === 'tab-bots' ? 'online' : 'bots'; setTab(t); $('tab-' + t).focus(); }
+});
+$('o-deck').addEventListener('change', () => fillPl('o-deck', 'o-pl', true)); $('o-cdeck').addEventListener('change', () => {fillPl('o-cdeck', 'o-cpl', true);createSummary();});
+// Same-browser recovery. One offline checkpoint and one online membership per account.
+const resumeWords=()=>({
+ uk:['Повернутися до партії','Повертаємося до кімнати…','Кімната або місце більше недоступні.','Не вдалося відновити партію. Спробуйте ще раз.','Хост може повернутися лише з актуальною локальною копією партії.','Нагорода не підтверджена. Поверніться до партії для повторної перевірки.','Партію відновлено.','Ставки ще обробляються; повторне списання не запускаємо.','Зайняте місце'],
+ en:['Resume match','Returning to room…','Room or seat is no longer available.','Could not resume. Try again.','Host requires a current local match checkpoint.','Reward unconfirmed. Resume to retry.','Match resumed.','Bets are still processing; no repeat debit.','Place'],
+ de:['Partie fortsetzen','Rückkehr zum Raum…','Raum oder Platz nicht mehr verfügbar.','Fortsetzen fehlgeschlagen. Erneut versuchen.','Host benötigt einen aktuellen lokalen Spielstand.','Belohnung unbestätigt. Partie zum erneuten Versuch öffnen.','Partie fortgesetzt.','Einsätze werden verarbeitet; keine erneute Abbuchung.','Platz'],
+ ru:['Вернуться в партию','Возвращаемся в комнату…','Комната или место недоступны.','Не удалось восстановить партию. Повторите попытку.','Хосту нужна актуальная локальная копия партии.','Награда не подтверждена. Вернитесь для повторной проверки.','Партия восстановлена.','Ставки обрабатываются; повторного списания нет.','Место']
+}[CC.getLang()]);
+const resumeKey=kind=>(witchLocalTest()?'witch018b.resume.':'witch019.practice.resume.')+kind+'.'+(CC.user?.uid||'guest');
+function readSaved(kind){try{return JSON.parse(localStorage.getItem(resumeKey(kind))||'null');}catch(e){return null;}}
+function putSaved(kind,v){try{localStorage.setItem(resumeKey(kind),JSON.stringify(v));}catch(e){}}
+function forgetSaved(kind,gid){try{if(!gid||readSaved(kind)?.game?.gid===gid)localStorage.removeItem(resumeKey(kind));}catch(e){} updateResume();}
+function updateResume(){
+ const b=$('b-resume');if(!b)return;
+ b.textContent=resumeWords()[0];b.hidden=!!ROOM||(!readSaved('bots')&&!readSaved('room'));
+}
+function resumeMessage(t){$('resume-live').textContent=t;say(t);}
+function saveBotCheckpoint(msg){if(!G||ROOM)return;putSaved('bots',{version:1,game:G,msg});updateResume();}
+function validCheckpoint(g){
+ if(!g||typeof g.gid!=='string'||!DECKS[g.deck]?.includes(g.n)||![1,2,3].includes(g.lv)||!Array.isArray(g.p)||g.p.length!==g.n||!Array.isArray(g.fin)||!Number.isInteger(g.disc)||g.disc<0)return false;
+ if(!g.p.every((p,i)=>p.id===i&&Array.isArray(p.hand)&&(!p.out||p.hand.length===0)))return false;
+ const cards=g.p.flatMap(p=>p.hand);
+ return cards.length+2*g.disc===g.deck&&new Set(cards.map(c=>c?.id)).size===cards.length&&cards.every(c=>c&&/^[hdcs](?:[2-9]|1[0-4])$/.test(c.id)&&c.id===c.suit+c.v&&c.v>=(g.deck===36?6:2))&&cards.filter(isWitch).length===1&&(!g.over||(g.fin.length===g.n-1&&g.p[g.witch]?.hand.some(isWitch)));
+}
+function hostCheckpoint(r){
+ const candidates=[readSaved('host'),readSaved('hostAck')];
+ return candidates.find(x=>x?.ver===r?.state?.ver&&x?.game?.gid===r?.state?.gid)||candidates[0];
+}
+function roomResumePlan(r,uid,hostSave){
+ if(!r||!uid||!Object.values(r.seats||{}).some(x=>x?.uid===uid))return 'missing';
+ if(r.phase==='paying'||r.phase==='aborted')return r.phase;
+ if(r.phase==='lobby'||r.phase==='ready')return r.phase;
+ if(r.phase==='play'&&r.economy==='atomic018b'&&!r.state?.gid)return 'fresh';
+ if(r.phase!=='play'||!r.state?.gid)return 'missing';
+ if(r.host!==uid)return 'guest';
+ if(!hostSave||hostSave.ver!==r.state.ver||hostSave.game?.gid!==r.state.gid||!validCheckpoint(hostSave.game))return 'hostMissing';
+ return 'host';
+}
+function restoreGame(saved,online=false){
+ clearTimeout(botT);G=saved.game;cur={deck:G.deck,k:G.n,lv:G.lv};mkDeck(cur.deck);
+ G.p.forEach(p=>p.hand=p.hand.map(c=>CARD[c.id]));
+ G.ai||={turn:0,memory:Array.from({length:G.n},()=>({})),announced:null};
+ ME=online?G.p.findIndex(p=>p.uid===UID):0;overDone=null;selA=selB=mineSnap=null;
+ $('welcome').hidden=true;$('game').hidden=false;$('end').hidden=!G.over;closeTable();render(saved.msg||m('welcome'));
+ if(G.over)onOver();else botTimer();
+ const f=$('g-hand').querySelector('button');if(f)f.focus();else $('h-game').focus();
+}
+let resumeBusy=false;
+async function resumeSaved(){
+ if(resumeBusy||ROOM)return false;resumeBusy=true;
+ try{
+  const saved=readSaved('room'),uid=CC.user?.uid;
+  if(saved&&uid&&roomTest018()){
+   resumeMessage(resumeWords()[1]);
+   const r=(await CC.witchShopCall('witchRoomAction',{code:saved.code,action:'inspect'})).room;
+   if(CC.user?.uid!==uid)return false;
+   const hostSave=hostCheckpoint(r),plan=roomResumePlan(r,uid,hostSave);
+   if(['guest','host','lobby','ready','fresh','paying','aborted'].includes(plan)){
+    UID=uid;enterRoom(saved.code,r.host===uid,{room:r,hostSave:plan==='host'?hostSave:null});return true;
+   }
+   if(plan==='paying'||plan==='hostMissing'){resumeMessage(resumeWords()[plan==='paying'?7:4]);return false;}
+   forgetSaved('room');forgetSaved('host');forgetSaved('hostAck');resumeMessage(resumeWords()[2]);
+  }
+  const bots=readSaved('bots');
+  if(bots&&validCheckpoint(bots.game)){restoreGame(bots);return true;}
+  if(bots)forgetSaved('bots');
+  return false;
+ }catch(e){resumeMessage(resumeWords()[3]);return false;}finally{resumeBusy=false;updateResume();}
+}
+$('b-resume').onclick=resumeSaved;
+async function startBots() {
+  if (witchPayBusy||ROOM) return;
+  if(readSaved('room')){await resumeSaved();if(ROOM||readSaved('room'))return;}
+  const prior=readSaved('bots');
+  if(prior?.game?.over){closeTable();$('welcome').hidden=false;resumeMessage(resumeWords()[5]);return;}
+  if(prior&&!prior.game.over&&!confirm(({uk:'Почати нову партію замість незавершеної?',en:'Start a new match instead of the unfinished one?',de:'Neue statt unvollendeter Partie starten?',ru:'Начать новую вместо незавершенной партии?'})[CC.getLang()]))return;
+  witchPayBusy = true; $('b-start').disabled = true;
+  const uid = CC.user?.uid, old = G, matchId = newWitchId(); let paid = false;
+  try {
+    pendingAuto = false;
+    if ($('o-autod').checked) {
+      if (!witchLocalTest()) return;
+      paid = await pay1('auto', matchId); if (!paid) return;
+      if (ROOM || G !== old || CC.user?.uid !== uid || $('table-modal').hidden) { await refundUnused(uid); return; }
+      if (!(await usePaid(uid))) return;
+      if (ROOM || G !== old || CC.user?.uid !== uid || $('table-modal').hidden) { payNotice(payMsg(1)); return; }
+      pendingAuto = true;
+    }
+    start(matchId);
+    if (paid) { unusedReceipt = null; testNotice(`FIX-008: OK; ${G.p[ME].hand.length}; 1 💎.`); }
+  } catch(e) { pendingAuto = false; console.error('FIX-007 start', e); if (paid && (G === old || !G?.p[ME]?.auto)) await refundUnused(uid); else payNotice(payMsg(1)); }
+  finally { witchPayBusy = false; $('b-start').disabled = false; }
+}
+$('b-start').onclick = startBots;
+
+// ---------- онлайн-кімнати rooms/witch_{code} ----------
+const rref = p => R.ref(R.db, 'rooms/witch_' + ROOM + (p ? '/' + p : ''));
+const L = (p, f) => unsub.push(R.onValue(rref(p), snap => f(snap.val()),()=>{if(ROOM)resumeMessage(resumeWords()[3]);}));
+const nick = () => (CC.profile && CC.profile.nickname) || 'Player';
+const balance = () => Math.min(1000, (CC.profile && CC.profile.gems) || 0);
+const roomMinimum = lv => ({1:0, 3:5, 2:10})[lv] ?? Infinity;
+const validRoomBet = (amount, lv, bal = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(amount) && amount >= roomMinimum(lv) && amount <= bal;
+const minBet = () => roomMinimum(RS.meta?.lv);
+const humans = () => Object.values(RS.seats || {}).filter(x => x && x.uid);
+const gems = () => (CC.profile && CC.profile.gems) | 0;
+function watchRooms() {
+  stopRoomsWatch();
+  if(!roomTest018())return;
+  try { roomsUnsub = R.onValue(R.ref(R.db, 'lobby/witch'), s => renderRooms(s.val() || {})); } catch (e) { renderRooms({}); }
+}
+function stopRoomsWatch() { if (roomsUnsub) { try { roomsUnsub(); } catch (e) {} roomsUnsub = null; } }
+function renderRooms(v) {
+  const ul = $('rooms-list'); ul.innerHTML = ''; const now = Date.now();
+  const items = Object.entries(v).filter(([c, r]) => r && now - (r.ts || 0) < 3 * 3600e3 && (r.taken | 0) < (r.k | 0));
+  if (!items.length) { const li = document.createElement('li'); li.textContent = m('roomsNone'); ul.appendChild(li); return; }
+  items.forEach(([code, r]) => {
+    const li = document.createElement('li'), sp = document.createElement('span'), b = document.createElement('button');
+    sp.textContent = m('roomItem', code, r.host, r.deck, r.taken, r.k, m('lv' + r.lv)); b.type = 'button'; b.className = 'sec'; b.textContent = m('joinB'); b.onclick = () => joinRoom(code);
+    li.append(sp, b); ul.appendChild(li);
+  });
+}
+function genCode(){return String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');}
+const publicModeWords=()=>({uk:['Тренувальна партія: без нарахування алмазів.','Онлайн-кімнати потребують підключеного сервісу клубу.'],en:['Practice match: no diamonds awarded.','Online rooms require the connected club service.'],ru:['Тренировочная партия: без начисления алмазов.','Онлайн-комнаты требуют подключённого сервиса клуба.'],de:['Übungsspiel: keine Diamanten.','Online-Räume benötigen den verbundenen Club-Dienst.']})[CC.getLang()];
+const roomTest018 = () => CC.witchOnlineEnabled === true;
+const roomWords018 = () => ({uk:["Створити нову кімнату?","018A: запуск партії та ставки ще не тестуються."],en:["Create a new room?","018A: match start and bets are not enabled yet."],ru:["Создать новую комнату?","018A: запуск партии и ставки пока отключены."],de:["Neuen Raum erstellen?","018A: Spielstart und Einsätze sind noch deaktiviert."]})[CC.getLang()];
+let roomBusy018 = false;
+async function createRoom() {
+  if (!roomTest018() || ROOM || roomBusy018) return;
+  if(readSaved('room')){await resumeSaved();if(ROOM||readSaved('room'))return;}
+  if (!CC.user) { tbMsg(m('login')); return; } UID = CC.user.uid;
+  const deck = +$('o-cdeck').value, k = +$('o-cpl').value, lv = +$('o-clv').value;
+  if (gems() < roomMinimum(lv)) { tbMsg(m('betBad', roomMinimum(lv), gems())); return; }
+  if (!DECKS[deck]?.includes(k) || !window.confirm(roomWords018()[0])) return;
+  roomBusy018 = true;
+  try {
+    const code=genCode();
+    const result=await CC.witchShopCall('witchRoomAction',{code,action:'create',meta:{deck,k,lv}});
+    enterRoom(code,true,{room:result.room});
+  } catch (e) { console.error('WITCH createRoom',e); tbMsg(m('noRoom')); } finally { roomBusy018 = false; }
+}
+async function joinRoom(codeArg) {
+  if (!roomTest018() || ROOM || roomBusy018) return;
+  const code = String(typeof codeArg === 'string' ? codeArg : $('o-code').value).trim();
+  if (!CC.isValidRoomCode(code)) { tbMsg(m('codeBad')); return; }
+  if (!CC.user) { tbMsg(m('login')); return; } UID = CC.user.uid;
+  const saved=readSaved('room');if(saved&&saved.code!==code){await resumeSaved();if(ROOM||readSaved('room'))return;}
+  roomBusy018=true;
+  try {
+    const result=await CC.witchShopCall('witchRoomAction',{code,action:'join'}),r=result.room;
+    const hs=hostCheckpoint(r),plan=roomResumePlan(r,UID,hs);
+    if(['lobby','host','guest','ready','fresh','paying','aborted'].includes(plan)){enterRoom(code,r.host===UID,{room:r,hostSave:plan==='host'?hs:null});return;}
+    tbMsg(resumeWords()[plan==='paying'?7:plan==='hostMissing'?4:2]);
+  } catch(e){tbMsg(m('noRoom'));}finally{roomBusy018=false;}
+
+}
+$('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom();
+function enterRoom(code, host, recovery=null) {
+  stopRoomsWatch();
+  ROOM = code; HOST = host; RS = {}; betContext='';roomRetry=false; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; lastVer = null; overDone = null; lastAct = {}; MYIDS = [];
+  putSaved('room',{code});updateResume();
+  G=null;
+  if(recovery){RS={...recovery.room};if(recovery.hostSave){startedG=true;restoreGame(recovery.hostSave,true);}}
+  CHAT=[];chatSeen={};chatFirst=true;signalSeen={};signalFirst=true;unread=0;$('chat-log').replaceChildren();updateChatBtn();
+  L('phase', v => { RS.phase = v; onPhase(); });
+  L('meta', v => { RS.meta = v; maybeHostStart(); uiLobby(); if (!HOST && RS.state && RS.seats) applyPublic(); });
+  L('roundId', v => {RS.roundId=v;maybeHostStart();uiLobby();watchPay();sparkSync();if(RS.state?.over)settleOnline();});
+  L('payoutPolicy',v=>{RS.payoutPolicy=v;uiLobby();});
+  L('economy', v => {RS.economy=v;claim();if(HOST&&RS.state?.over)settleOnline();});
+  L('payoutDone',v=>{RS.payoutDone=v;sparkSync();updateAgain();});
+  L('claimed',v=>{RS.claimed=v||{};claim();updateAgain();uiLobby();});
+  L('seats', v => {
+    const prev = RS.seats; RS.seats = v || {};
+    if (prev) Object.values(RS.seats).forEach(x => { if (x && x.uid && !Object.values(prev).some(y => y && y.uid === x.uid)) say(m('joined', x.nick)); });
+    maybeHostStart(); uiLobby(); setupPresence(); syncPresence(); publishLobby(); watchPay(); if (!HOST && RS.state && RS.meta) applyPublic();
+  });
+  L('bets', v => { RS.bets = v || {}; uiLobby(); watchPay(); claim(); if(G) renderBoard(); });
+  L('state', v => { RS.state = v; if (!HOST && v && RS.seats && RS.meta) applyPublic(); if(v?.over)settleOnline();claim(); });
+  L('hands/' + UID, v => { MYIDS = Array.isArray(v) ? v : (v ? Object.values(v) : []); if (!HOST && RS.state) applyPublic(); });
+  L('shares', v => { RS.shares = v || {}; claim(); });
+  L('chat', onChat);L('signals',onSignals);
+  if (HOST) L('actions', v => onActions(v || {}));
+  if(recovery?.room.phase==='play')closeTable();else openTable('online');
+  sparkSync();
+}
+function leaveLocal() {
+  cancelVoice();$('chat-log').replaceChildren();disarmPresence(); stopTimer(false); removeLobby();
+  unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
+  ROOM = null; HOST = false; RS = {}; G = null; ME = 0; MYIDS = []; CHAT = []; unread = 0;
+  $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); updateChatBtn();
+  $('game').hidden = true; $('welcome').hidden = false; openTable('online');
+}
+async function leaveRoom() {
+  if(!confirm(lobbyWords()[29]))return;
+  const keep=RS.phase==='play'&&!RS.payoutDone||RS.phase==='ready'&&!HOST||RS.phase==='paying'||(['aborted','play'].includes(RS.phase)&&!RS.claimed?.[UID]);
+  try {await roomAction('leave');}catch(e){tbMsg(lobbyWords()[23]);return;}
+  if(keep&&RS.phase==='paying')await sparkSync();
+  if(!keep){forgetSaved('room');forgetSaved('host');forgetSaved('hostAck');}
+  leaveLocal();onlineScreen='choice';roomMenu('choice');updateResume();
+}
+$('b-leave').onclick = leaveRoom;
+// Lobby index is maintained atomically by the local emulator callable.
+function publishLobby(){}
+function removeLobby(){}
+// присутність: прапорець connected у seats/{i}/connected, скидається через onDisconnect
+const presRef = () => R.ref(R.db, `rooms/witch_${ROOM}/seats/${presIdx}/connected`);
+function armPresence() { if (!ROOM || presIdx == null) return; const r = presRef(); onDisconnect(r).set(false).then(() => R.set(r, true)).catch(() => {}); }
+function setupPresence() {
+  if (presIdx != null) return;
+  const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); if (idx == null) return;
+  presIdx = idx; unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
+}
+function disarmPresence() { if (ROOM && presIdx != null) { try { onDisconnect(presRef()).cancel(); } catch (e) {} } presIdx = null; }
+function toLobby() {
+  if (!HOST || !RS.payoutDone || !allClaimed()) {tbMsg(lobbyWords()[28]);return;}
+  roomAction('rematch').catch(()=>tbMsg(lobbyWords()[23]));
+}
+function maybeHostStart(){if(HOST&&RS.phase==='play'&&RS.roundId&&RS.meta&&Object.values(RS.seats||{}).filter(Boolean).length===RS.meta.k&&!startedG&&!RS.state?.gid){startedG=true;start();}}
+function onPhase() {
+  const ph = RS.phase;
+  if (ph == null) { if (RS.seen) {forgetSaved("room");forgetSaved("host");forgetSaved("hostAck");leaveLocal();} return; }
+  RS.seen = true;
+  if (ph === 'lobby') { roomRetry=false; startedG = false; paying = false; refunding = false; claimed = false; overDone = null; G = null; stopTimer(false); $('game').hidden = true; $('welcome').hidden = true; openTable('online'); }
+  if (ph === 'ready') {if($('table-modal').hidden)openTable('online');watchPay();}
+  if (ph === 'paying') {tbMsg(resumeWords()[7]);sparkSync();}
+  if (ph === 'aborted') {if($('table-modal').hidden)openTable('online');sparkSync();}
+  if (ph === 'play') { closeTable(); maybeHostStart(); }
+  uiLobby(); publishLobby();
+}
+function uiLobby() {
+  const inRoom = !!ROOM; const local=witchLocalTest();
+  $('public-practice').hidden=local;$('public-practice').textContent=publicModeWords()[0];
+  $('public-online-notice').hidden=roomTest018();$('public-online-notice').textContent=publicModeWords()[1];
+  $('o-autod').disabled=!local;if(!local)$('o-autod').checked=false;
+  for(const id of ['b-show-create','b-show-join','b-create','b-join'])$(id).disabled=!roomTest018();
+  $('tab-bots').disabled=inRoom; $('on-menu').hidden = inRoom; $('on-lobby').hidden = !inRoom;
+  if (!inRoom || !RS.meta) return;
+  const seats = RS.seats || {}, k = RS.meta.k, ph = RS.phase, bets = RS.bets || {},w=lobbyWords();
+  if(!$('pan-online').hidden)$('tb-h').textContent=w[19];
+  $('lobby-min').textContent=w[3]+': '+minBet()+' 💎';
+  const policy=RS.payoutPolicy==='ranked018c',caption=({uk:'Розподіл банку',en:'Bank distribution',ru:'Распределение банка',de:'Bankverteilung'})[CC.getLang()];
+  $('lobby-payout').textContent=policy?caption+': '+(RS.meta.k===2?'100%':'50 / 20 / 15 / 10 / 5%'):'';
+  $('lobby-payout').hidden=!policy;
+  let ready=0;
+  $('room-code').textContent = m('roomCode', ROOM, k) + ' ' + [m('dkN', RS.meta.deck), m('lv' + RS.meta.lv)].join(' · ');
+  const ul = $('lobby-seats'); ul.innerHTML = '';
+  for (let i = 0; i < k; i++) {
+    const x = seats[i], li = document.createElement('li'), who = document.createElement('span'), av = document.createElement('span'), nm = document.createElement('span'), st = document.createElement('span');
+    who.className = 'who'; av.className = 'av'; av.setAttribute('aria-hidden', 'true');
+    if (x) { participantAvatar(av,{name:x.nick,uid:x.uid,bot:!!x.bot});
+      const b=x.uid?bets[x.uid]:null,ok=!!x.bot||b?.confirmed===true; if(ok)ready++;
+      nm.textContent=x.nick+(x.uid===UID?' — '+w[12]:'')+(i===0?' — '+w[11]:'');
+      st.textContent=(ok?w[8]:w[9])+(b?.confirmed?' · '+b.amount+' 💎':'');st.className='seat-state'+(ok?' ready':'');
+    } else {av.textContent='?';nm.textContent=m('seat',i+1,m('free'));}
+    who.append(av, nm); li.append(who, st); ul.appendChild(li);
+  }
+  let pot = 0; humans().forEach(x => { const b = bets[x.uid]; if (b && b.confirmed) pot += b.amount | 0; });
+  $('pot').textContent = m('pot', pot); $('lobby-balance').textContent=boardLabels()[3]+': '+gems()+' 💎'; $('l-bet').textContent = m('bet', minBet(), balance());
+  const readiness=w[10]+': '+ready+'/'+k;if($('room-ready').textContent!==readiness)$('room-ready').textContent=readiness;
+  $('host-ctl').hidden=!(HOST&&ph==='lobby');
+  $('b-startroom').disabled=roomOpBusy||Object.values(seats).filter(Boolean).length!==k||!bets[UID]?.confirmed;
+  $('b-addbot').disabled=$('b-fill').disabled=roomOpBusy||Object.values(seats).filter(Boolean).length>=k;
+  $('b-cancel-ready').hidden=!(HOST&&['ready','paying'].includes(ph));$('b-cancel-ready').disabled=roomOpBusy;
+  $('b-retry-settle').textContent=w[18];$('b-retry-settle').hidden=!(HOST&&ph==='play'&&roomRetry&&RS.state?.over&&!RS.payoutDone);
+  $('b-retry-room').hidden=!(HOST&&((roomRetry&&['ready','play'].includes(ph))||(ph==='aborted'&&allClaimed())));
+  $('b-retry-room').textContent=ph==='aborted'?({uk:'Повернутися до налаштування кімнати',en:'Return to room setup',ru:'Вернуться к настройке комнаты',de:'Zurück zur Raumeinrichtung'})[CC.getLang()]:w[18];$('b-retry-room').disabled=roomOpBusy||roomSettlementBusy;
+  $('bet-row').hidden=!((HOST&&ph==='lobby')||(!HOST&&ph==='ready'&&!bets[UID]?.confirmed));
+  const ctx=ROOM+':'+ph+':'+RS.roundId;
+  if(ctx!==betContext){betContext=ctx;$('i-bet').value=String(bets[UID]?.amount??minBet());}
+  syncBetInput();
+  $('room-msg').textContent=ph==='lobby'&&!HOST?w[13]:ph==='ready'?(ready===k?w[22]:bets[UID]?.confirmed?w[25]+'. '+w[15]:w[14]):ph==='paying'?m('paying'):ph==='aborted'?({uk:'Партію скасовано. Ставки повертаються учасникам.',en:'Round cancelled. Bets are being refunded.',ru:'Партия отменена. Ставки возвращаются.',de:'Runde abgebrochen. Einsätze werden erstattet.'})[CC.getLang()]:'';
+
+}
+let prevBets = {};
+$('b-copy-code').onclick = () => copyText(ROOM); $('b-copy-link').onclick = () => copyText(location.origin + location.pathname + '?room=' + ROOM);
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); tbMsg(m('copied')); }
+  catch (e) { try { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); tbMsg(m('copied')); } catch (e2) { tbMsg(m('copyFail')); } }
+}
+async function roomAction(action,extra={}){
+ const code=ROOM;if(!code||!roomTest018())throw Error('Room unavailable');
+ return CC.witchShopCall('witchRoomAction',{code,action,roundId:RS.roundId??null,...extra});
+}
+async function writeBet(){
+ const raw=$('i-bet').value.trim(),a=/^\d+$/.test(raw)?Number(raw):NaN;
+ if(roomOpBusy||!((HOST&&RS.phase==='lobby')||(!HOST&&RS.phase==='ready')))return;
+ if(!validRoomBet(a,RS.meta.lv,balance())){tbMsg(m('betBad',minBet(),balance()));return;}
+ roomOpBusy=true;uiLobby();try{await roomAction('bet',{amount:a});tbMsg(lobbyWords()[25]);}
+ catch(e){tbMsg(lobbyWords()[23]);}finally{roomOpBusy=false;uiLobby();watchPay();}
+}
+$('b-bet').onclick=writeBet;
+async function watchPay(){
+ if(!HOST||RS.phase!=='ready'||!RS.roundId||!RS.meta||roomOpBusy||roomRetry)return;
+ const bets=RS.bets||{};
+ if(Object.values(RS.seats||{}).filter(Boolean).length!==RS.meta.k||!humans().length||!humans().every(x=>bets[x.uid]?.confirmed&&validRoomBet(bets[x.uid].amount,RS.meta.lv)))return;
+ roomOpBusy=true;uiLobby();
+ try{const r=await roomAction('start');if(r.result==='balanceChanged')tbMsg(lobbyWords()[24]);}
+ catch(e){roomRetry=true;tbMsg(lobbyWords()[23]);}finally{roomOpBusy=false;uiLobby();sparkSync();}
+}
+async function addBot(all) {
+  if (!HOST || RS.phase !== 'lobby') return;
+  try{await roomAction('bots',{all});}catch(e){tbMsg(lobbyWords()[23]);}
+}
+$('b-addbot').onclick = () => addBot(false); $('b-fill').onclick = () => addBot(true);
+async function startRoom(){
+ if(!HOST||RS.phase!=='lobby'||roomOpBusy)return;
+ if(Object.values(RS.seats||{}).filter(Boolean).length!==RS.meta.k){tbMsg(m('needSeats'));return;}
+ if(!RS.bets?.[UID]?.confirmed){tbMsg(m('needBets'));return;}
+ roomOpBusy=true;uiLobby();try{await roomAction('prepare');}
+ catch(e){tbMsg(lobbyWords()[23]);}finally{roomOpBusy=false;uiLobby();watchPay();}
+}
+$('b-startroom').onclick=startRoom;
+$('b-cancel-ready').onclick=async()=>{if(roomOpBusy)return;roomOpBusy=true;uiLobby();try{await roomAction('cancel');roomRetry=false;}catch(e){tbMsg(lobbyWords()[23]);}finally{roomOpBusy=false;uiLobby();}};
+$('b-retry-room').onclick=()=>{roomRetry=false;if(RS.phase==='aborted'){roomAction('rematch').catch(()=>tbMsg(lobbyWords()[23]));}else if(RS.phase==='play')settleOnline();else watchPay();};
+// ---------- синхронізація стану ----------
+function pub(msg, isStart, notes) {
+  if (!ROOM || !HOST || !G) return;
+  const hands = {}; G.p.forEach(p => { if (p.uid) hands[p.uid] = p.hand.map(c => c.id); });
+  const ver=Date.now()+Math.random(),code=ROOM,uid=UID,checkpoint={version:1,ver,game:JSON.parse(JSON.stringify(G)),msg};putSaved('host',checkpoint);
+  R.update(rref(), { hands, state: {
+    names: G.p.map(p => p.name), bots: G.p.map(p => p.bot ? 1 : 0), cnt: G.p.map(p => p.hand.length), out: G.p.map(p => p.out ? 1 : 0), auto: G.p.map(p => p.auto ? 1 : 0),
+    stage: G.stage, turn: G.turn, tgt: G.tgt, sub: G.sub, fin: G.fin, over: G.over ? 1 : 0, witch: G.witch, disc: G.disc, last: G.last ? {seat:G.last.seat,witch:G.last.witch}:null,
+    msg, nt: (notes || []).map(n => [n.k, n.t]), start: isStart ? 1 : 0, ver, gid: G.gid,
+    timer: tm ? { ids: tm.ids, left: Math.max(0, tm.until - Date.now()), id: tm.key } : null } }).then(()=>{if(ROOM===code&&UID===uid&&CC.user?.uid===uid){const old=readSaved('hostAck');if(!old||old.ver<ver)putSaved('hostAck',checkpoint);}}).catch(()=>resumeMessage(resumeWords()[3]));
+}
+function applyPublic() {
+  const st = RS.state; if (HOST || !st || !RS.meta || !RS.seats) return;
+  const me = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); if(me==null)return;ME=+me;if(MYIDS.length!==(st.cnt?.[ME]|0))return;
+  cur = { deck: RS.meta.deck, k: RS.meta.k, lv: RS.meta.lv }; mkDeck(cur.deck);
+  const names = st.names || [], A = a => a || [];
+  G = { gid: st.gid, n: names.length, deck: cur.deck, lv: cur.lv, stage: st.stage, turn: st.turn, tgt: st.tgt, sub: st.sub, over: !!st.over, witch: st.witch == null ? -1 : st.witch, disc: st.disc | 0, fin: A(st.fin), last: st.last || null,
+    p: names.map((nm, i) => ({ id: i, name: nm, bot: !!A(st.bots)[i], out: !!A(st.out)[i], auto: !!A(st.auto)[i], hand: i === ME ? MYIDS.map(id => CARD[id]).filter(Boolean) : new Array(A(st.cnt)[i] | 0).fill(0) })) };
+  $('welcome').hidden = true; $('game').hidden = false; closeTable(); render(st.msg);
+  if (st.ver !== lastVer) {
+    lastVer = st.ver; if (st.start) CC.greet(m('title'));
+    const nt = (st.nt || []).map(([k, t]) => ({ k, t })), sp = nt.length ? nt.map(n => n.t).join(' ') : st.msg; if (sp) say(sp, true); playNotes(nt);
+  }
+  const tt = st.timer;
+  if (tt && !G.over) { if (!tm || tm.key !== tt.id) { tm = { ids: tt.ids || [], key: tt.id, until: Date.now() + tt.left }; runTick(); announceConnection(m('tmrStart', namesOf(tm.ids), 60)); } showTimer(); } else if (tm) stopTimer(false);
+  if (G.over) onOver();
+}
+function onActions(all) {
+  if (!G || G.over) return;
+  const jobs = [];
+  Object.keys(all).forEach(u => Object.keys(all[u] || {}).forEach(k => { const id = u + '/' + k; if (!lastAct[id]) { lastAct[id] = 1; jobs.push([k, u, all[u][k]]); } }));
+  jobs.sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach(([k, u, a]) => {
+    const seat = G.p.findIndex(p => p.uid === u);
+    if (seat >= 0 && a) { if (a.a === 'draw') actDraw(seat, a.i | 0); else if (a.a === 'pair') actPair(seat, a.i | 0, a.j | 0); else if (a.a === 'shuf') actShuffle(seat); else if (a.a === 'auto') actAuto(seat); }
+    R.set(rref('actions/' + u + '/' + k), null).catch(() => {});
+  });
+}
+// ---------- банк: порівну між усіма, хто не залишився Відьмою ----------
+function splitEqual(pot, uids) { const n = uids.length, out = {}, base = Math.floor(pot / n); uids.forEach(u => { out[u] = base; }); out[uids[0]] += pot - base * n; return out; }
+function onlineShares(game, bets) {
+  const paid = game.p.filter(p => p.uid && bets[p.uid] && bets[p.uid].paid);
+  const pot = paid.reduce((t,p) => t + (bets[p.uid].amount | 0), 0);
+  const winners = game.fin.map(i => game.p[i]).filter(p => p.uid && bets[p.uid]?.paid && p.id !== game.witch).map(p => p.uid);
+  if (!game.p[game.witch]?.uid || !winners.length) return Object.fromEntries(paid.map(p => [p.uid,bets[p.uid].amount | 0]));
+  const shares = splitEqual(pot,winners);
+  paid.forEach(p => { if (!(p.uid in shares)) shares[p.uid] = 0; });
+  return shares;
+}
+async function settleOnline(){
+ if(!ROOM||RS.phase!=='play'||RS.economy!=='atomic018b'||!RS.roundId||!RS.state?.over||RS.payoutDone||roomSettlementBusy||roomRetry)return;
+ roomSettlementBusy=true;
+ try{await roomAction('settle',{gid:RS.state.gid});}
+ catch(e){roomRetry=true;tbMsg(lobbyWords()[23]);say(lobbyWords()[23],true);}
+ finally{roomSettlementBusy=false;uiLobby();}
+}
+function allClaimed(){return humans().length>0&&humans().every(x=>RS.claimed?.[x.uid]===true);}
+function updateAgain(){if(G?.over&&HOST)$('b-again').disabled=!RS.payoutDone||!allClaimed();}
+let sparkSyncBusy=false;
+async function sparkSync(){
+ if(sparkSyncBusy||!ROOM||!RS.roundId||!(RS.phase==='paying'||RS.phase==='aborted'||RS.phase==='play'&&RS.payoutDone))return;
+ if(RS.claimed?.[UID]){claim();return;}
+ const code=ROOM,round=RS.roundId;sparkSyncBusy=true;
+ try{const r=await roomAction('sync');if(ROOM!==code||RS.roundId!==round)return;
+  if(r.receipt?.status==='settled'){RS.claimed={...RS.claimed,[UID]:true};claim();}
+ }catch(e){console.warn('Witch sync',e.message);}finally{sparkSyncBusy=false;}
+}
+setInterval(()=>{if(ROOM){sparkSync();if(RS.state?.over&&!RS.payoutDone){roomRetry=false;settleOnline();}else if(HOST&&RS.phase==='ready'&&!roomOpBusy){roomRetry=false;watchPay();}}},3500);
+function claim(){
+ const sh=RS.shares||{},b=RS.bets?.[UID],gid=RS.state?.gid;
+ if(claimed||!RS.claimed?.[UID]||RS.economy!=='atomic018b'||!b?.paid||!gid||!Object.prototype.hasOwnProperty.call(sh,UID))return;
+ claimed=true;const amt=sh[UID];
+ if(CC.profile?.witchStats?.online){ST.online=Object.assign(EMPTY(),CC.profile.witchStats.online);saveStats();}
+ say(amt?(RS.state.witch!==ME?m('payWin',amt):m('payBack',amt)):m('payLose'),true);
+}
+// ---------- таймер очікування 60 с: лише для гравця, який вийшов або втратив зв'язок ----------
+const WAIT = 60000; let tm = null, tmTick = null;
+const seatConn = i => { const x = (RS.seats || {})[i]; return !!x && x.connected === true; };
+const namesOf = ids => ids.map(i => G && G.p[i] ? G.p[i].name : '').join(', ');
+function awayIds() {
+  if (!G || G.over) return [];
+  const need = G.stage === 'pairs' ? G.p.filter(p => !p.out && !p.auto && findPair(p.hand)).map(p => p.id) : (G.turn >= 0 ? [G.turn] : []);
+  return need.filter(i => G.p[i].uid && !G.p[i].bot && !G.p[i].sub && !seatConn(i));
+}
+function showTimer() {
+  const el = $('timer'); if (!tm || !G || G.over) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false; el.textContent = m('tmr', namesOf(tm.ids), Math.max(0, Math.ceil((tm.until - Date.now()) / 1000)));
+}
+function stopTimer(pubIt) { const had = !!tm; tm = null; clearInterval(tmTick); tmTick = null; showTimer(); if (had && pubIt && ROOM && HOST && G) R.update(rref('state'), { timer: null }).catch(() => {}); }
+function runTick() { if (tmTick) return; tmTick = setInterval(() => { showTimer(); if (ROOM && HOST && tm && Date.now() >= tm.until) expire(); }, 1000); }
+function checkTimer() {
+  if (!ROOM || !HOST || !G || G.over) { if (tm) stopTimer(false); return; }
+  const ids = awayIds(); if (!ids.length) { if (tm) stopTimer(true); return; }
+  const key = [G.gid, G.stage, G.turn, G.sub, G.disc, ids.join(',')].join(':'); if (tm && tm.key === key) return;
+  tm = { ids, key, until: Date.now() + WAIT }; announceConnection(m('tmrStart', namesOf(ids), 60)); showTimer(); runTick();
+  R.update(rref('state'), { timer: { ids, left: WAIT, id: key } }).catch(() => {});
+}
+function expire() {
+  const t = tm; stopTimer(false); if (!t || !G || G.over) return;
+  const ids = t.ids.filter(i => awayIds().includes(i)); if (!ids.length) return;
+  ids.forEach(i => { G.p[i].sub = true; announceConnection(m('subBot', G.p[i].name)); });
+  const notes = [];
+  if (G.stage === 'pairs') { ids.forEach(i => { autoPairs(i, notes, true); removeOut(i, notes); }); pairsDone(notes); step(notes); }
+  else if (G.sub === 'disc' && ids.includes(G.turn)) { autoPairs(G.turn, notes, false); endTurn(notes); step(notes); }
+  else botMove();
+}
+function syncPresence() {
+  if (!HOST || !G || G.over) return;
+  G.p.forEach(p => { if (p.uid && p.sub && seatConn(p.id)) { p.sub = false; announceConnection(m('rtnM', p.name)); } });
+  botTimer();
+}
+
+// ---------- мова, події, запуск ----------
+
+function extraWords(){return ({uk:['Додаткові можливості','Склад гравців','Магазин тем та звуків','Налаштування','Довідка','Моя колекція','Розмір карт','Дуже маленькі','Маленькі','Середні','Великі','Очікується хід','Завершив гру','Скидання пар'],en:['Additional options','Players','Themes and sounds','Settings','Help','My collection','Card size','Very small','Small','Medium','Large','Waiting','Finished','Discarding pairs'],ru:['Дополнительные возможности','Состав игроков','Магазин тем и звуков','Настройки','Справка','Моя коллекция','Размер карт','Очень маленькие','Маленькие','Средние','Большие','Ожидает ход','Завершил игру','Сброс пар'],de:['Weitere Optionen','Spieler','Designs und Sounds','Einstellungen','Hilfe','Meine Sammlung','Kartengröße','Sehr klein','Klein','Mittel','Groß','Wartet','Fertig','Paare ablegen']})[CC.getLang()]||[];}
+function sizeApply(v){const sizes=[[36,52],[48,69],[64,92],[88,126]];const a=sizes[v]||sizes[2];document.documentElement.style.setProperty('--witch-card-w',a[0]+'px');document.documentElement.style.setProperty('--witch-card-h',a[1]+'px');}
+function extraLang(){const w=extraWords();['extra-title','extra-roster','extra-shop','extra-settings','extra-help','extra-collection','size-label'].forEach((id,i)=>$(id).textContent=w[i]);const el=$('card-size');let v='2';try{v=localStorage.getItem('witch.cardSize')||'2'}catch(e){} el.replaceChildren(...w.slice(7,11).map((t,i)=>new Option(t,i)));el.value=v;sizeApply(+v);}
+$('card-size').onchange=e=>{sizeApply(+e.target.value);try{localStorage.setItem('witch.cardSize',e.target.value)}catch(e){}};
+function extraOpen(id){const panel=$('extra-content'),target=$(id),was=!panel.hidden&&!target.hidden;panel.hidden=was;$('extra-list').hidden=id!=='extra-list'||was;$('extra-config').hidden=id!=='extra-config'||was;}
+$('extra-roster').onclick=()=>{$('extra-list').textContent=G?G.p.map(p=>p.name+' — '+cn(p.hand.length)).join(' · '):m('welcome');extraOpen('extra-list');};
+$('extra-settings').onclick=()=>extraOpen('extra-config');$('extra-help').onclick=()=>$('btn-rules').click();
+
+function applyLang() {
+  extraLang();updateResume();
+  CC.applyI18n(document); $('o-lng').value = CC.getLang(); document.title = m('title');
+  Array.from(document.querySelectorAll('[data-aria]')).forEach(el => el.setAttribute('aria-label', m(el.dataset.aria)));
+  fillPl('o-deck', 'o-pl', false); fillPl('o-cdeck', 'o-cpl', false); lobbyLang(); buildPhrases(); renderChat(); voiceUI(); updateChatBtn(); uiLobby(); if (ROOM || !$('rooms-list').children.length) { if (!ROOM && !$('pan-online').hidden) watchRooms(); }
+  if (G) render($('status').textContent); if (!$('stats-modal').hidden) renderStats();
+}
+$('o-lng').onchange = e => CC.setLang(e.target.value);
+CC.on('lang', applyLang);
+if (CC.on) CC.on('profile', p => { $('gem').textContent = p ? '💎 ' + (p.gems || 0) : ''; const uid = CC.user ? CC.user.uid : 'guest'; if (statsUid !== uid) { statsUid = uid; loadStats(); } if(p?.witchStats){loadStats();if(!$('stats-modal').hidden)renderStats();} if (ROOM) uiLobby(); if(G) renderBoard(); });
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Escape') return;
+  if (!$('stats-modal').hidden) { e.preventDefault(); closeStats(); } else if (!$('table-modal').hidden) { e.preventDefault(); closeTable(); } else if (!$('chat-panel').hidden) { e.preventDefault(); closeChat(); }
+});
+statsUid = CC.user ? CC.user.uid : 'guest'; loadStats();
+fillPl('o-deck', 'o-pl', false); fillPl('o-cdeck', 'o-cpl', false);
+applyLang();
+const roomParam = new URLSearchParams(location.search).get('room');
+let autoTried=null;
+async function autoResume(){
+ const u=CC.user?.uid||'guest';
+ if(autoTried===u||G||ROOM||roomParam)return;autoTried=u;updateResume();
+ if(readSaved('room')||readSaved('bots')){closeTable();$('welcome').hidden=false;await resumeSaved();}
+}
+CC.on('auth',()=>{if(ROOM&&CC.user?.uid!==UID){leaveLocal();}updateResume();autoResume();});
+if (roomParam && CC.isValidRoomCode(roomParam)) { $('o-code').value = roomParam; onlineScreen='join'; openTable('online'); } else {if(readSaved('bots')||readSaved('room')){$('welcome').hidden=false;updateResume();}else openTable('bots');if(CC.user)autoResume();}
+</script>
+<script type="module" src="./witch-shop-preview.js?v=018B-fullshop1"></script>
+</body>
+</html>

@@ -232,6 +232,7 @@
           <p id="d-info"></p><ol class="days" id="d-list"></ol>
           <div class="row"><button type="button" id="b-daily" class="btn" data-k="dClaim"></button></div>
           <p id="d-msg" class="msg" role="status"></p>
+          <section id="daily-collection-section" aria-labelledby="daily-collection-heading" hidden><h3 id="daily-collection-heading"></h3><p id="daily-collection"></p></section>
         </div>
         <div class="card block">
           <h2 data-k="hQuick"></h2>
@@ -399,7 +400,7 @@
 
 <script type="module">
 if ((await window.clubUpdateReady) !== false) {
-await import('./club-core.js');
+await import('./club-core.js?v=019E');
 const C = window.ClubCore;
 const $ = id => document.getElementById(id), qa = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -435,7 +436,7 @@ const GAMES_CATALOG = [
   { id: 'magnate', beta: { uk: 'Бета', en: 'Beta', ru: 'Бета', de: 'Beta' }, cat: 'eco', url: 'games/magnate.html', sym: '🏙', col: ['#1e3a8a', '#4338ca'],
     name: { uk: 'Магнат', en: 'Tycoon', ru: 'Магнат', de: 'Magnat' },
     desc: { uk: 'Економічна гра: скуповуйте власність і ставайте магнатом.', en: 'An economic game: buy property and become a tycoon.', ru: 'Экономическая игра: скупайте собственность и становитесь магнатом.', de: 'Wirtschaftsspiel: Kaufen Sie Besitz und werden Sie Magnat.' } }
-].map(game => ({ ...game, status: Object.hasOwn(C.games, game.id) ? 'ready' : 'soon' }));
+].map(game => ({ ...game, status: (game.id === 'witch' || Object.hasOwn(C.games, game.id)) ? 'ready' : 'soon' }));
 const CATS = ['card', 'board', 'eco', 'party'], CAT_KEY = { card: 'cCard', board: 'cBoard', eco: 'cEco', party: 'cParty' };
 
 const X = {
@@ -452,7 +453,7 @@ const X = {
     google: `Увійти через Google`, forgot: `Забули пароль?`, rLabel: `Вкажіть електронну пошту для відновлення`, rSend: `Надіслати посилання`, rCancel: `Скасувати`, hNick: `Оберіть нікнейм`, bNick: `Зберегти нікнейм`, profLoading: `Завантаження профілю…`,
     hProfile: `Мій профіль`, online: `В мережі`, offline: `Офлайн`, hStats: `Головний профіль і статистика`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Звання:`, rank_novice: `Початківець`, rank_player: `Гравець`, rank_master: `Майстер`,
     bPlay: `Грати зараз`, bEdit: `Редагувати профіль`, bOut: `Вийти`, stGems: `Алмази`, stGames: `Ігор`, stWins: `Перемог`, stDraws: `Нічиїх`, stLoss: `Поразок`, stStreak: `Серія перемог`,
-    hDaily: `Щоденна нагорода`, dDay: `День {0}`, dGot: `Отримано`, dNow: `Доступно`, dWait: `Очікує`, dClaim: `Отримати нагороду`, dInfoDone: `Сьогоднішню нагороду отримано (день {0} з 7). Приходьте завтра!`, dInfoNow: `Сьогодні день {0} з 7: {1} алмазів. Пропуск дня скидає серію.`,
+    hDaily: `Щоденна нагорода`, dDay: `День {0}`, dGot: `Отримано`, dNow: `Доступно`, dWait: `Очікує`, dClaim: `Отримати нагороду`, dInfoDone: `Сьогоднішню нагороду отримано (день {0} з {1}). Приходьте завтра!`, dInfoNow: `Сьогодні день {0} з {2}: {1} алмазів. Пропуск дня скидає серію.`,
     hQuick: `Доступні ігри`, hPromo: `Промокод`, lPromo: `Введіть промокод`, bPromo: `Активувати`, prCnt: `Залишилося невдалих спроб сьогодні: {0} із {1}`, needLoginT: `Увійдіть в акаунт, щоб користуватися цим розділом.`,
     gTitle: `Каталог ігор`, gCats: `Категорії ігор`, fAll: `Всі ігри`, fReady: `Готові до гри`, cCard: `Карткові`, cBoard: `Настільні та тактичні`, cEco: `Економічні`, cParty: `Вечірні та словесні`, expand: `Показати ігри категорії «{0}»`,
     gQuick: `Швидкий старт`, bRand: `Випадкова гра`, bTable: `Створити стіл`, tablePick: `Оберіть гру, у якій створити стіл. Онлайн-кімнату створюють у меню гри.`, gSearch: `Пошук гри за назвою…`, gSearchL: `Пошук гри за назвою`, gSort: `Сортування`, sReady: `Спочатку готові`, sAlpha: `За алфавітом`, vGrid: `Вигляд: сітка`, vList: `Вигляд: список`,
@@ -483,7 +484,7 @@ const X = {
     google: `Sign in with Google`, forgot: `Forgot password?`, rLabel: `Enter your email address to recover your password`, rSend: `Send link`, rCancel: `Cancel`, hNick: `Choose a nickname`, bNick: `Save nickname`, profLoading: `Loading profile…`,
     hProfile: `My profile`, online: `Online`, offline: `Offline`, hStats: `Main profile and statistics`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Rank:`, rank_novice: `Beginner`, rank_player: `Player`, rank_master: `Master`,
     bPlay: `Play now`, bEdit: `Edit profile`, bOut: `Sign out`, stGems: `Diamonds`, stGames: `Games`, stWins: `Wins`, stDraws: `Draws`, stLoss: `Losses`, stStreak: `Win streak`,
-    hDaily: `Daily reward`, dDay: `Day {0}`, dGot: `Claimed`, dNow: `Available`, dWait: `Pending`, dClaim: `Claim reward`, dInfoDone: `Today’s reward is claimed (day {0} of 7). Come back tomorrow!`, dInfoNow: `Today is day {0} of 7: {1} diamonds. Skipping a day resets the streak.`,
+    hDaily: `Daily reward`, dDay: `Day {0}`, dGot: `Claimed`, dNow: `Available`, dWait: `Pending`, dClaim: `Claim reward`, dInfoDone: `Today’s reward is claimed (day {0} of {1}). Come back tomorrow!`, dInfoNow: `Today is day {0} of {2}: {1} diamonds. Skipping a day resets the streak.`,
     hQuick: `Available games`, hPromo: `Promo code`, lPromo: `Enter promo code`, bPromo: `Activate`, prCnt: `Failed attempts remaining today: {0} of {1}`, needLoginT: `Sign in to use this section.`,
     gTitle: `Game catalog`, gCats: `Game categories`, fAll: `All games`, fReady: `Ready to play`, cCard: `Card games`, cBoard: `Board and tactical`, cEco: `Economic`, cParty: `Party and word`, expand: `Show games in category “{0}”`,
     gQuick: `Quick start`, bRand: `Random game`, bTable: `Create table`, tablePick: `Choose a game to create a table in. Online rooms are created in the game menu.`, gSearch: `Search game by name…`, gSearchL: `Search game by name`, gSort: `Sorting`, sReady: `Ready first`, sAlpha: `Alphabetical`, vGrid: `View: grid`, vList: `View: list`,
@@ -514,7 +515,7 @@ const X = {
     google: `Войти через Google`, forgot: `Забыли пароль?`, rLabel: `Укажите электронную почту для восстановления`, rSend: `Отправить ссылку`, rCancel: `Отмена`, hNick: `Выберите никнейм`, bNick: `Сохранить никнейм`, profLoading: `Загрузка профиля…`,
     hProfile: `Мой профиль`, online: `В сети`, offline: `Офлайн`, hStats: `Главный профиль и статистика`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Звание:`, rank_novice: `Новичок`, rank_player: `Игрок`, rank_master: `Мастер`,
     bPlay: `Играть сейчас`, bEdit: `Редактировать профиль`, bOut: `Выйти`, stGems: `Алмазы`, stGames: `Игр`, stWins: `Побед`, stDraws: `Ничьих`, stLoss: `Поражений`, stStreak: `Серия побед`,
-    hDaily: `Ежедневная награда`, dDay: `День {0}`, dGot: `Получено`, dNow: `Доступно`, dWait: `Ожидает`, dClaim: `Получить награду`, dInfoDone: `Сегодняшняя награда получена (день {0} из 7). Приходите завтра!`, dInfoNow: `Сегодня день {0} из 7: {1} алмазов. Пропуск дня сбрасывает серию.`,
+    hDaily: `Ежедневная награда`, dDay: `День {0}`, dGot: `Получено`, dNow: `Доступно`, dWait: `Ожидает`, dClaim: `Получить награду`, dInfoDone: `Сегодняшняя награда получена (день {0} из {1}). Приходите завтра!`, dInfoNow: `Сегодня день {0} из {2}: {1} алмазов. Пропуск дня сбрасывает серию.`,
     hQuick: `Доступные игры`, hPromo: `Промокод`, lPromo: `Введите промокод`, bPromo: `Активировать`, prCnt: `Осталось неудачных попыток сегодня: {0} из {1}`, needLoginT: `Войдите в аккаунт, чтобы пользоваться этим разделом.`,
     gTitle: `Каталог игр`, gCats: `Категории игр`, fAll: `Все игры`, fReady: `Готовы к игре`, cCard: `Карточные`, cBoard: `Настольные и тактические`, cEco: `Экономические`, cParty: `Вечерние и словесные`, expand: `Показать игры категории «{0}»`,
     gQuick: `Быстрый старт`, bRand: `Случайная игра`, bTable: `Создать стол`, tablePick: `Выберите игру, в которой создать стол. Онлайн-комнату создают в меню игры.`, gSearch: `Поиск игры по названию…`, gSearchL: `Поиск игры по названию`, gSort: `Сортировка`, sReady: `Сначала готовые`, sAlpha: `По алфавиту`, vGrid: `Вид: сетка`, vList: `Вид: список`,
@@ -545,7 +546,7 @@ const X = {
     google: `Mit Google anmelden`, forgot: `Passwort vergessen?`, rLabel: `Geben Sie Ihre E-Mail-Adresse zur Wiederherstellung an`, rSend: `Link senden`, rCancel: `Abbrechen`, hNick: `Spitznamen wählen`, bNick: `Spitznamen speichern`, profLoading: `Profil wird geladen…`,
     hProfile: `Mein Profil`, online: `Online`, offline: `Offline`, hStats: `Hauptprofil und Statistik`, xp: `{0} / {1} XP`, idL: `ID: #{0}`, rankL: `Rang:`, rank_novice: `Anfänger`, rank_player: `Spieler`, rank_master: `Meister`,
     bPlay: `Jetzt spielen`, bEdit: `Profil bearbeiten`, bOut: `Abmelden`, stGems: `Diamanten`, stGames: `Spiele`, stWins: `Siege`, stDraws: `Unentschieden`, stLoss: `Niederlagen`, stStreak: `Siegesserie`,
-    hDaily: `Tägliche Belohnung`, dDay: `Tag {0}`, dGot: `Erhalten`, dNow: `Verfügbar`, dWait: `Ausstehend`, dClaim: `Belohnung abholen`, dInfoDone: `Die heutige Belohnung ist abgeholt (Tag {0} von 7). Kommen Sie morgen wieder!`, dInfoNow: `Heute ist Tag {0} von 7: {1} Diamanten. Ein ausgelassener Tag setzt die Serie zurück.`,
+    hDaily: `Tägliche Belohnung`, dDay: `Tag {0}`, dGot: `Erhalten`, dNow: `Verfügbar`, dWait: `Ausstehend`, dClaim: `Belohnung abholen`, dInfoDone: `Die heutige Belohnung ist abgeholt (Tag {0} von {1}). Kommen Sie morgen wieder!`, dInfoNow: `Heute ist Tag {0} von {2}: {1} Diamanten. Ein ausgelassener Tag setzt die Serie zurück.`,
     hQuick: `Verfügbare Spiele`, hPromo: `Promocode`, lPromo: `Promocode eingeben`, bPromo: `Aktivieren`, prCnt: `Verbleibende Fehlversuche heute: {0} von {1}`, needLoginT: `Melden Sie sich an, um diesen Bereich zu nutzen.`,
     gTitle: `Spielekatalog`, gCats: `Spielekategorien`, fAll: `Alle Spiele`, fReady: `Spielbereit`, cCard: `Kartenspiele`, cBoard: `Brett- und Taktikspiele`, cEco: `Wirtschaftsspiele`, cParty: `Party- und Wortspiele`, expand: `Spiele der Kategorie „{0}“ anzeigen`,
     gQuick: `Schnellstart`, bRand: `Zufälliges Spiel`, bTable: `Tisch erstellen`, tablePick: `Wählen Sie ein Spiel, in dem der Tisch erstellt wird. Online-Räume erstellt man im Spielmenü.`, gSearch: `Spiel nach Namen suchen…`, gSearchL: `Spiel nach Namen suchen`, gSort: `Sortierung`, sReady: `Spielbereite zuerst`, sAlpha: `Alphabetisch`, vGrid: `Ansicht: Raster`, vList: `Ansicht: Liste`,
@@ -694,7 +695,9 @@ function renderHome() {
   $('net-t').textContent = m(navigator.onLine ? 'online' : 'offline'); $('net').style.display = u && hasNick ? '' : 'none';
   if (u && p && hasNick) fillProfile(u, p);
 }
+let dailyBusy=false, dailyOwner=null;
 function fillProfile(u, p) {
+  if(dailyOwner!==u.uid){dailyOwner=u.uid;$('d-msg').textContent='';}
   const li = C.levelInfo(p), pct = Math.min(100, Math.round(li.cur / li.need * 100));
   paintAv($('pf-av'), p.nickname, C.getAvatar());
   $('pf-lvl').textContent = m('lvl', li.level); $('pf-xp').textContent = m('xp', li.cur, li.need);
@@ -703,19 +706,23 @@ function fillProfile(u, p) {
   $('pf-rank').textContent = m('rank_' + li.rank);
   const S = [['st-gem', '💎', 'stGems', p.gems], ['st-game', '🎮', 'stGames', p.games], ['st-win', '🏆', 'stWins', p.wins], ['st-draw', '🤝', 'stDraws', p.draws], ['st-loss', '✖️', 'stLoss', p.losses], ['st-streak', '🔥', 'stStreak', p.streak]];
   $('p-stats').innerHTML = S.map(([c, ic, k, v]) => `<div class="stat ${c}"><span class="ic" aria-hidden="true">${ic}</span><div><small>${esc(m(k))}</small><b>${v | 0}</b></div></div>`).join('');
-  const ds = C.dailyState(p);
-  $('d-info').textContent = ds.done ? m('dInfoDone', ds.day) : m('dInfoNow', ds.day, C.DAILY[ds.day - 1]);
+  const ds = C.dailyState(p), collection=C.dailyCollection(p);
+  $('daily-collection-section').hidden=!C.dailyV2; $('daily-collection-heading').textContent=collection.heading; $('daily-collection').textContent=collection.description;
+  $('d-info').textContent = ds.done ? m('dInfoDone', ds.day, C.DAILY.length) : m('dInfoNow', ds.day, C.DAILY[ds.day - 1], C.DAILY.length);
   $('d-list').innerHTML = C.DAILY.map((g, i) => {
     const n = i + 1, st = (ds.done ? n <= ds.day : n < ds.day) ? 'done' : (!ds.done && n === ds.day ? 'now' : 'wait');
-    return `<li class="${st}">${esc(m('dDay', n))}<b>${g} 💎</b>${esc(m(st === 'done' ? 'dGot' : st === 'now' ? 'dNow' : 'dWait'))}${st === 'done' ? ' ✓' : ''}</li>`;
+    return `<li class="${st}">${esc(m('dDay', n))}<b>${g} 💎</b>${C.dailySpecial(n)?'<small style="display:block;overflow-wrap:anywhere">'+esc(C.dailySpecial(n))+'</small>':''}${esc(m(st === 'done' ? 'dGot' : st === 'now' ? 'dNow' : 'dWait'))}${st === 'done' ? ' ✓' : ''}</li>`;
   }).join('');
-  $('b-daily').disabled = ds.done; $('b-daily').setAttribute('aria-disabled', String(ds.done));
+  $('b-daily').disabled = ds.done || dailyBusy; $('b-daily').setAttribute('aria-disabled', String(ds.done || dailyBusy));
   $('q-list').innerHTML = GAMES_CATALOG.filter(g => g.status === 'ready').map(g => `<a class="qg" href="${esc(g.url)}" style="background:linear-gradient(135deg,${g.col[0]},${g.col[1]})"><span class="s" aria-hidden="true">${esc(g.sym)}</span><span>${gameTitle(g)}</span></a>`).join('');
   promoCount();
 }
 async function claimDaily() {
   if (!C.user || !C.profile) { say(m('needLoginT')); go('home'); return; }
-  const uid = C.auth.currentUser?.uid; const r = await C.claimDaily(); if (C.auth.currentUser?.uid !== uid) return; const el = $('d-msg'); el.textContent = r.message; if (r.ok) blip('ok');
+  if(dailyBusy || C.dailyState(C.profile).done) return;
+  const uid = C.auth.currentUser?.uid; dailyBusy=true; $('b-daily').disabled=true;
+  try { const r = await C.claimDaily(); if (C.auth.currentUser?.uid !== uid) return; $('d-msg').textContent = r.message; if (r.ok) blip('ok'); }
+  finally { dailyBusy=false; if(C.user && C.profile) fillProfile(C.user,C.profile); }
 }
 $('b-daily').onclick = claimDaily;
 $('b-play').onclick = () => go('games'); $('b-edit').onclick = () => go('settings', { focus: 'h-prof2' }); $('b-logout').onclick = doLogout;
@@ -1035,6 +1042,8 @@ voiceChoice.addEventListener('keydown', e => {
 });
 C.on('voice', () => { if (curView() === 'settings') renderSettings(); syncVoiceChoice(); });
 C.on('profile', () => { renderAll(); syncVoiceChoice(); });
+let dailyLastDate=C.dailyCalendarDate();
+setInterval(()=>{const date=C.dailyCalendarDate();if(date!==dailyLastDate){dailyLastDate=date;$('d-msg').textContent='';renderAll();}},15000);
 C.on('avatar', renderAll); C.on('theme', renderAll);
 window.addEventListener('online', renderAll); window.addEventListener('offline', renderAll);
 let routed = false;
