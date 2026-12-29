@@ -400,7 +400,7 @@
 
 <script type="module">
 if ((await window.clubUpdateReady) !== false) {
-await import('./club-core.js?v=019E');
+await import('./club-core.js?v=019G');
 const C = window.ClubCore;
 const $ = id => document.getElementById(id), qa = (s, r = document) => Array.from(r.querySelectorAll(s));
 
@@ -704,7 +704,7 @@ function fillProfile(u, p) {
   $('pf-fill').style.width = pct + '%'; const bar = $('pf-bar'); bar.setAttribute('aria-valuenow', String(pct)); bar.setAttribute('aria-label', m('lvl', li.level) + ', ' + m('xp', li.cur, li.need));
   $('pf-nick').textContent = p.nickname; $('pf-mail').textContent = [p.contact, m('idL', C.shortId(u.uid))].filter(Boolean).join(' • ');
   $('pf-rank').textContent = m('rank_' + li.rank);
-  const S = [['st-gem', '💎', 'stGems', p.gems], ['st-game', '🎮', 'stGames', p.games], ['st-win', '🏆', 'stWins', p.wins], ['st-draw', '🤝', 'stDraws', p.draws], ['st-loss', '✖️', 'stLoss', p.losses], ['st-streak', '🔥', 'stStreak', p.streak]];
+  const S = [['st-gem', '💎', 'stGems', p.gems], ['st-game', '🎮', 'stGames', C.totalGames(p)], ['st-win', '🏆', 'stWins', p.wins], ['st-draw', '🤝', 'stDraws', p.draws], ['st-loss', '✖️', 'stLoss', p.losses], ['st-streak', '🔥', 'stStreak', p.streak]];
   $('p-stats').innerHTML = S.map(([c, ic, k, v]) => `<div class="stat ${c}"><span class="ic" aria-hidden="true">${ic}</span><div><small>${esc(m(k))}</small><b>${v | 0}</b></div></div>`).join('');
   const ds = C.dailyState(p), collection=C.dailyCollection(p);
   $('daily-collection-section').hidden=!C.dailyV2; $('daily-collection-heading').textContent=collection.heading; $('daily-collection').textContent=collection.description;

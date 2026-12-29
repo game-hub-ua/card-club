@@ -1,4 +1,5 @@
 'use strict';
+import {recordClubOutcome} from './club-stats.mjs';
 // The medium table is a provisional local-test configuration.
 const TIERS={1:[[1,25],[2,12.5],[3,0.8]],3:[[1,50],[2,35],[3,10],[4,2]],2:[[2,100],[3,50],[4,15],[10,0.2]]};
 const STREAK=[[5,100],[10,0.5]];
@@ -19,6 +20,6 @@ function transition(p,c,values,bonusValues){
  if(!Number.isSafeInteger(p.gems+gems+bonus))return;
  bots.gems+=gems+bonus;
  const receipt={...c,gems,bonus,streak:bots.streak,coefficient:coefficient(c.k,c.place)};
- return {...p,gems:p.gems+gems+bonus,games:(p.games||0)+1,wins:(p.wins||0)+(win?1:0),losses:(p.losses||0)+(win?0:1),streak:win?(p.streak||0)+1:0,witchStats:{...p.witchStats,bots},witchRewardReceipts:{...receipts,[c.matchId]:receipt}};
+ return {...recordClubOutcome({...p},win?'win':'lose'),gems:p.gems+gems+bonus,witchStats:{...p.witchStats,bots},witchRewardReceipts:{...receipts,[c.matchId]:receipt}};
 }
 export {TIERS,STREAK,coefficient,valid,chances,roll,transition};

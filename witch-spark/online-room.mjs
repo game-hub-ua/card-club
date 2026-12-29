@@ -1,4 +1,5 @@
 // Spark preview. Client-authoritative rooms; profile transactions only on own UID.
+import {recordClubOutcome} from './club-stats.mjs';
 import {transition,roster,amountOK,rankedShares,RANK_WEIGHTS} from './legacy-room.mjs';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const ok=(room,result='ok')=>({room,result});
@@ -12,14 +13,14 @@ export function roomChange(room,c,p){
  const {uid,action,code}=c;
  if(!/^\d{6}$/.test(code)||!uid)return fail('input');
  if(action==='create'||action==='join'||action==='inspect'){
-  if(room&&!room.sparkV1)return fail('legacyRoom');
+  if(room&&!room.sparkV1)return action==='inspect'?ok(null,'missing'):fail('legacyRoom');
   const out=legacy(room,c,p);
   if(action==='create'&&out.room)out.room.sparkV1=true;
   return out;
  }
- if(!room?.sparkV1)return fail('missing');
+ if(!room?.sparkV1)return action==='leave'?ok(room??null,'missing'):fail('missing');
  const r=roster(room);
- if(!r||!r.ids.includes(uid))return fail('membership');
+ if(!r||!r.ids.includes(uid))return action==='leave'?ok(room,'missing'):fail('membership');
  const host=uid===room.host,phase=room.phase,round=room.roundId;
  const n=clone(room);
  const bet=id=>room.bets?.[id];
@@ -56,6 +57,13 @@ export function roomChange(room,c,p){
   n.payoutDone=true;return ok(n);
  }
  if(action==='leave'){
+  // No stakes have been debited in ready. A guest leaving cancels
+  // preparation, frees their seat and keeps the host's confirmed stake.
+  if(phase==='ready'&&!host){
+   delete n.seats[r.seats.findIndex(s=>s?.uid===uid)];
+   n.phase='lobby';delete n.roundId;n.bets=ready(room.host)?{[room.host]:bet(room.host)}:{};
+   return ok(n);
+  }
   if(phase==='aborted'&&allAck(room,r)){if(host)return ok(null);delete n.seats[r.seats.findIndex(s=>s?.uid===uid)];return ok(n);}
   if(phase==='paying'){n.phase='aborted';n.abortReason='leave';n.seats[r.seats.findIndex(s=>s?.uid===uid)].connected=false;return ok(n,'kept');}
   if((phase==='aborted'||room.payoutDone)&&!allAck(room,r)){n.seats[r.seats.findIndex(s=>s?.uid===uid)].connected=false;return ok(n,'kept');}
@@ -98,7 +106,7 @@ export function changeReceipt(p,room,code,uid){
   if(old?.status!=='paid'||!Number.isSafeInteger(share)||share<0||!b.paid||!Number.isSafeInteger(p.gems+share))return;
   n.gems+=share;receipt.status='settled';receipt.share=share;
   const win=room.seats?.[room.state?.witch]?.uid!==uid;
-  n.games=(n.games||0)+1;n.wins=(n.wins||0)+Number(win);n.losses=(n.losses||0)+Number(!win);n.streak=win?(n.streak||0)+1:0;
+  recordClubOutcome(n,win?'win':'lose');
   const s={played:0,wins:0,losses:0,streak:0,best:0,gems:0,net:0,...n.witchStats?.online};
   s.played++;s.wins+=Number(win);s.losses+=Number(!win);s.streak=win?s.streak+1:0;s.best=Math.max(s.best,s.streak);s.net+=share-b.amount;n.witchStats={...n.witchStats,online:s};
  }else return;

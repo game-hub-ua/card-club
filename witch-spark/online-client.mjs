@@ -1,4 +1,4 @@
-import {roomChange,changeReceipt,receiptKey,toolRoom,toolProfile,validProfile} from './online-room.mjs';
+import {roomChange,changeReceipt,receiptKey,toolRoom,toolProfile,validProfile} from './online-room.mjs?v=019G';
 import {roster} from './legacy-room.mjs';
 const error=reason=>Object.assign(Error(reason),{code:'functions/failed-precondition'});
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -8,8 +8,14 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
  async function profile(uid,fn){
   check(uid);const r=user(uid);
   const p=(await get(r)).val();if(!validProfile(p))throw error('profile');
-  const tx=await runTransaction(r,v=>auth.currentUser?.uid===uid&&validProfile(v)?fn(v):undefined,{applyLocally:false});
-  check(uid);return tx.snapshot.val();
+  const tx=await runTransaction(r,v=>{
+   if(auth.currentUser?.uid!==uid)return;
+   // SDK can initially provide null or stale data even after an explicit get.
+   // A no-op still participates in the server compare-and-retry.
+   if(!validProfile(v))return v;
+   return fn(v)??v;
+  },{applyLocally:false});
+  check(uid);const final=tx.snapshot.val();if(!tx.committed||!validProfile(final))throw error('profile');return final;
  }
  async function mutate(c,p,fn=roomChange){
   check(c.uid);const r=room(c.code);
@@ -17,7 +23,9 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
   const tx=await runTransaction(r,v=>{
    if(auth.currentUser?.uid!==c.uid)return;
    result=fn(v,c,p);
-   if(result.reason)return;
+   // Preserve the exact candidate value on rejection. The server checks its
+   // hash and retries on current data; never replace it with an earlier get().
+   if(result.reason)return v;
    return result.room;
   },{applyLocally:false});
   check(c.uid);
@@ -68,7 +76,7 @@ export function makeOnlineClient({db,ref,get,set,runTransaction,auth,connected,n
   if(c.action==='sync')return sync(c);
   if(c.action==='tool')return tool(c);
   if(!['create','join','inspect','leave','bots','bet','prepare','cancel','start','settle','rematch','message','signal'].includes(c.action))throw error('action');
-  const p=(await get(user(uid))).val();check(uid);if(!validProfile(p))throw error('profile');
+  const p=(await get(user(uid))).val();check(uid);if(!validProfile(p)&&!['inspect','leave'].includes(c.action))throw error('profile');
   if(c.action==='inspect'){
    const r=(await get(room(code))).val(),out=roomChange(r,c,p);
    if(out.reason)throw error(out.reason);return out;

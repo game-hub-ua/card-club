@@ -6,8 +6,9 @@ import { getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAn
 import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction, onDisconnect, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { DAILY_V2, DAILY_SPARK, WITCH_SPARK_SOLO } from './witch-release-config.mjs';
 import {applyDaily,drawDaily} from './witch-spark/club-daily.mjs';
-import {makeOnlineClient} from './witch-spark/online-client.mjs';
-import {planAction} from './witch-spark/profile-actions.mjs';
+import {clubTotalGames,recordClubOutcome} from './witch-spark/club-stats.mjs?v=019G';
+import {makeOnlineClient} from './witch-spark/online-client.mjs?v=019G';
+import {planAction} from './witch-spark/profile-actions.mjs?v=019G';
 import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults } from './game-registry.mjs';
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
@@ -46,6 +47,7 @@ auth.languageCode = 'uk';
 
 const C = { user: null, profile: null, DAILY: DAILY_V2 ? [10,15,20,25,30,40,50,60,75,150] : [5,10,10,15,20,30,50], PROMO_LIMIT: 3 };
 C.games = GAME_REGISTRY;
+C.totalGames = clubTotalGames;
 C.dailyV2 = DAILY_V2;
 C.witchServiceEnabled = WITCH_SPARK_SOLO;
 C.witchOnlineEnabled = WITCH_SPARK_SOLO;
@@ -1386,8 +1388,7 @@ async function updateGameRecord({ uid, game, id }, change) {
 }
 function applyGameOutcome(profile, previous, statsKey, mode, result, base, bonus) {
   if (previous.mode) return previous;
-  migrateMagnateProfile(profile);
-  countGame(profile, 'games', result);
+  recordClubOutcome(profile, result);
   const stats = { ...profile[statsKey]?.[mode] };
   countGame(stats, 'played', result);
   if (result === 'win') stats.best = Math.max(stats.best || 0, stats.streak);
@@ -1497,7 +1498,7 @@ C.registerGameShortcuts = o => {
 
 // ---------- рівень, звання, короткий ID ----------
 C.levelInfo = p => {
-  p = p || {}; const xp = (p.games | 0) * 10 + (p.wins | 0) * 15; let L = 1;
+  p = p || {}; const xp = clubTotalGames(p) * 10 + (p.wins | 0) * 15; let L = 1;
   while (xp >= 50 * (L + 1) * L) L++;
   return { level: L, xp, cur: xp - 50 * L * (L - 1), need: 100 * L, rank: L >= 10 ? 'master' : (L >= 5 ? 'player' : 'novice') };
 };

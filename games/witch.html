@@ -261,7 +261,7 @@
   </div>
 </div>
 
-<script type="module" src="../club-core.js?v=019E"></script>
+<script type="module" src="../club-core.js?v=019G"></script>
 <script src="./witch-live.js?v=017B"></script>
 <script type="module">
 
@@ -1432,7 +1432,7 @@ $('b-start').onclick = startBots;
 
 // ---------- онлайн-кімнати rooms/witch_{code} ----------
 const rref = p => R.ref(R.db, 'rooms/witch_' + ROOM + (p ? '/' + p : ''));
-const L = (p, f) => unsub.push(R.onValue(rref(p), snap => f(snap.val()),()=>{if(ROOM)resumeMessage(resumeWords()[3]);}));
+const L = (p, f) => {const code=ROOM,uid=UID;unsub.push(R.onValue(rref(p), snap => {if(ROOM===code&&UID===uid)f(snap.val());},()=>{if(ROOM===code)resumeMessage(resumeWords()[3]);}));};
 const nick = () => (CC.profile && CC.profile.nickname) || 'Player';
 const balance = () => Math.min(1000, (CC.profile && CC.profile.gems) || 0);
 const roomMinimum = lv => ({1:0, 3:5, 2:10})[lv] ?? Infinity;
@@ -1526,13 +1526,37 @@ function leaveLocal() {
   $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); updateChatBtn();
   $('game').hidden = true; $('welcome').hidden = false; openTable('online');
 }
+const roomErrorWords=(e)=> {
+ console.warn('Witch room operation',e?.code,e?.message);
+ const l=CC.getLang(),type=String(e?.message||'');
+ const table={
+  uk:['Операцію не підтверджено. Перевірте з’єднання та повторіть.','Недостатньо алмазів або неприпустима ставка.','Стан кімнати змінився. Оновіть кімнату та повторіть.','Ви вийшли до меню. Стан онлайн-кімнати ще перевіряється; незавершена партія збережена.','База даних відхилила доступ.'],
+  en:['Operation not confirmed. Check the connection and retry.','Insufficient diamonds or invalid bet.','Room state changed. Refresh and retry.','Returned to menu. Room status is still unconfirmed; the match is saved.','Database access denied.'],
+  ru:['Операция не подтверждена. Проверьте соединение и повторите.','Недостаточно алмазов или неверная ставка.','Состояние комнаты изменилось. Обновите и повторите.','Возврат в меню. Статус комнаты не подтверждён; партия сохранена.','База данных отклонила доступ.'],
+  de:['Vorgang nicht bestätigt. Verbindung prüfen und erneut versuchen.','Nicht genug Diamanten oder ungültiger Einsatz.','Raumstatus geändert. Aktualisieren und erneut versuchen.','Zurück zum Menü. Raumstatus unbestätigt; Partie gespeichert.','Datenbankzugriff verweigert.']
+ }[l]||[];
+ return table[/permission.denied/i.test(type+' '+e?.code)?4:type==='balance'?1:['phase','locked','missing','membership','round','legacyRoom'].includes(type)?2:0]||lobbyWords()[23];
+};
+let leaveBusy=false;
 async function leaveRoom() {
-  if(!confirm(lobbyWords()[29]))return;
-  const keep=RS.phase==='play'&&!RS.payoutDone||RS.phase==='ready'&&!HOST||RS.phase==='paying'||(['aborted','play'].includes(RS.phase)&&!RS.claimed?.[UID]);
-  try {await roomAction('leave');}catch(e){tbMsg(lobbyWords()[23]);return;}
-  if(keep&&RS.phase==='paying')await sparkSync();
-  if(!keep){forgetSaved('room');forgetSaved('host');forgetSaved('hostAck');}
-  leaveLocal();onlineScreen='choice';roomMenu('choice');updateResume();
+  if(leaveBusy||!ROOM||!confirm(lobbyWords()[29]))return;
+  leaveBusy=true;const code=ROOM,uid=UID;
+  try{
+   await Promise.race([disarmPresence(),new Promise(r=>setTimeout(r,1000))]);
+   if(ROOM!==code||UID!==uid)return;
+   const out=await Promise.race([roomAction('leave'),new Promise((_,reject)=>setTimeout(()=>reject(Error('leave timeout')),8000))]);
+   if(ROOM!==code||UID!==uid)return;
+   const keep=out.result==='kept';
+   if(keep&&out.room?.phase==='aborted')sparkSync();
+   if(!keep){forgetSaved('room');forgetSaved('host');forgetSaved('hostAck');}
+   leaveLocal();onlineScreen='choice';roomMenu('choice');updateResume();
+  }catch(e){
+   if(ROOM!==code||UID!==uid)return;
+   roomErrorWords(e);
+   // Do not claim the server accepted departure; preserve the saved round.
+   leaveLocal();onlineScreen='choice';roomMenu('choice');updateResume();
+   resumeMessage(({uk:'Ви повернулися в меню. Вихід із кімнати не підтверджено; партію збережено для повторної спроби.',en:'Returned to menu. Room departure unconfirmed; match saved for retry.',ru:'Вы вернулись в меню. Выход из комнаты не подтверждён; партия сохранена.',de:'Zurück zum Menü. Verlassen unbestätigt; Partie gespeichert.'})[CC.getLang()]);
+  }finally{leaveBusy=false;}
 }
 $('b-leave').onclick = leaveRoom;
 // Lobby index is maintained atomically by the local emulator callable.
@@ -1540,13 +1564,25 @@ function publishLobby(){}
 function removeLobby(){}
 // присутність: прапорець connected у seats/{i}/connected, скидається через onDisconnect
 const presRef = () => R.ref(R.db, `rooms/witch_${ROOM}/seats/${presIdx}/connected`);
-function armPresence() { if (!ROOM || presIdx == null) return; const r = presRef(); onDisconnect(r).set(false).then(() => R.set(r, true)).catch(() => {}); }
+let presenceEpoch=0,presenceTask=Promise.resolve();
+function armPresence() {
+ if(!ROOM||presIdx==null||leaveBusy)return;
+ const epoch=++presenceEpoch,r=presRef(),code=ROOM,uid=UID;
+ presenceTask=onDisconnect(r).set(false).then(async()=>{
+  if(epoch!==presenceEpoch||ROOM!==code||UID!==uid||leaveBusy){await onDisconnect(r).cancel();return;}
+  await R.set(r,true);
+ }).catch(()=>{});
+}
 function setupPresence() {
   if (presIdx != null) return;
   const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); if (idx == null) return;
   presIdx = idx; unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
 }
-function disarmPresence() { if (ROOM && presIdx != null) { try { onDisconnect(presRef()).cancel(); } catch (e) {} } presIdx = null; }
+function disarmPresence(){
+ ++presenceEpoch;const r=ROOM&&presIdx!=null?presRef():null,task=presenceTask;presIdx=null;
+ if(!r)return Promise.resolve();
+ return Promise.resolve(task).then(()=>onDisconnect(r).cancel()).catch(()=>{});
+}
 function toLobby() {
   if (!HOST || !RS.payoutDone || !allClaimed()) {tbMsg(lobbyWords()[28]);return;}
   roomAction('rematch').catch(()=>tbMsg(lobbyWords()[23]));
@@ -1622,7 +1658,7 @@ async function writeBet(){
  if(roomOpBusy||!((HOST&&RS.phase==='lobby')||(!HOST&&RS.phase==='ready')))return;
  if(!validRoomBet(a,RS.meta.lv,balance())){tbMsg(m('betBad',minBet(),balance()));return;}
  roomOpBusy=true;uiLobby();try{await roomAction('bet',{amount:a});tbMsg(lobbyWords()[25]);}
- catch(e){tbMsg(lobbyWords()[23]);}finally{roomOpBusy=false;uiLobby();watchPay();}
+ catch(e){if(ROOM)tbMsg(roomErrorWords(e));}finally{roomOpBusy=false;uiLobby();watchPay();}
 }
 $('b-bet').onclick=writeBet;
 async function watchPay(){
