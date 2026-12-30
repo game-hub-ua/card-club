@@ -277,7 +277,8 @@
 <script type="module">
 
 import {restoreFocus,keepUpdatedFocus,toolbarButtons,rovingIndex,cardFocusIndex,setRovingFocus} from '../witch-spark/focus-policy.mjs';
-import {CATEGORIES,words as narrationWords,preferences as narrationPreferences,formatNote,publicEvent,privateEvents,selectedText} from '../witch-spark/voice-events.mjs?v=019I';
+import {witchTransferSound,viewerEvent} from '../witch-spark/sound-settings.mjs';
+import {CATEGORIES,words as narrationWords,preferences as narrationPreferences,formatNote,publicEvent,privateEvents,selectedText} from '../witch-spark/voice-events.mjs?v=020A-sound';
 import {makeWitchClubRoom,projectWitchClubRoom,canResumeWitchHost,WITCH_CLUB_PROTOCOL,clubChatChange} from '../witch-spark/club-room.mjs?v=020A3B';
 import {makeHostPlan,hostPlanMatches,hostPlanRetryable,pendingMoveStatus} from '../witch-spark/club-host.mjs?v=020A3B';
 import {makeWitchSolo,SOLO_PROTOCOL} from '../witch-spark/club-solo.mjs?v=020A4B';
@@ -859,7 +860,7 @@ function renderBoard() {
     const name=document.createElement('b');name.textContent=p.name;const count=document.createElement('small');count.textContent=cn(p.hand.length);e.append(name,count);
     const identity={...p,uid:x?.uid||p.uid}; const av=document.createElement('span');av.className='av';av.setAttribute('aria-hidden','true');participantAvatar(av,identity);e.prepend(av);const rank=document.createElement('small');rank.className='participant-rank';rank.textContent=participantRank(identity,G.lv);if(p.bot){const parts=rank.textContent.split(" — ");const prefix=document.createElement("span");prefix.className="rank-prefix";prefix.textContent=parts[0];rank.replaceChildren(prefix,document.createTextNode(parts[1]||""));}e.insertBefore(rank,count);
     if(online){const bet=document.createElement('small');bet.textContent=betText(p);e.append(bet);const li=document.createElement('li');const copy=av.cloneNode(true);const text=document.createElement('span');text.textContent=`${p.name} · ${participantRank(identity,G.lv)} · ${cn(p.hand.length)} · ${betText(p)}`;li.append(copy,text);roster.append(li);}
-    {const t=document.createElement('small');t.textContent=active?(p.id===ME?l[8]:({uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] && p.bot ? {uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] : {uk:'Хід гравця',en:'Player’s turn',de:'Spieler ist dran',ru:'Ход игрока'}[CC.getLang()])):p.out?extraWords()[12]:G.stage==='play'?extraWords()[11]:extraWords()[13];e.append(t);}
+    {const t=document.createElement('small');t.textContent=G.over?m('tgtOver'):active?(p.id===ME?l[8]:({uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] && p.bot ? {uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] : {uk:'Хід гравця',en:'Player’s turn',de:'Spieler ist dran',ru:'Ход игрока'}[CC.getLang()])):p.out?extraWords()[12]:G.stage==='play'?extraWords()[11]:extraWords()[13];e.append(t);}
     if(p.id!==ME&&p.hand.length){const fan=document.createElement('div');fan.className='fan';fan.setAttribute('aria-hidden','true');for(let i=0;i<Math.min(6,p.hand.length);i++){const c=document.createElement('span');c.innerHTML=backSvg();fan.append(c);}e.append(fan);}
     $('g-ps').append(e);
   });
@@ -879,8 +880,12 @@ function showReveal() {
 function playNotes(notes) {
   const ks = new Set(notes.map(n => n.k));
   if (ks.has('draw')) sfx('draw');
-  if (notes.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12')) { setTimeout(() => sfx('witch'), 250); showReveal(); }
-  else if (ks.has('pair')) setTimeout(() => sfx('pair'), 250);
+  const transfers=new Set(notes.map(n=>witchTransferSound(n.e,ME)).filter(Boolean));
+  const game=G?.gid,account=CC.user?.uid;
+  const later=(kind,delay)=>setTimeout(()=>{if(G?.gid===game&&CC.user?.uid===account)sfx(kind);},delay);
+  if(transfers.has('witch-self')){later('witch-self',250);showReveal();}
+  if(transfers.has('witch-other'))later('witch-other',250);
+  if(ks.has('pair'))later('pair',transfers.size?650:250);
   if (ks.has('shuf')) sfx('shuf');
   if (ks.has('turn')) window.witchPlayEvent?.('turn-start');
   if (ks.has('out')) window.witchPlayEvent?.('player-finished');
@@ -910,7 +915,7 @@ function start(matchId) {
 let pendingAuto = false;
 function onOver() {
   if (overDone === G.gid) return; overDone = G.gid;
-  const res = myRes(); endSound(res); if (res === 'lose') setTimeout(() => sfx('witch'), 900); reactEnd(res);
+  const res = myRes(); endSound(res);const ended=G.gid,owner=CC.user?.uid;setTimeout(()=>{if(G?.gid===ended&&CC.user?.uid===owner)window.witchPlayEvent?.('match-finished');},900);reactEnd(res);
   $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST);
   if(!ROOM){$('b-again').disabled=false;$('b-again').setAttribute('aria-disabled','false');}else $('b-retry-reward').hidden=true;
   if(ROOM&&HOST)updateAgain();
@@ -1018,12 +1023,11 @@ async function doShuffle() {
     if (!(await usePaid(uid))) return;
     if (G !== game || G.over || myHand().length < 2 || CC.user?.uid !== uid) { payNotice(payMsg(1)); return; }
     const h = $('g-hand'); h.classList.add('shuf'); setTimeout(() => h.classList.remove('shuf'), 500);
-    if (ROOM && !HOST) { postAct({ a: 'shuf' }); say(m('shufMe'), true); sfx('shuf'); } else if (!actShuffle(ME)) payNotice(payMsg(1));
+    if (ROOM && !HOST) { postAct({ a: 'shuf' }); say(m('shufMe'), true); } else if (!actShuffle(ME)) payNotice(payMsg(1));
   } catch(e) { console.error('WITCH-FIX-001 shuffle', e); payNotice(payMsg(1)); } finally { witchPayBusy = false; }
 }
 // WITCH-FIX-007: paid diagnostic, loopback offline only.
 const witchLocalTest = () => CC.witchServiceEnabled === true;
-function testNotice(t) { if(!['localhost','127.0.0.1','[::1]','localhost.'].includes(location.hostname))return; const el = $('witch-payment-live'); el.textContent = t; console.info(t); try { say(t, true); } catch(e) { console.error(e); } }
 async function doAutoD() {
   if (!witchLocalTest() || witchPayBusy || !G || G.over || G.p[ME].out || G.p[ME].auto) return;
   if(CLUB)return clubRequestPaid('auto');
@@ -1039,10 +1043,8 @@ async function doAutoD() {
     if (G !== game || G.over || G.p[seat].out || G.p[seat].auto || CC.user?.uid !== uid) { await refundUnused(uid); return; }
     if (!(await usePaid(uid))) return;
     if (G !== game || G.over || G.p[seat].out || G.p[seat].auto || CC.user?.uid !== uid) { payNotice(payMsg(1)); return; }
-    const before = G.p[seat].hand.length;
     if (ROOM && !HOST) { postAct({ a: 'auto' }); } else if (!actAuto(seat)) { payNotice(payMsg(1)); return; }
     unusedReceipt = null;
-    testNotice(`FIX-008: OK; ${before} → ${G.p[seat].hand.length}; 1 💎.`);
   } catch(e) { console.error('FIX-007 auto',e); if (paid && !game.p[seat].auto) await refundUnused(uid); else payNotice(payMsg(1)); }
   finally { witchPayBusy = false; $('b-autod').disabled = !G || G.over || G.p[ME].auto; }
 }
@@ -1093,7 +1095,8 @@ async function submitSolo(c,uid){
     ?await CC.recordGame({uid,game:'witch',id:c.matchId,mode:'bots',result:c.place<c.k?'win':'lose',details:c})
     :await CC.witchShopCall('witchBotReward',c);
   if(CC.user?.uid!==uid)throw Error('Account changed');
-  soloConfirmed.add(key);
+  const newlyConfirmed=!soloConfirmed.has(key);soloConfirmed.add(key);
+  if(newlyConfirmed&&G?.gid===c.matchId&&!ROOM&&(r.receipt?.gems>0||r.receipt?.bonus>0))window.witchPlayEvent?.('gem-reward');
   if(soloConfirmed.size>100)soloConfirmed.delete(soloConfirmed.values().next().value);
   try{soloQueue(uid).remove(c);}catch(e){console.warn('Witch pending cleanup',e);}
   forgetSaved('bots',c.matchId);
@@ -1108,7 +1111,7 @@ function formatSolo(c,r){
  const streak=clubPreview()&&!r.legacy
   ?({uk:'Серія перемог клубу',ru:'Серия побед клуба',en:'Club win streak',de:'Club-Siegesserie'})[CC.getLang()]+': '+x.streak+'.'
   :'';
- return [words[3],x.gems?m('rw',x.gems):m('rw0'),streak,x.bonus?m('sb',x.streak,x.bonus):'',words[2]+': '+chance.toFixed(1)+'%. ×'+x.coefficient+'.'].filter(Boolean).join(' ');
+ return [words[3],x.gems?m('rw',x.gems):m('rw0'),streak,x.bonus?m('sb',x.streak,x.bonus):'',c.place<c.k?words[2]+': '+chance.toFixed(1)+'%. ×'+x.coefficient+'.':''].filter(Boolean).join(' ');
 }
 function showSoloResult(game,text,pending){
  if(G!==game||ROOM)return;
@@ -1199,25 +1202,25 @@ function laugh(a, out, t) {
 }
 function sfx(kind) {
   try {
-    if (window.witchSoundEnabled?.() === false) return;
-    const event = {draw:'draw-card',pair:'discard-pair',shuf:'shuffle',chat:'chat-message'}[kind];
+    if (window.witchSoundEnabled?.() === false || !sfxOn()) return;
+    const event = {draw:'draw-card',pair:'discard-pair',shuf:'shuffle',chat:'chat-message','witch-self':'witch-self','witch-other':'witch-other'}[kind];
     if(event && window.witchPlayEvent?.(event)) return;
     if (!sfxOn()) return;
     const a = actx(); if (!a) return; if (a.state === 'suspended') a.resume().catch(() => {});
-    const out = a.createGain(); out.gain.value = 0.3; out.connect(a.destination); const t = a.currentTime + 0.01;
+    const out = a.createGain(); out.gain.value = 0.3*(window.witchSoundGain?.(event)??1); out.connect(a.destination); const t = a.currentTime + 0.01;
     if (kind === 'draw') { noiseBurst(a, out, t, 0.12, 2200, 0.7, 0.8); noiseBurst(a, out, t + 0.07, 0.08, 3200, 0.9, 0.5); }
     else if (kind === 'pair') { noiseBurst(a, out, t, 0.06, 1800, 0.9, 0.7); tone(a, out, 660, t + 0.05, 0.2, { type: 'triangle', vol: 0.3 }); tone(a, out, 990, t + 0.12, 0.28, { type: 'triangle', vol: 0.26 }); }
     else if (kind === 'shuf') [0, 1, 2, 3, 4, 5].forEach(i => noiseBurst(a, out, t + i * 0.06, 0.07, 1400 + (i % 3) * 700, 0.8, 0.6));
-    else if (kind === 'witch') laugh(a, out, t);
+    else if (kind === 'witch-self' || kind === 'witch-other') laugh(a, out, t);
     else if (kind === 'chat') { tone(a, out, 880, t, 0.3, { vol: 0.22 }); tone(a, out, 1320, t + 0.09, 0.34, { vol: 0.18 }); }
   } catch (e) {}
 }
 function endSound(res) {
   try {
-    if(window.witchPlayEvent?.(res==='win'?'victory':'defeat')) return;
-    if (!sfxOn()) return; const a = actx(); if (!a) return;
+    if(!sfxOn()||window.witchSoundEnabled?.()===false)return;
+    const event=res==='win'?'victory':'defeat';if(window.witchPlayEvent?.(event)) return; const a = actx(); if (!a) return;
     if (a.state === 'suspended') a.resume().catch(() => {});
-    const out = a.createGain(); out.gain.value = 0.18; out.connect(a.destination); const t = a.currentTime + 0.05;
+    const out = a.createGain(); out.gain.value = 0.18*(window.witchSoundGain?.(event)??1); out.connect(a.destination); const t = a.currentTime + 0.05;
     if (res === 'win') [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(a, out, f, t + i * 0.11, 1.2 - i * 0.06, { type: 'triangle', vol: 0.35 }));
     else [349.23, 329.63, 311.13, 261.63].forEach((f, i) => tone(a, out, f, t + i * 0.5, i === 3 ? 1.3 : 0.55, { type: 'triangle', vol: 0.45, vib: 5, f1: f * (i === 3 ? 0.93 : 0.97) }));
   } catch (e) {}
@@ -1400,7 +1403,7 @@ $('stats-x').onclick = closeStats;
 $('stats-modal').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); $('stats-x').focus(); } });
 
 // ---------- вікно «Стіл»: гра з ботами й онлайн-кімната ----------
-let tbBack = null, roomsUnsub = null, MYIDS = [], lastVer = null;
+let tbBack = null, roomsUnsub = null, MYIDS = [], lastVer = null,lastSoundRound=null;
 const avCache = {}, rankCache = Object.create(null);
 function participantRank(p, lv) {
  const lang=CC.getLang();
@@ -1616,7 +1619,7 @@ async function startBots(direct=false) {
       pendingAuto = true;
     }
     start(matchId);
-    if (paid) { unusedReceipt = null; testNotice(`FIX-008: OK; ${G.p[ME].hand.length}; 1 💎.`); }
+    if (paid) { unusedReceipt = null; }
   } catch(e) { pendingAuto = false; console.error('FIX-007 start', e); if (paid && (G === old || !G?.p[ME]?.auto)) await refundUnused(uid); else payNotice(payMsg(1)); }
   finally { witchPayBusy = false; $('b-start').disabled = false; }
 }
@@ -1689,7 +1692,7 @@ function enterRoom(code, host, recovery=null) {
   resetCommonSolo();clearTimeout(botT);
   stopRoomsWatch();
   CLUB=recovery?.club||null;clubRaw=null;clubBusy=false;clubHostVersion=null;clubHostWriteId=null;clubIndexKey=null;
-  ROOM = code; HOST = host; RS = {}; betContext='';roomRetry=false; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; lastVer = null; overDone = null; lastAct = {}; MYIDS = [];
+  ROOM = code; HOST = host; RS = {}; betContext='';roomRetry=false; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; lastVer = null; lastSoundRound=null; overDone = null; lastAct = {}; MYIDS = [];
   if(CLUB)clubSaved('room',CLUB.savedMembership());else putSaved('room',{code});updateResume();
   G=null;
   if(recovery){RS={...recovery.room};if(!CLUB&&recovery.hostSave){startedG=true;restoreGame(recovery.hostSave,true);}}
@@ -1913,6 +1916,7 @@ function pub(msg, isStart, notes) {
 }
 function applyPublic() {
   const st = RS.state; if (HOST || !st || !RS.meta || !RS.seats) return;
+  if(lastSoundRound!==st.gid){lastSoundRound=st.gid;lastVer=null;RS.voiceWait=null;RS.voiceExpired=null;}
   const me = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); if(me==null)return;ME=+me;if(MYIDS.length!==(st.cnt?.[ME]|0))return;
   cur = { deck: RS.meta.deck, k: RS.meta.k, lv: RS.meta.lv }; mkDeck(cur.deck);
   const names = st.names || [], A = a => a || [];
@@ -1920,16 +1924,16 @@ function applyPublic() {
     p: names.map((nm, i) => ({ id: i, name: nm, bot: !!A(st.bots)[i], out: !!A(st.out)[i], auto: !!A(st.auto)[i], hand: i === ME ? MYIDS.map(id => CARD[id]).filter(Boolean) : new Array(A(st.cnt)[i] | 0).fill(0) })) };
   const nt=Object.values(st.nt||{}).map(([k,t,e],i)=>{
     const rec=RS.voicePrivate, val=rec?.gid===st.gid&&rec.ver===st.ver?rec.items?.[i]:null;
-    return {k,t,e:e&&e.actor===ME&&val?{...e,...val}:e};
+    return {k,t,e:viewerEvent(e,val,ME)};
   });
   // DB callbacks can arrive in either order. Wait briefly for the personal draw/discard.
-  const need=nt.some(n=>n.e?.actor===ME&&((n.e.type==='draw'&&!n.e.card)||(n.e.type==='pair'&&n.e.named&&!n.e.rank)));
-  if(st.ver!==lastVer&&need&&RS.voiceWait!==st.ver){RS.voiceWait=st.ver;const code=ROOM;setTimeout(()=>{if(ROOM===code&&RS.state?.ver===st.ver){RS.voiceExpired=st.ver;applyPublic();}},500);return;}
+  const need=nt.some(n=>n.e&&(n.e.actor===ME&&((n.e.type==='draw'&&!n.e.card)||(n.e.type==='pair'&&n.e.named&&!n.e.rank))||n.e.target===ME&&n.e.type==='draw'&&typeof n.e.witchTaken!=='boolean'));
+  if(st.ver!==lastVer&&need&&RS.voiceWait!==st.ver){RS.voiceWait=st.ver;const code=ROOM;setTimeout(()=>{if(ROOM===code&&RS.state?.gid===st.gid&&RS.state?.ver===st.ver){RS.voiceExpired=st.ver;applyPublic();}},500);return;}
   if(st.ver!==lastVer&&need&&RS.voiceExpired!==st.ver)return;
   const events=nt.map(n=>localizedNote(n,ME)),vis=events.map(n=>n.text).filter(Boolean).join(' ');
   $('welcome').hidden = true; $('game').hidden = false; closeTable(); render(st.ver===lastVer?$('status').textContent:(vis||m('welcome')));
   if (st.ver !== lastVer) {
-    lastVer=st.ver;narrateEvents(events,G.gid);if(nt.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12'))G.last={seat:ME,witch:1};playNotes(nt);
+    lastVer=st.ver;narrateEvents(events,G.gid);if(st.start)window.witchPlayEvent?.('match-start');if(nt.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12'))G.last={seat:ME,witch:1};playNotes(nt);
   }
   const tt = st.timer;
   if (tt && !G.over) { if (!tm || tm.key !== tt.id) { tm = { ids: tt.ids || [], key: tt.id, until: Date.now() + tt.left }; runTick(); announceConnection(m('tmrStart', namesOf(tm.ids), 60)); } showTimer(); } else if (tm) stopTimer(false);
@@ -1976,7 +1980,7 @@ setInterval(()=>{if(ROOM){sparkSync();if(RS.state?.over&&!RS.payoutDone){roomRet
 function claim(){
  const sh=RS.shares||{},b=RS.bets?.[UID],gid=RS.state?.gid,ownSeat=Object.keys(RS.seats||{}).find(i=>RS.seats[i]?.uid===UID);
  if(ownSeat==null||claimed||!RS.claimed?.[UID]||!['atomic018b',WITCH_CLUB_PROTOCOL].includes(RS.economy)||!b?.paid||!gid||!Object.prototype.hasOwnProperty.call(sh,UID))return;
- claimed=true;const amt=sh[UID];
+ claimed=true;const amt=sh[UID];if(amt>0&&!RS.refund&&RS.state.witch!==+ownSeat)window.witchPlayEvent?.('gem-reward');
  if(CC.profile?.witchStats?.online){ST.online=Object.assign(EMPTY(),CC.profile.witchStats.online);saveStats();}
  const text=amt?(RS.refund||RS.state.witch===+ownSeat?m('payBack',amt):m('payWin',amt)):m('payLose');$('witch-payment-live').textContent=text;say(text,true,'reward');
 }
@@ -2197,7 +2201,7 @@ function acceptClubSnapshot(raw){
  }
  if(phaseChanged||JSON.stringify([prev.seats,prev.bets,prev.claimed])!==JSON.stringify([view.seats,view.bets,view.claimed]))uiLobby();
  setupPresence();publishLobby();
- if(!HOST&&view.phase==='play'&&view.state&&(phaseChanged||lastVer!==view.state.ver)){
+ if(!HOST&&view.phase==='play'&&view.state&&(phaseChanged||lastSoundRound!==view.state.gid||lastVer!==view.state.ver)){
    MYIDS=Object.values(view.hands||{});applyPublic();
  }
  if(HOST&&!clubBusy)adoptClubHost();
@@ -2461,6 +2465,6 @@ async function autoResume(){
 CC.on('auth',()=>{if(soloSession&&soloSession.uid!==CC.user?.uid)resetCommonSolo();syncNarrationOwner();if(ROOM&&CC.user?.uid!==UID){leaveLocal();}if(!ROOM&&G&&soloOwner!==(CC.user?.uid||'guest')){clearTimeout(botT);G=null;$('game').hidden=true;$('welcome').hidden=false;}updateResume();autoResume();recoverSolo();});
 if (roomParam && CC.isValidRoomCode(roomParam)) { $('o-code').value = roomParam; onlineScreen='join'; openTable('online'); } else {if(readSaved('bots')||readSaved('room')){$('welcome').hidden=false;updateResume();}else openTable('bots');if(CC.user)autoResume();}
 </script>
-<script type="module" src="./witch-shop-preview.js?v=020A7"></script>
+<script type="module" src="./witch-shop-preview.js?v=020A-sound"></script>
 </body>
 </html>

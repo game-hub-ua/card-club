@@ -34,7 +34,7 @@ test('Common release blocks new legacy debits, reward and execution; legacy sync
 test('Catalog uses registry for every game; test payment announcements are loopback-only',()=>{
  assert.ok(GAME_REGISTRY.witch.statistics);
  assert.match(source('index.html'),/status: Object\.hasOwn\(C\.games, game\.id\) \? 'ready' : 'soon'/);
- assert.match(source('games/witch.html'),/function testNotice\(t\) \{ if\(!\['localhost','127\.0\.0\.1','\[::1\]','localhost\.'\]\.includes\(location\.hostname\)\)return;/);
+ assert.doesNotMatch(source('games/witch.html'),/FIX-008|function testNotice/);
  assert.doesNotMatch(source('games/witch.html'),/payNotice\(['"`]FIX-/);
 });
 function* perms(xs){if(!xs.length){yield [];return;}for(let i=0;i<xs.length;i++)for(const rest of perms(xs.filter((_,j)=>i!==j)))yield [xs[i],...rest];}

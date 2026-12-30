@@ -106,6 +106,40 @@ try{
  await Promise.all(cs.map(c=>c.p.evaluate(()=>window.testAdapter.drive(()=>{}))));
  assert.deepEqual(await balances(cs),[150,115,105,95,85,50]);
  console.log('PASS real emulator: six accounts, zero and positive stakes, bank conserved');
+ // Exercise actual reauthentication on the CLUB HOME PAGE, not the Witch UI.
+ // The reserved but unexecuted solo action must be resolved from RTDB alone.
+ const solo=cs[0], beforeSolo=await solo.p.evaluate(()=>window.ClubCore.profile.gems);
+ const cmd={uid:solo.uid,game:'witch',mode:'solo',round:'solo-'+run,id:'recovery-'+run,action:'auto',room:'',cost:1};
+ await solo.p.evaluate(async cmd=>{
+  const C=window.ClubCore;
+  const saved=await C.paidActions.saveSoloCheckpoint({uid:cmd.uid,game:cmd.game,round:cmd.round,expectedRevision:null,revision:'initial',state:{auto:false}});
+  if(!saved.saved)throw Error('solo checkpoint not saved');
+  if((await C.paidActions.reserve(cmd)).state!=='reserved')throw Error('solo reserve not committed');
+ },cmd);
+ await until(()=>solo.p.evaluate(({cmd,beforeSolo})=>window.ClubCore.profile?.gems===beforeSolo-1&&window.ClubCore.profile?.gemOperations?.['op_paid-'+cmd.id]?.state==='reserved',{cmd,beforeSolo}),'solo reservation');
+ await solo.p.evaluate(()=>window.ClubCore.logout());
+ await solo.p.waitForFunction(()=>window.ClubCore.auth.currentUser===null);
+ await solo.p.goto(site+'/index.html?club020a=1');
+ await solo.p.waitForFunction(()=>!!window.ClubCore?.auth);
+ await solo.p.evaluate(async ({sdk,run,password})=>{
+  const C=window.ClubCore;
+  if(location.origin!=='http://127.0.0.1:8080'||C.auth.app.options.projectId!=='demo-game-club'||
+     !String(C.auth.app.options.databaseURL).startsWith('http://127.0.0.1:9000')||!C.witchClubPreviewEnabled)
+    throw Error('Not the isolated emulator preview');
+  const A=await import(sdk+'firebase-auth.js');
+  await A.signInWithEmailAndPassword(C.auth,'witch-'+run+'-0@example.invalid',password);
+ },{sdk,run,password});
+ await until(()=>solo.p.evaluate(({cmd,beforeSolo})=>window.ClubCore.auth.currentUser?.uid===cmd.uid&&
+  window.ClubCore.profile?.gems===beforeSolo&&window.ClubCore.profile?.gemOperations?.['op_paid-'+cmd.id]?.state==='refunded'&&
+  location.pathname==='/index.html',{cmd,beforeSolo}),'home-page login refund');
+ const afterSolo=await solo.p.evaluate(async cmd=>{
+  const C=window.ClubCore,R=C.rtdb;
+  await C.paidActions.recover(cmd,{recoverSession:true});
+  const p=(await R.get(R.ref(R.db,'users/'+cmd.uid))).val();
+  return {gems:p.gems,receipt:p.gemOperations['op_paid-'+cmd.id],checkpoint:JSON.parse(p.paidActionCheckpoints.witch.stateJson)};
+ },cmd);
+ assert.equal(afterSolo.gems,beforeSolo);assert.equal(afterSolo.receipt.state,'refunded');assert.equal(afterSolo.checkpoint.auto,false);
+ console.log('PASS real emulator: solo recovery after explicit reauthentication on club home page; no duplicate refund');
  if(process.env.WITCH_EMULATOR_HOST_TIMEOUT==='1'){
   const before=await balances(cs),code2=await roomCode(cs[0]);
   await bind(cs[0],code2,true,3);for(const c of cs.slice(1))await bind(c,code2);

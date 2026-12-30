@@ -57,11 +57,36 @@ function safeGameState(value) {
 
 // All data operations are injected from ClubCore. Its profile transaction and
 // nextGemBalance are also used by ordinary gem operations and stake receipts.
-export function createPaidActions({ currentUid, connected, profileTx, roomTx, readProfile, nextGemBalance, getCost, knownGame, finishOnline, allowNewReceipt = () => true }) {
+export function createPaidActions({ currentUid, connected, profileTx, roomTx, readProfile, nextGemBalance, getCost, knownGame, knownReceiptGame = knownGame, finishOnline, allowNewReceipt = () => true }) {
+  // A fresh authentication session must recover reservations left by an earlier
+  // session, without racing ordinary profile notifications during its own purchase.
+  const ownSoloReservations = new Map();
+  const abandonedSoloReservations = new Map();
+  let sessionEpoch=0;
+  const soloKey = cmd => cmd.uid + "/" + cmd.id;
+  const resetSession = () => {
+    sessionEpoch++;
+    // A server acknowledgement may arrive after a logout/re-login. Keep the
+    // old local IDs eligible for recovery even if the login scan ran first.
+    for(const [key,cmd] of ownSoloReservations)abandonedSoloReservations.set(key,cmd);
+    ownSoloReservations.clear();
+  };
+  const registeredAction = cmd => {
+    const cost = getCost(cmd.game, cmd.action);
+    return Number.isSafeInteger(cost) && cost > 0;
+  };
+  function requireRegisteredAction(cmd) {
+    if (!registeredAction(cmd)) throw Error("invalid-paid-action");
+  }
+  function endSoloAttempt(cmd, receipt) {
+    if (cmd.mode === "solo" && TERMINAL.has(receipt?.state)) {
+      ownSoloReservations.delete(soloKey(cmd));abandonedSoloReservations.delete(soloKey(cmd));
+    }
+  }
   function command(input) {
     if (!input || !validUid(input.uid) || !validId(input.id) || !validId(input.round) ||
         !['online', 'solo'].includes(input.mode) || !validId(input.game) || !validId(input.action) ||
-        !Number.isSafeInteger(getCost(input.game, input.action)) || getCost(input.game, input.action) <= 0 ||
+        !knownReceiptGame(input.game) ||
         !Number.isSafeInteger(input.cost) || input.cost <= 0 ||
         (input.mode === 'online' ? (typeof input.room !== 'string' || !/^\d{6}$/.test(input.room)) : (input.room != null && input.room !== '')))
       throw Error('invalid-paid-action');
@@ -119,6 +144,13 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
   async function reserve(input) {
     const cmd = command(input);
     requireAccount(cmd.uid);
+    // New reservations and execution still require a current catalog entry.
+    requireRegisteredAction(cmd);
+    const epoch=sessionEpoch;
+    if (cmd.mode === "solo") {
+      if(abandonedSoloReservations.has(soloKey(cmd)))throw Error("paid-action-session-changed");
+      ownSoloReservations.set(soloKey(cmd), cmd);
+    }
     // Prepare the online intent before the debit. If the debit response is lost,
     // the original binding already exists in a room and cannot be executed yet.
     let initialDecision;
@@ -144,6 +176,7 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
     }
     const saved = await profile(cmd.uid, p => {
       if (checkReceipt(receiptOf(p, cmd), cmd)) return p;
+      if(cmd.mode==="solo"&&epoch!==sessionEpoch)throw Error("paid-action-session-changed");
       if(!allowNewReceipt(p,cmd))throw Error('legacy-paid-action-conflict');
       quote(cmd);
       if (initialDecision?.state === 'cancelled') return putReceipt(p, cmd, identified(cmd, 'cancelled'));
@@ -159,7 +192,10 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
         ? putReceipt(p, cmd, identified(cmd, 'insufficient'))
         : putReceipt(p, cmd, identified(cmd, 'reserved'), gems);
     });
-    return outcome(checkReceipt(receiptOf(saved, cmd), cmd));
+    const receipt = checkReceipt(receiptOf(saved, cmd), cmd);
+    endSoloAttempt(cmd, receipt);
+    if(cmd.mode==="solo"&&epoch!==sessionEpoch)throw Error("paid-action-session-changed");
+    return outcome(receipt);
   }
 
   async function settleDecision(cmd, decision) {
@@ -190,6 +226,7 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
 
   async function begin(input) {
     const cmd = command(input);
+    requireRegisteredAction(cmd);
     if (cmd.mode !== 'online') throw Error('paid-action-not-online');
     const saved = await profile(cmd.uid, p => {
       const old = checkReceipt(receiptOf(p, cmd), cmd);
@@ -211,6 +248,7 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
 
   async function executeOnline(input, host, expectedRevision, change) {
     const cmd = command(input);
+    requireRegisteredAction(cmd);
     if (cmd.mode !== 'online' || !validUid(host?.uid) || !validId(host?.clientId) || !validId(host?.connection) ||
         !Number.isFinite(expectedRevision) || typeof change !== 'function') throw Error('invalid-paid-action-execution');
     const actor = Object.freeze({ uid: host.uid, clientId: host.clientId, connection: host.connection });
@@ -281,26 +319,41 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
       return putReceipt(p, cmd, { ...old, state: 'refunded', evidence: { kind: 'solo-cancelled' } }, gems);
     });
     const receipt = checkReceipt(receiptOf(saved, cmd), cmd);
+    endSoloAttempt(cmd, receipt);
     if (!receipt || TERMINAL.has(receipt.state) || cmd.mode === 'solo') return outcome(receipt);
     return resolveOnline(cmd, true);
   }
-  async function recover(input) {
+  async function recover(input, { recoverSession = false } = {}) {
     const cmd = command(input);
     if (cmd.mode === 'solo') {
       const saved = await profile(cmd.uid, p => {
         const old = checkReceipt(receiptOf(p, cmd), cmd);
-        if (old?.state !== 'reserved' || own(p.paidActionCheckpoints, cmd.game)?.round === cmd.round) return p;
-        // A solo effect would have confirmed the receipt in this same transaction.
-        // A replaced/missing checkpoint cannot run the old effect, so release the reservation.
+        if (old?.state !== 'reserved') return p;
+        const sameRound = own(p.paidActionCheckpoints, cmd.game)?.round === cmd.round;
+        const owned = ownSoloReservations.get(soloKey(cmd));
+        const abandoned = abandonedSoloReservations.get(soloKey(cmd));
+        const abandonedHere = abandoned && fields.every(k => abandoned[k] === cmd[k]);
+        if (sameRound && registeredAction(cmd) && !abandonedHere && (!recoverSession || (owned && fields.every(k => owned[k] === cmd[k])))) return p;
+        // The solo effect and its confirmation are atomic in this profile.
+        // A prior-session reservation has no live local attempt. Cancel it
+        // even while the original checkpoint exists; a competing execution
+        // either wins first (confirmed) or sees the refunded receipt.
         const gems = nextGemBalance(p.gems, cmd.cost);
         if (gems === undefined) throw Error('paid-action-refund-overflow');
-        return putReceipt(p, cmd, { ...old, state: 'refunded', evidence: { kind: 'solo-round-closed' } }, gems);
+        return putReceipt(p, cmd, { ...old, state: 'refunded', evidence: {
+          kind: !registeredAction(cmd) ? 'solo-action-retired' : sameRound ? 'solo-session-recovered' : 'solo-round-closed'
+        } }, gems);
       });
-      return outcome(checkReceipt(receiptOf(saved, cmd), cmd));
+      const receipt = checkReceipt(receiptOf(saved, cmd), cmd);
+      endSoloAttempt(cmd, receipt);
+      return outcome(receipt);
     }
     const receipt = await knownReceipt(cmd);
     if (!receipt || TERMINAL.has(receipt.state)) return outcome(receipt);
-    return resolveOnline(cmd, false, true);
+    // A removed function may no longer execute. A durable nonterminal room
+    // decision can be cancelled; an executed decision must be confirmed.
+    // Missing evidence is still ambiguous and never produces a credit.
+    return resolveOnline(cmd, !registeredAction(cmd), true);
   }
 
   // One versioned gameplay checkpoint per account/game, not a separate balance.
@@ -333,11 +386,14 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
   }
   async function executeSolo(input, expectedRevision, revision, change) {
     const cmd = command(input);
+    requireRegisteredAction(cmd);
     if (cmd.mode !== 'solo' || !validId(expectedRevision) || !validId(revision) || revision === expectedRevision ||
         typeof change !== 'function') throw Error('invalid-paid-action-execution');
+    const epoch=sessionEpoch;
     const saved = await profile(cmd.uid, p => {
       const receipt = checkReceipt(receiptOf(p, cmd), cmd);
       if (!receipt || receipt.state !== 'reserved') return p;
+      if(epoch!==sessionEpoch||abandonedSoloReservations.has(soloKey(cmd)))throw Error('paid-action-session-changed');
       const old = own(p.paidActionCheckpoints, cmd.game);
       if (old?.round !== cmd.round || old.revision !== expectedRevision) return p;
       const previousState = JSON.parse(old.stateJson);
@@ -355,7 +411,9 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
         { ...receipt, state: 'confirmed', evidence: { kind: 'solo', revision } });
     });
     const checkpoint = own(saved.paidActionCheckpoints, cmd.game);
-    return { ...outcome(checkReceipt(receiptOf(saved, cmd), cmd)), checkpoint: decodeCheckpoint(checkpoint) };
+    const receipt = checkReceipt(receiptOf(saved, cmd), cmd);
+    endSoloAttempt(cmd, receipt);
+    return { ...outcome(receipt), checkpoint: decodeCheckpoint(checkpoint) };
   }
   function pending(operations, uid) {
     const out = [];
@@ -365,17 +423,17 @@ export function createPaidActions({ currentUid, connected, profileTx, roomTx, re
     }
     return out;
   }
-  async function recoverAll(uid) {
+  async function recoverAll(uid, options) {
     requireAccount(uid);
     const saved = await readProfile(uid);
     requireAccount(uid);
     const results = [];
     for (const cmd of pending(saved?.gemOperations, uid)) {
       requireAccount(uid);
-      try { results.push({ id: cmd.id, ...await recover(cmd) }); }
+      try { results.push({ id: cmd.id, ...await recover(cmd, options) }); }
       catch (error) { results.push({ id: cmd.id, state: 'pending', error: String(error?.message || error) }); }
     }
     return results;
   }
-  return Object.freeze({ reserve, begin, executeOnline, confirm, refund, recover, recoverAll, pending, inspectSolo, saveSoloCheckpoint, executeSolo });
+  return Object.freeze({ reserve, begin, executeOnline, confirm, refund, recover, recoverAll, pending, inspectSolo, saveSoloCheckpoint, executeSolo, resetSession });
 }

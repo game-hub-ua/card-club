@@ -661,3 +661,35 @@ test('Stage6: two humans and four bots, hard-level minimum, own-stake refunds wh
  assert.equal(s.base.getRound().refund,true);
  for(const u of s.users)assert.equal(s.base.own(u).witchStats.online.wins,1);
 });
+
+test('PR3 review: common core reauthentication restores solo reserve on home page, without Witch adapter',async()=>{
+ const m=model(),api=m.C.paidActions;
+ const c={uid:'a',game:'witch',id:'home-recovery',round:'solo-round',action:'shuffle',mode:'solo',room:'',cost:1};
+ await api.saveSoloCheckpoint({uid:'a',game:'witch',round:c.round,expectedRevision:null,revision:'r1',state:{hand:[1,2,3]}});
+ await api.reserve(c);assert.equal(m.own('a').gems,99);
+ m.ctx.clearPaidRecovery();m.login('b');m.login('a'); // fresh authorization lifecycle
+ await m.ctx.startPaidRecoverySession('a');
+ await new Promise(r=>setTimeout(r,380));
+ assert.equal(m.own('a').gems,100);
+ assert.equal(m.own('a').gemOperations['op_paid-'+c.id].state,'refunded');
+ assert.equal(m.own('b').gems,100);
+ m.ctx.syncPaidRecovery('a',m.own('a').gemOperations);m.ctx.clearPaidRecovery();
+});
+test('PR3 review: startup scan does not refund a new same-session attempt or later other-device attempt',async()=>{
+ const m=model(),api=m.C.paidActions;
+ const c={uid:'a',game:'witch',id:'active-local',round:'solo-round',action:'shuffle',mode:'solo',room:'',cost:1};
+ await api.saveSoloCheckpoint({uid:'a',game:'witch',round:c.round,expectedRevision:null,revision:'r1',state:{hand:[1,2,3]}});
+ await api.reserve(c);
+ await m.ctx.startPaidRecoverySession('a');
+ await new Promise(r=>setTimeout(r,380));
+ assert.equal(m.own('a').gems,99);
+ assert.equal((await api.executeSolo(c,'r1','r2',s=>({...s,hand:[3,2,1]}))).state,'confirmed');
+ const second=model(1,[0,10],m.data,'a'),other={...c,id:'later-other-device'};
+ await second.C.paidActions.reserve(other);
+ m.ctx.syncPaidRecovery('a',m.own('a').gemOperations);
+ await new Promise(r=>setTimeout(r,380));
+ assert.equal(m.own('a').gemOperations['op_paid-'+other.id].state,'reserved');
+ assert.equal((await second.C.paidActions.executeSolo(other,'r2','r3',s=>({...s,hand:[2,1,3]}))).state,'confirmed');
+ assert.equal(m.own('a').gems,98);
+ m.ctx.clearPaidRecovery();second.ctx.clearPaidRecovery();
+});

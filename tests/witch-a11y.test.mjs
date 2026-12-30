@@ -56,7 +56,8 @@ for(const lang of ['uk','en','ru','de'])test('Narration '+lang+': settings and p
  const own=formatNote(note,c(0)),target=formatNote(note,c(1)),other=formatNote(note,c(2));
  assert.equal(own.category,'ownDraw');assert.match(own.text,/SECRET-CARD/);assert.equal(target.category,'fromMe');assert.equal(other.category,'otherDraw');
  assert.doesNotMatch(target.text+other.text,/SECRET-CARD/);assert.doesNotMatch(JSON.stringify(publicEvent(note.e)),/SECRET-CARD/);
- assert.deepEqual(Object.keys(privateEvents([note],[{uid:'actor'},{uid:'target'}],1,'g')),['actor']);
+ assert.deepEqual(Object.keys(privateEvents([note],[{uid:'actor'},{uid:'target'}],1,'g')).sort(),['actor','target']);
+ assert.deepEqual(privateEvents([note],[{uid:'actor'},{uid:'target'}],1,'g').target.items[0],{witchTaken:false});
  assert.doesNotMatch(formatNote({k:'draw',t:'SECRET-CARD'},c(2)).text,/SECRET-CARD/);
  const pair={e:{type:'pair',actor:0,count:1,rank:'SECRET-RANK'}};
  assert.match(formatNote(pair,c(0)).text,/SECRET-RANK/);assert.doesNotMatch(formatNote(pair,c(2)).text,/SECRET-RANK/);

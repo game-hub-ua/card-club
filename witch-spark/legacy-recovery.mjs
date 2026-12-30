@@ -44,3 +44,56 @@ export async function recoverLegacyBatch({uid,profile,currentUid,connected,onlin
  }
  return {results,ambiguous,cursor:pending.length?(start+results.length)%pending.length:0};
 }
+
+// Only the scheduler is new. Every financial mutation continues through the
+// existing receipt recovery transactions. One bounded batch per interval,
+// using a fresh profile; no profile event is necessary to finish the backlog.
+export function createLegacyRecoveryLoop({
+ currentUid,connected,readProfile,runBatch,delay=12000,
+ setTimer=setTimeout,clearTimer=clearTimeout,onError=()=>{},onAmbiguous=()=>{}
+}){
+ let session=null;
+ const current=s=>session===s&&currentUid()===s.uid;
+ function reset(){
+  if(session?.timer!=null)clearTimer(session.timer);
+  session=null;
+ }
+ function schedule(s,ms){
+  if(!current(s)||!connected()||!s.wanted||s.running||s.timer!=null)return;
+  s.timer=setTimer(()=>{s.timer=null;return tick(s);},ms);
+ }
+ async function tick(s){
+  if(!current(s)||!connected()||s.running)return;
+  s.running=true;s.dirty=false;
+  try{
+   const profile=await readProfile(s.uid);
+   if(!current(s)||!connected())return;
+   if(!profile||typeof profile!=='object')throw Error('legacy-profile-unavailable');
+   const scan=scanLegacyReceipts(profile);
+   if(scan.ambiguous.length)onAmbiguous(scan.ambiguous.length);
+   if(!scan.pending.length){s.cursor=0;s.wanted=s.dirty;return;}
+   const out=await runBatch({uid:s.uid,profile,cursor:s.cursor,
+    isCurrent:()=>current(s)&&connected()});
+   if(!current(s))return;
+   s.cursor=out.cursor;
+   // Even if all operations appeared successful, the next authoritative read
+   // confirms this. Failed or ambiguous pending entries remain eligible.
+   s.wanted=true;
+  }catch(e){if(current(s)){s.wanted=true;onError(e);}}
+  finally{
+   s.running=false;
+   if(current(s)&&s.wanted)schedule(s,delay);
+  }
+ }
+ function wake(uid){
+  if(!uid||currentUid()!==uid)return;
+  if(session?.uid!==uid){reset();session={uid,cursor:0,timer:null,wanted:false,running:false,dirty:false};}
+  session.wanted=true;session.dirty=true;
+  schedule(session,0);
+ }
+ function observe(uid,profile){
+  if(currentUid()!==uid||!uid)return;
+  if(scanLegacyReceipts(profile).pending.length)wake(uid);
+ }
+ return Object.freeze({reset,wake,observe});
+}

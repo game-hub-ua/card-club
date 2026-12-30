@@ -482,3 +482,39 @@ reconcile common receipts and active rounds, preserve their Firebase
 records and recovery handlers, and review any mixed-version clients.
 Do not delete receipts or switch back while new rounds are in progress.
 No production migration or automatic rollback is executed by this package.
+
+
+### PR #3 review follow-up — recovery (Draft)
+
+- Shared paid-action recovery now scans authoritative profile receipts on each
+  authenticated session, including the club home page. A pending solo
+  reservation owned by a previous session can be refunded even when its
+  checkpoint still exists. A current-session local purchase is not cancelled
+  by its own profile notifications. Execution and refund are mutually exclusive
+  in the same profile transaction. A second device signing in can cancel an
+  earlier unexecuted reservation; the earlier device must observe the terminal
+  result and cannot execute a refunded action. This is not a server lease.
+- New paid-action reservations/execution still require a current registry entry.
+  An existing bound receipt can be recovered even if its action is removed or
+  its price changes. Recorded amount and evidence are authoritative for that
+  receipt. Missing room/decision evidence remains pending, without a credit.
+- Integrated legacy recovery performs bounded batches, reads the latest profile
+  before each batch, and schedules the next batch while eligible work remains,
+  even without new profile events. It pauses offline and resumes on reconnect;
+  sign-out invalidates the scheduler. Ambiguous legacy records are preserved.
+- **Owner decision, 30 December 2026:** a confirmed real participant with a
+  zero stake is eligible for a positive bank share according to finish position,
+  as in the existing model. A zero bank pays zero; if a bot is the Witch, refund
+  individual stakes as before. No payout formula has changed. Submit this
+  clarification for reviewer acknowledgment.
+- The emulator acceptance script additionally verifies a solo reserve, explicit
+  sign-out, sign-in on the club index, refund and a repeated recovery with no
+  duplicate credit. A real run remains an acceptance gate.
+- The release flag remains false. No production rules or data changes are
+  permitted. Measure the extra startup profile transaction and bounded recovery
+  reads under the approved local emulator before publication.
+- A local Pages-build regression check uncovered that the existing public
+  allowlist excludes `core/paid-actions.mjs`, despite its unconditional import
+  by the club. The builder now permits precisely that public browser module;
+  it does not expose other files in `core/`. The test uses a disposable local
+  Git index and does not commit or publish anything.

@@ -27,6 +27,10 @@ test('Real Witch engine: 40 full matches of 2/6 players; manual pairs and bot dr
    assert.equal(cards.length+2*g.disc,deck);assert.equal(new Set(cards.map(x=>x.id)).size,cards.length);
   }
   assert.ok(e.game().over,'game must end');assert.equal(e.game().fin.length,k-1);
+  // Even deck, pair discards, and the unpairable Queen of Spades leave two queens.
+  const remaining=e.game().p.flatMap(p=>p.hand);
+  assert.equal(remaining.length,2);assert.ok(remaining.some(c=>c.id==='s12'));
+  assert.ok(remaining.every(c=>c.v===12));
   const plan=createPlan(e,steps,'end');assert.equal(plan.patch.state.result.witch,e.game().witch);
  }
 });

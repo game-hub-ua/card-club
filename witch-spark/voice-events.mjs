@@ -36,7 +36,11 @@ export function privateEvents(notes,players,ver,gid){
  const records={};
  notes.forEach((n,i)=>{
  const e=n.e,uid=players[e?.actor]?.uid;
- if(!uid||!e||!['draw','pair'].includes(e.type))return;
+ if(!e||!['draw','pair'].includes(e.type))return;
+ const target=e.type==='draw'&&players[e.target]?.uid;
+ if(target&&typeof e.card==='string')
+  (records[target]??={ver,gid,items:{}}).items[i]={witchTaken:e.card==='s12'};
+ if(!uid)return;
  const value=e.type==='draw'?e.card:e.rank;
  if(value==null)return;
  (records[uid]??={ver,gid,items:{}}).items[i]=e.type==='draw'?{card:value}:{rank:value};

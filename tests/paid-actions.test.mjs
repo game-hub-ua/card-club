@@ -36,7 +36,7 @@ function model() {
   profileTx:(u,fn)=>tx(users,u,fn,'profile'),
   roomTx:(c,fn)=>tx(rooms,c.room,fn,'room'),
   readProfile:async u=>copy(users[u]),nextGemBalance,
-  getCost:(game,action)=>getPaidActionCost(game,action)!==undefined?price:undefined,knownGame:game=>game==='witch'});
+  getCost:(game,action)=>getPaidActionCost(game,action)!==undefined?price:undefined,knownGame:game=>game==='witch'&&price!==undefined,knownReceiptGame:game=>game==='witch'});
  const api=make();
  const login=u=>{uid=u;};const room=()=>rooms[cmd.room];
  return {api,make,users,rooms,room,login,offline:()=>{online=false;},online:()=>{online=true;},
@@ -397,4 +397,78 @@ test('Actual Witch solo engine + shared checkpoint/payment adapter complete six 
   const charges=Object.values(m.users.guest.gemOperations).filter(r=>r?.state==='confirmed').length;
   assert.equal(m.users.guest.gems,20-charges);assert.ok(charges<=2);
  }
+});
+
+test('PR3 review: login/session recovery refunds an abandoned same-round solo reservation exactly once',async()=>{
+ const m=model();await save(m);await m.api.reserve(solo);
+ assert.equal(m.users.guest.gems,19);
+ assert.equal((await m.api.recover(solo,{recoverSession:true})).state,'reserved'); // live local attempt
+ m.api.resetSession();m.login('other');m.login('guest');
+ assert.equal((await m.api.recoverAll('guest',{recoverSession:true}))[0].state,'refunded');
+ assert.equal(m.users.guest.gems,20);
+ assert.equal(receipt(m,solo).evidence.kind,'solo-session-recovered');
+ assert.deepEqual((await m.api.inspectSolo({uid:'guest',game:'witch'})).checkpoint.state,initial);
+ assert.equal((await m.api.recoverAll('guest',{recoverSession:true})).length,0);
+ assert.equal((await m.api.executeSolo(solo,'revision-1','revision-2',s=>({...s,auto:true}))).state,'refunded');
+ assert.equal(m.users.guest.gems,20);assert.equal(m.users.other.gems,30);
+});
+test('PR3 review: ordinary notification from another device does not cancel its active solo reservation',async()=>{
+ const m=model();await save(m);await m.api.reserve(solo);
+ const observer=m.make();
+ assert.equal((await observer.recover(solo)).state,'reserved');
+ assert.equal((await m.api.executeSolo(solo,'revision-1','revision-2',s=>({...s,auto:true}))).state,'confirmed');
+ assert.equal((await observer.recover(solo,{recoverSession:true})).state,'confirmed');
+ assert.equal(m.users.guest.gems,19);
+});
+test('PR3 review: reauth refund racing confirmed solo effect has one terminal outcome',async()=>{
+ for(const executeFirst of [true,false]){
+  const m=model();await save(m);await m.api.reserve(solo);
+  const fresh=m.make();
+  if(executeFirst)await m.api.executeSolo(solo,'revision-1','revision-2',s=>({...s,auto:true}));
+  const r=await fresh.recover(solo,{recoverSession:true});
+  assert.equal(r.state,executeFirst?'confirmed':'refunded');
+  const second=await m.api.executeSolo(solo,'revision-1','revision-2',s=>({...s,auto:true}));
+  assert.equal(second.state,r.state);assert.equal(m.users.guest.gems,executeFirst?19:20);
+ }
+});
+test('PR3 review: removed catalog action keeps historic solo receipt and amount, rejects new debit/effect',async()=>{
+ const m=model();await save(m);await m.api.reserve(solo);m.price(undefined);
+ const fresh=m.make();
+ assert.deepEqual(fresh.pending(m.users.guest.gemOperations,'guest').map(x=>x.id),[solo.id]);
+ await assert.rejects(fresh.reserve({...solo,id:'new-action'}),/invalid-paid-action/);
+ await assert.rejects(fresh.executeSolo(solo,'revision-1','revision-2',s=>({...s,auto:true})),/invalid-paid-action/);
+ await assert.rejects(fresh.refund({...solo,cost:9}),/paid-action-id-conflict/);
+ await assert.rejects(fresh.refund({...solo,id:'missing'}),/price-changed/);
+ assert.equal(m.users.guest.gemOperations[key({...solo,id:'missing'})],undefined);
+ assert.equal((await fresh.recoverAll('guest'))[0].state,'refunded');
+ assert.equal(m.users.guest.gems,20);
+ assert.equal((await fresh.refund(solo)).state,'refunded');assert.equal(m.users.guest.gems,20);
+});
+test('PR3 review: removed online action cancels durable queued intent, confirms completed evidence and holds missing evidence',async()=>{
+ for(const evidence of ['queued','executed','missing']){
+  const m=model();await queue(m);
+  if(evidence==='executed'){m.login('host');await m.api.executeOnline(cmd,host,10,effect);m.login('guest');}
+  if(evidence==='missing')delete m.room().paidActionDecisions;
+  m.price(undefined);
+  const fresh=m.make();assert.equal(fresh.pending(m.users.guest.gemOperations,'guest').length,1);
+  await assert.rejects(fresh.begin(cmd),/invalid-paid-action/);
+  const r=(await fresh.recoverAll('guest'))[0];
+  assert.equal(r.state,{queued:'refunded',executed:'confirmed',missing:'executing'}[evidence]);
+  assert.equal(m.users.guest.gems,evidence==='queued'?20:19);
+  await fresh.recover(cmd);assert.equal(m.users.guest.gems,evidence==='queued'?20:19);
+ }
+});
+
+test('PR3 review: acknowledgement from an old solo session is safely recovered after relogin',async()=>{
+ const m=model();await save(m);
+ const pause=m.pause('profile');
+ const attempt=m.api.reserve(solo);await pause.reached;
+ assert.equal(m.users.guest.gems,19);
+ m.api.resetSession();m.login('other');m.login('guest');
+ // The old transaction already committed; its delayed response cannot start a new effect.
+ pause.resume();await assert.rejects(attempt,/session-changed/);
+ // Even an ordinary late profile notification recognizes a local abandoned ID.
+ assert.equal((await m.api.recover(solo)).state,'refunded');
+ assert.equal(m.users.guest.gems,20);
+ assert.equal((await m.api.recover(solo)).state,'refunded');
 });

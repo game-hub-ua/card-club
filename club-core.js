@@ -10,7 +10,7 @@ import {clubTotalGames,recordClubOutcome} from './witch-spark/club-stats.mjs?v=0
 import {makeOnlineClient} from './witch-spark/online-client.mjs?v=020A5';
 import {planAction} from './witch-spark/profile-actions.mjs?v=020A5';
 import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults, getStakeConfig, isValidStake, getQuickStakes, isValidRoundStake, getPaidActionCost } from './game-registry.mjs?v=020A8';
-import { recoverLegacyBatch, refundLegacySolo, legacyPaidConflict } from './witch-spark/legacy-recovery.mjs';
+import { recoverLegacyBatch, refundLegacySolo, legacyPaidConflict, createLegacyRecoveryLoop } from './witch-spark/legacy-recovery.mjs';
 import { createPaidActions } from './core/paid-actions.mjs';
 import { randomInt } from './witch-spark/random.mjs';
 import { witchClubEnabled, legacyWitchCallAllowed, legacyWitchRoomRequest } from './witch-spark/release-policy.mjs';
@@ -84,25 +84,24 @@ C.witchShopCall = async (name,data) => {
   const p=tx.snapshot.val();if(!valid(p))throw Error('Profile required');
   return plan.finish(p,tx.committed);
 };
-let witchRecoverBusy=false,witchLegacyCursor=0,witchLegacyUid=null;
+let witchRecoverBusy=false;
+const witchLegacyRecovery=createLegacyRecoveryLoop({
+ currentUid:()=>auth.currentUser?.uid,connected:()=>dailyConnected,
+ readProfile:async uid=>(await get(ref(db,'users/'+uid))).val(),
+ runBatch:({uid,profile,cursor,isCurrent})=>recoverLegacyBatch({
+  uid,profile,cursor,currentUid:()=>isCurrent()?uid:null,connected:isCurrent,online:witchOnline,
+  refundSolo:async(account,c)=>{
+   if(!isCurrent())throw Error('legacy account changed');
+   const tx=await gemProfileTransaction(account,p=>isCurrent()?(p===null?null:refundLegacySolo(p,c)):undefined);
+   if(!tx.committed||tx.snapshot.val()?.witchPurchaseReceipts?.[c.id]?.status!=='refunded')throw Error('legacy receipt pending');
+   return {result:'refunded'};
+  }}),
+ onAmbiguous:n=>console.warn('Historical Witch receipts require review',n),
+ onError:e=>console.warn('Historical Witch recovery pending',e?.message)
+});
 async function recoverWitchReceipts(){
  const uid=auth.currentUser?.uid;
- if(witchRecoverBusy||!uid||!dailyConnected)return;
- if(C.witchClubPreviewEnabled){
-  witchRecoverBusy=true;
-  try{
-   if(witchLegacyUid!==uid){witchLegacyUid=uid;witchLegacyCursor=0;}
-   const out=await recoverLegacyBatch({uid,profile:C.profile,currentUid:()=>auth.currentUser?.uid,connected:()=>dailyConnected,online:witchOnline,cursor:witchLegacyCursor,
-    refundSolo:async (account,c)=>{
-     const tx=await gemProfileTransaction(account,p=>p===null?null:refundLegacySolo(p,c));
-     if(!tx.committed||tx.snapshot.val()?.witchPurchaseReceipts?.[c.id]?.status!=='refunded')throw Error('legacy receipt pending');
-     return {result:'refunded'};
-    }});
-   witchLegacyCursor=out.cursor;
-   if(out.ambiguous.length)console.warn('Historical Witch receipts require review',out.ambiguous.length);
-  }finally{witchRecoverBusy=false;}
-  return;
- }
+ if(witchRecoverBusy||!uid||!dailyConnected||C.witchClubPreviewEnabled)return;
  const pending=Object.values(C.profile?.witchSparkRounds||{}).filter(r=>r&&!r.acked&&r.code&&r.round);
  const tools=Object.entries(C.profile?.witchSparkTools||{}).filter(([,r])=>r?.status==='paid');
  if(!pending.length&&!tools.length)return;
@@ -113,7 +112,7 @@ async function recoverWitchReceipts(){
  }
  finally{witchRecoverBusy=false;}
 }
-setInterval(recoverWitchReceipts,12000);
+setInterval(()=>{if(!C.witchClubPreviewEnabled)recoverWitchReceipts();},12000);
 const H = {};
 C.on = (e, f) => { (H[e] = H[e] || []).push(f); };
 const emit = (e, d) => (H[e] || []).forEach(f => { try { f(d); } catch (x) { console.error(x); } });
@@ -367,7 +366,8 @@ function watch(uid) {
     syncStakeRefunds(uid, C.profile?.gemOperations);
     syncPaidRecovery(uid, C.profile?.gemOperations);
     emit('profile', C.profile);
-    recoverWitchReceipts();
+    if(C.witchClubPreviewEnabled)witchLegacyRecovery.observe(uid,C.profile);
+    else recoverWitchReceipts();
   }, e => C.say(errMsg(e)));
 }
 async function ensurePromos() {
@@ -520,6 +520,7 @@ onAuthStateChanged(auth, async user => {
   unwatchPromoConnection = null;
   clearStakeRefunds();
   clearPaidRecovery();
+  witchLegacyRecovery.reset();
   settingsUid = user ? undefined : null;
   stopSpeech();
   Object.assign(S, user ? voiceSettings() : voiceSettings(readLocalSettings() ?? guestVoice));
@@ -530,6 +531,8 @@ onAuthStateChanged(auth, async user => {
     try { await ensureProfile(user); await applyGoogleNick(user); } catch (e) { C.say(errMsg(e)); }
     if (auth.currentUser?.uid !== user.uid) return;
     watch(user.uid); ensurePromos();
+    startPaidRecoverySession(user.uid);
+    if(C.witchClubPreviewEnabled)witchLegacyRecovery.wake(user.uid);
     unwatchPromoConnection = onValue(ref(db, '.info/connected'), s => {
       if (s.val()) recoverPromo(user.uid);
     });
@@ -550,7 +553,7 @@ onValue(ref(db, '.info/connected'), snap => {
   if (dailyConnected) {
     stakeConnectionEpoch++;
     const uid = auth.currentUser?.uid;
-    if (uid) { retryPaidRecovery(uid); if(C.witchClubPreviewEnabled) recoverWitchReceipts(); }
+    if (uid) { retryPaidRecovery(uid); if(C.witchClubPreviewEnabled)witchLegacyRecovery.wake(uid); }
   }
 });
 const dailyDate = (off = 0) => {
@@ -970,7 +973,10 @@ C.paidActions = createPaidActions({
   // A paid auto-discard can be the final move. Reuse the same bank
   // finalizer inside the paid-action room transaction.
   finishOnline: (cmd, actor, room) => finishStakeRoom({ game: cmd.game, clientId: actor.clientId }, room, room.state, {}),
-  knownGame: game => !!(Object.hasOwn(GAME_REGISTRY, game) && GAME_REGISTRY[game].paidActions)
+  knownGame: game => !!(Object.hasOwn(GAME_REGISTRY, game) && GAME_REGISTRY[game].paidActions),
+  // Retired actions retain their original receipt binding and historic cost.
+  knownReceiptGame: game => Object.hasOwn(GAME_REGISTRY, game) &&
+    (gameSupports(game, "onlineStakes") || gameSupports(game, "soloRewards"))
 });
 
 // Recover immutable decisions for pending online receipts even when the player
@@ -978,12 +984,16 @@ C.paidActions = createPaidActions({
 // listener per room, removed on settlement or account change.
 const paidRecoveryWatches = new Map();
 const paidRecoveryRooms = new Map();
+let paidRecoverySession = null;
 function clearPaidRecovery() {
+  C.paidActions.resetSession();
+  if(paidRecoverySession?.timer!=null)clearTimeout(paidRecoverySession.timer);
+  paidRecoverySession=null;
   for (const w of paidRecoveryWatches.values()) { w.stop?.(); clearTimeout(w.timer); }
   for (const w of paidRecoveryRooms.values()) w.stop?.();
   paidRecoveryWatches.clear(); paidRecoveryRooms.clear();
 }
-function queuePaidRecovery(watch) {
+function queuePaidRecovery(watch, delay = 250) {
   if (!dailyConnected || auth.currentUser?.uid !== watch.cmd.uid) return;
   if (watch.running) { watch.dirty = true; return; }
   if (watch.timer) return;
@@ -992,15 +1002,54 @@ function queuePaidRecovery(watch) {
     const key = watch.cmd.uid + '/' + watch.cmd.id;
     if (!dailyConnected || paidRecoveryWatches.get(key) !== watch || auth.currentUser?.uid !== watch.cmd.uid) return;
     watch.running = true;
-    try { await C.paidActions.recover(watch.cmd); }
-    catch (e) { console.warn('Paid action pending', watch.cmd.id, e?.message); }
+    let failed=false;
+    try { await C.paidActions.recover(watch.cmd,{recoverSession:watch.recoverSession===true}); watch.failures=0; }
+    catch (e) { failed=true;watch.failures=(watch.failures||0)+1;console.warn('Paid action pending', watch.cmd.id, e?.message); }
     finally {
       watch.running = false;
-      if (watch.dirty && paidRecoveryWatches.get(key) === watch) {
-        watch.dirty = false; queuePaidRecovery(watch);
+      if (paidRecoveryWatches.get(key) === watch && (watch.dirty || failed)) {
+        watch.dirty = false;
+        queuePaidRecovery(watch, failed?Math.min(30000,1000*2**Math.min(watch.failures,5)):250);
       }
     }
-  }, 250);
+  }, delay);
+}
+function addPaidRecoveryWatch(cmd, recoverSession=false) {
+  const key=cmd.uid+'/'+cmd.id;
+  let w=paidRecoveryWatches.get(key);
+  if(!w){
+    w={cmd};paidRecoveryWatches.set(key,w);
+    if(cmd.mode==='online')w.stop=onValue(stakeRoomRef(cmd,`paidActionDecisions/${cmd.uid}/${cmd.id}`),
+      ()=>queuePaidRecovery(w),()=>{});
+  }
+  if(recoverSession)w.recoverSession=true;
+  queuePaidRecovery(w);
+}
+// Take a fresh, account-scoped snapshot once at login/re-authentication.
+// Do not cancel a different device's new in-flight solo action just because
+// a later profile notification arrives while this page is open.
+function startPaidRecoverySession(uid){
+  if(!uid||auth.currentUser?.uid!==uid)return;
+  if(paidRecoverySession?.uid!==uid)paidRecoverySession={uid,done:false,running:false,timer:null};
+  const session=paidRecoverySession;
+  if(session.done||session.running||session.timer!=null||!dailyConnected)return;
+  session.running=true;
+  return (async()=>{
+    try{
+      const tx=await gemProfileTransaction(uid,p=>paidRecoverySession===session&&dailyConnected?p:undefined);
+      if(paidRecoverySession!==session||auth.currentUser?.uid!==uid)return;
+      const p=tx.snapshot.val();
+      if(!dailyConnected||!tx.committed||!p)throw Error('paid recovery profile unavailable');
+      for(const cmd of C.paidActions.pending(p.gemOperations,uid))
+        if(cmd.mode==='solo')addPaidRecoveryWatch(cmd,true);
+      session.done=true;
+    }catch(e){
+      if(paidRecoverySession===session&&auth.currentUser?.uid===uid){
+        console.warn('Paid recovery login pending',e?.message);
+        session.timer=setTimeout(()=>{session.timer=null;startPaidRecoverySession(uid);},2000);
+      }
+    }finally{session.running=false;}
+  })();
 }
 function syncPaidRecovery(uid, operations) {
   if (auth.currentUser?.uid !== uid) return;
@@ -1011,14 +1060,10 @@ function syncPaidRecovery(uid, operations) {
     w.stop?.(); clearTimeout(w.timer); paidRecoveryWatches.delete(key);
   }
   for (const [key, w] of paidRecoveryRooms) if (!rooms.has(key)) { w.stop?.(); paidRecoveryRooms.delete(key); }
-  for (const [key, cmd] of desired) if (!paidRecoveryWatches.has(key)) {
-    const w = { cmd }; paidRecoveryWatches.set(key, w);
-    if (cmd.mode === 'online') w.stop = onValue(stakeRoomRef(cmd, `paidActionDecisions/${cmd.uid}/${cmd.id}`),
-      () => queuePaidRecovery(w), () => {});
-    queuePaidRecovery(w);
-  } else if (cmd.mode === 'solo') {
-    // A profile update may have replaced the solo checkpoint.
-    queuePaidRecovery(paidRecoveryWatches.get(key));
+  for (const [key, cmd] of desired) {
+    const existing=paidRecoveryWatches.get(key);
+    if(!existing) addPaidRecoveryWatch(cmd);
+    else if(cmd.mode==='solo') queuePaidRecovery(existing);
   }
   for (const [key, cmd] of rooms) if (!paidRecoveryRooms.has(key)) {
     const w = { cmd }; paidRecoveryRooms.set(key, w);
@@ -1031,6 +1076,7 @@ function syncPaidRecovery(uid, operations) {
 }
 function retryPaidRecovery(uid) {
   if (!C.paidActions || auth.currentUser?.uid !== uid || !dailyConnected) return;
+  startPaidRecoverySession(uid);
   for (const w of paidRecoveryWatches.values()) if (w.cmd.uid === uid) queuePaidRecovery(w);
 }
 document.addEventListener('visibilitychange', () => {

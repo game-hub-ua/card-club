@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {makeOnlineClient} from '../witch-spark/online-client.mjs';
 import {toolRoom,toolProfile,changeReceipt} from '../witch-spark/online-room.mjs';
 import {witchTransition} from '../witch-spark/paid-tools.mjs';
-import {scanLegacyReceipts,refundLegacySolo,legacyPaidConflict,recoverLegacyBatch} from '../witch-spark/legacy-recovery.mjs';
+import {scanLegacyReceipts,refundLegacySolo,legacyPaidConflict,recoverLegacyBatch,createLegacyRecoveryLoop} from '../witch-spark/legacy-recovery.mjs';
 const round='a'.repeat(32),id='1700000000000_'+'b'.repeat(32),soloId='c'.repeat(32),code='123456';
 const c={uid:'guest',id,code,roundId:round,gid:round,tool:'shuf',action:'recoverTool'};
 const solo={id:soloId,action:'auto',matchId:'old-match'};
@@ -94,4 +94,47 @@ test('Batch is bounded, skips malformed IDs, stops after auth switch',async()=>{
  let current='guest',called=0;
  const result=await recoverLegacyBatch({uid:'guest',profile:p,currentUid:()=>current,connected:()=>true,online:async()=>{called++;current='other';},refundSolo:async()=>{called++;}});
  assert.equal(called,1);assert.equal(result.results.length,1);
+});
+
+function virtualClock(){
+ let id=0;const tasks=new Map();
+ return {setTimer:fn=>{tasks.set(++id,fn);return id;},clearTimer:i=>tasks.delete(i),
+  count:()=>tasks.size,tick:async()=>{const [i,fn]=tasks.entries().next().value||[];if(fn){tasks.delete(i);await fn();}}};
+}
+test('PR3 review: periodic legacy recovery drains more than one batch without profile events, retries a failed receipt',async()=>{
+ const clock=virtualClock(),p={gems:0,witchPurchaseReceipts:{}};
+ for(let i=0;i<29;i++)p.witchPurchaseReceipts[i.toString(16).padStart(32,'0')]={version:9,action:'auto',matchId:'match-'+i,cost:1,status:'paid'};
+ let reads=0,batches=0,failed=false;
+ const loop=createLegacyRecoveryLoop({...clock,currentUid:()=>'guest',connected:()=>true,
+  readProfile:async()=>{reads++;return clone(p);},
+  runBatch:({uid,profile,cursor,isCurrent})=>{
+   batches++;return recoverLegacyBatch({uid,profile,cursor,currentUid:()=>isCurrent()?uid:null,connected:isCurrent,online:async()=>{},
+    refundSolo:async(_,c)=>{
+     if(c.matchId==='match-0'&&!failed){failed=true;throw Error('simulated interruption');}
+     const next=refundLegacySolo(p,c);Object.assign(p,next);return {result:'refunded'};
+    }});
+  }});
+ loop.wake('guest'); // no other events
+ for(let i=0;i<10&&clock.count();i++)await clock.tick();
+ assert.ok(failed);assert.ok(batches>=3);assert.ok(reads>batches);
+ assert.equal(scanLegacyReceipts(p).pending.length,0);assert.equal(p.gems,29);assert.equal(clock.count(),0);
+});
+test('PR3 review: legacy loop retries read failure, stops offline and resumes with current account only',async()=>{
+ const clock=virtualClock();let uid='guest',online=true,reads=0,batches=0;
+ const p={gems:0,witchPurchaseReceipts:{[soloId]:{version:9,action:'auto',matchId:'old-match',cost:1,status:'paid'}}};
+ const loop=createLegacyRecoveryLoop({...clock,currentUid:()=>uid,connected:()=>online,
+  readProfile:async()=>{if(++reads===1)throw Error('temporary offline');return clone(p);},
+  runBatch:async({isCurrent})=>{assert.ok(isCurrent());batches++;Object.assign(p,refundLegacySolo(p,solo));return {cursor:0};}});
+ loop.wake(uid);await clock.tick();assert.equal(clock.count(),1);assert.equal(batches,0);
+ online=false;await clock.tick();assert.equal(clock.count(),0);
+ online=true;loop.wake(uid);await clock.tick();assert.equal(batches,1);assert.equal(p.gems,1);
+ uid='other';loop.reset();await clock.tick();assert.equal(batches,1);assert.equal(clock.count(),0);
+});
+test('PR3 review: late legacy batch cannot cross logout and re-login even with same uid',async()=>{
+ const clock=virtualClock();let resolve,called=0;
+ const p={witchPurchaseReceipts:{[soloId]:{version:9,action:'auto',matchId:'old-match',cost:1,status:'paid'}}};
+ const loop=createLegacyRecoveryLoop({...clock,currentUid:()=>'guest',connected:()=>true,
+  readProfile:()=>new Promise(r=>resolve=r),runBatch:async()=>{called++;return {cursor:0};}});
+ loop.wake('guest');const pending=clock.tick();loop.reset();resolve(p);await pending;
+ assert.equal(called,0);assert.equal(clock.count(),0);
 });
