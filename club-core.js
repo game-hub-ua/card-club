@@ -4,12 +4,16 @@ import { getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAn
   signInWithPopup, sendPasswordResetEmail, RecaptchaVerifier, signInWithPhoneNumber, EmailAuthProvider, linkWithCredential, deleteUser
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, runTransaction, onDisconnect, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import { DAILY_V2, DAILY_SPARK, WITCH_SPARK_SOLO } from './witch-release-config.mjs';
+import { DAILY_V2, DAILY_SPARK, WITCH_SPARK_SOLO, WITCH_CLUB_RELEASE } from './witch-release-config.mjs?v=020A8';
 import {applyDaily,drawDaily} from './witch-spark/club-daily.mjs';
 import {clubTotalGames,recordClubOutcome} from './witch-spark/club-stats.mjs?v=019G';
-import {makeOnlineClient} from './witch-spark/online-client.mjs?v=019I';
-import {planAction} from './witch-spark/profile-actions.mjs?v=019H';
-import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults } from './game-registry.mjs';
+import {makeOnlineClient} from './witch-spark/online-client.mjs?v=020A5';
+import {planAction} from './witch-spark/profile-actions.mjs?v=020A5';
+import { GAME_REGISTRY, gameSupports, distributeStakePot, splitPotByFinishOrder, collectStakeResults, getStakeConfig, isValidStake, getQuickStakes, isValidRoundStake, getPaidActionCost } from './game-registry.mjs?v=020A8';
+import { recoverLegacyBatch, refundLegacySolo, legacyPaidConflict, createLegacyRecoveryLoop } from './witch-spark/legacy-recovery.mjs';
+import { createPaidActions } from './core/paid-actions.mjs';
+import { randomInt } from './witch-spark/random.mjs';
+import { witchClubEnabled, legacyWitchCallAllowed, legacyWitchRoomRequest } from './witch-spark/release-policy.mjs';
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]', 'localhost.'].includes(location.hostname);
 if (isLocal) {
@@ -47,15 +51,22 @@ auth.languageCode = 'uk';
 
 const C = { user: null, profile: null, DAILY: DAILY_V2 ? [10,15,20,25,30,40,50,60,75,150] : [5,10,10,15,20,30,50], PROMO_LIMIT: 3 };
 C.games = GAME_REGISTRY;
+C.getStakeConfig = getStakeConfig;
+C.isValidStake = isValidStake;
+C.getQuickStakes = getQuickStakes;
+C.getPaidActionCost = getPaidActionCost;
 C.totalGames = clubTotalGames;
 C.dailyV2 = DAILY_V2;
 C.witchServiceEnabled = WITCH_SPARK_SOLO;
 C.witchOnlineEnabled = WITCH_SPARK_SOLO;
+// Local preview stays opt-in. Public activation requires the reviewed release switch.
+C.witchClubPreviewEnabled = witchClubEnabled({local:isLocal,service:WITCH_SPARK_SOLO,release:WITCH_CLUB_RELEASE,search:location.search});
 const witchOnline = makeOnlineClient({db,ref,get,set,runTransaction,auth,connected:()=>dailyConnected,now:()=>Date.now()+(dailyServerOffset||0)});
 C.witchShopCall = async (name,data) => {
   if(!WITCH_SPARK_SOLO || !dailyConnected) throw Error('Witch service unavailable');
   const uid=auth.currentUser?.uid;if(!uid)throw Error('Login required');
-  if(name==='witchRoomAction')return witchOnline(data);
+  if(!legacyWitchCallAllowed(C.witchClubPreviewEnabled,name,data))throw Error('Legacy Witch operation disabled in common financial mode');
+  if(name==='witchRoomAction')return witchOnline(legacyWitchRoomRequest(C.witchClubPreviewEnabled,data));
   const plan=planAction(name,data),userRef=ref(db,'users/'+uid);
   const valid=p=>p&&Number.isSafeInteger(p.gems)&&p.gems>=0;
   if(plan.read){const p=(await get(userRef)).val();if(auth.currentUser?.uid!==uid||!valid(p))throw Error('Profile required');return plan.finish(p);}
@@ -64,6 +75,8 @@ C.witchShopCall = async (name,data) => {
     if(auth.currentUser?.uid!==uid)return;
     if(p===null)return null;
     if(!valid(p))return name==='witchBotReward'?p:undefined;
+    if(name==='witchBotReward' && p.gameResults?.witch?.['g_'+hex(data.matchId)] &&
+      !Object.hasOwn(p.witchRewardReceipts||{},data.matchId)) throw Error('Witch reward receipt conflict');
     const next=plan.change(p);
     return name==='witchBotReward'?(next??p):next;
   },{applyLocally:false});
@@ -72,9 +85,23 @@ C.witchShopCall = async (name,data) => {
   return plan.finish(p,tx.committed);
 };
 let witchRecoverBusy=false;
+const witchLegacyRecovery=createLegacyRecoveryLoop({
+ currentUid:()=>auth.currentUser?.uid,connected:()=>dailyConnected,
+ readProfile:async uid=>(await get(ref(db,'users/'+uid))).val(),
+ runBatch:({uid,profile,cursor,isCurrent})=>recoverLegacyBatch({
+  uid,profile,cursor,currentUid:()=>isCurrent()?uid:null,connected:isCurrent,online:witchOnline,
+  refundSolo:async(account,c)=>{
+   if(!isCurrent())throw Error('legacy account changed');
+   const tx=await gemProfileTransaction(account,p=>isCurrent()?(p===null?null:refundLegacySolo(p,c)):undefined);
+   if(!tx.committed||tx.snapshot.val()?.witchPurchaseReceipts?.[c.id]?.status!=='refunded')throw Error('legacy receipt pending');
+   return {result:'refunded'};
+  }}),
+ onAmbiguous:n=>console.warn('Historical Witch receipts require review',n),
+ onError:e=>console.warn('Historical Witch recovery pending',e?.message)
+});
 async function recoverWitchReceipts(){
  const uid=auth.currentUser?.uid;
- if(witchRecoverBusy||!uid||!dailyConnected)return;
+ if(witchRecoverBusy||!uid||!dailyConnected||C.witchClubPreviewEnabled)return;
  const pending=Object.values(C.profile?.witchSparkRounds||{}).filter(r=>r&&!r.acked&&r.code&&r.round);
  const tools=Object.entries(C.profile?.witchSparkTools||{}).filter(([,r])=>r?.status==='paid');
  if(!pending.length&&!tools.length)return;
@@ -85,7 +112,7 @@ async function recoverWitchReceipts(){
  }
  finally{witchRecoverBusy=false;}
 }
-setInterval(recoverWitchReceipts,12000);
+setInterval(()=>{if(!C.witchClubPreviewEnabled)recoverWitchReceipts();},12000);
 const H = {};
 C.on = (e, f) => { (H[e] = H[e] || []).push(f); };
 const emit = (e, d) => (H[e] || []).forEach(f => { try { f(d); } catch (x) { console.error(x); } });
@@ -337,8 +364,10 @@ function watch(uid) {
     cacheSettings();
     syncOwned(); applyTheme();
     syncStakeRefunds(uid, C.profile?.gemOperations);
+    syncPaidRecovery(uid, C.profile?.gemOperations);
     emit('profile', C.profile);
-    recoverWitchReceipts();
+    if(C.witchClubPreviewEnabled)witchLegacyRecovery.observe(uid,C.profile);
+    else recoverWitchReceipts();
   }, e => C.say(errMsg(e)));
 }
 async function ensurePromos() {
@@ -490,6 +519,8 @@ onAuthStateChanged(auth, async user => {
   if (unwatchPromoConnection) unwatchPromoConnection();
   unwatchPromoConnection = null;
   clearStakeRefunds();
+  clearPaidRecovery();
+  witchLegacyRecovery.reset();
   settingsUid = user ? undefined : null;
   stopSpeech();
   Object.assign(S, user ? voiceSettings() : voiceSettings(readLocalSettings() ?? guestVoice));
@@ -500,6 +531,8 @@ onAuthStateChanged(auth, async user => {
     try { await ensureProfile(user); await applyGoogleNick(user); } catch (e) { C.say(errMsg(e)); }
     if (auth.currentUser?.uid !== user.uid) return;
     watch(user.uid); ensurePromos();
+    startPaidRecoverySession(user.uid);
+    if(C.witchClubPreviewEnabled)witchLegacyRecovery.wake(user.uid);
     unwatchPromoConnection = onValue(ref(db, '.info/connected'), s => {
       if (s.val()) recoverPromo(user.uid);
     });
@@ -517,7 +550,11 @@ onValue(ref(db, '.info/serverTimeOffset'), snap => {
 });
 onValue(ref(db, '.info/connected'), snap => {
   dailyConnected = snap.val() === true;
-  if (dailyConnected) stakeConnectionEpoch++;
+  if (dailyConnected) {
+    stakeConnectionEpoch++;
+    const uid = auth.currentUser?.uid;
+    if (uid) { retryPaidRecovery(uid); if(C.witchClubPreviewEnabled)witchLegacyRecovery.wake(uid); }
+  }
 });
 const dailyDate = (off = 0) => {
   const now = new Date(Date.now() + (dailyServerOffset ?? 0));
@@ -848,12 +885,25 @@ C.spendGems = async n => {
   return result.committed && result.snapshot.exists();
 };
 
+// All receipt-based balance changes use the same account-guarded profile transaction.
+function gemProfileTransaction(uid, change) {
+  return runTransaction(ref(db, `users/${uid}`), profile => {
+    if (auth.currentUser?.uid !== uid) return;
+    return change(profile);
+  }, { applyLocally: false });
+}
+
 // Reuse the same operation ID and signed delta when retrying a balance change.
 C.applyGemOperation = async (operationId, delta, stake) => {
   const uid = stake?.uid ?? auth.currentUser?.uid;
   if (!uid || auth.currentUser?.uid !== uid) throw new Error('no-auth');
   if (stake && !gameSupports(stake.game, 'onlineStakes')) throw new Error('unsupported-stake-game');
-  if (!Number.isSafeInteger(delta) || delta === 0) throw new Error('invalid-gem-amount');
+  // Zero is only a stake participation receipt, not a general balance operation.
+  const configuredStake = stake && GAME_REGISTRY[stake.game]?.stakes;
+  if (configuredStake && (stake.financialRound?.id !== stake.round ||
+      !isValidRoundStake(stake.game, stake.financialRound, -delta))) throw new Error('invalid-stake-amount');
+  const freeStake = delta === 0 && !!configuredStake;
+  if (!Number.isSafeInteger(delta) || (delta === 0 && !freeStake)) throw new Error('invalid-gem-amount');
   if (typeof operationId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(operationId)) {
     throw new Error('invalid-gem-operation-id');
   }
@@ -862,7 +912,7 @@ C.applyGemOperation = async (operationId, delta, stake) => {
     ? entry?.delta === delta && entry.room === stake.room && entry.game === stake.game && entry.round === stake.round
     : entry === delta;
   let alreadyApplied = false;
-  const result = await runTransaction(ref(db, `users/${uid}`), profile => {
+  const result = await gemProfileTransaction(uid, profile => {
     alreadyApplied = false;
     if (auth.currentUser?.uid !== uid) return;
     // A cold cache can supply null even when the profile exists on the server.
@@ -882,24 +932,25 @@ C.applyGemOperation = async (operationId, delta, stake) => {
       const gems = nextGemBalance(profile.gems, -delta);
       if (gems === undefined) return;
       alreadyApplied = false;
-      return { ...profile, gems, gemOperations: { ...operations, [key]: { ...entry, state: 'refunded' } } };
+      return { ...profile, ...(freeStake ? {} : { gems }), gemOperations: { ...operations, [key]: { ...entry, state: 'refunded' } } };
     }
     if (stake) {
-      if (delta >= 0) return;
+      if(stake.game==='witch'&&Object.hasOwn(profile.witchSparkRounds||{},stake.room+'_'+stake.round))throw Error('legacy-stake-conflict');
+      if (delta > 0 || (delta === 0 && !freeStake)) return;
       const entry = { delta, room: stake.room, game: stake.game, round: stake.round, state: 'cancelled' };
       if (!stake.cancel) {
         const balance = nextGemBalance(profile.gems, 0);
         if (balance === undefined) return;
         const gems = nextGemBalance(balance, delta);
         entry.state = gems === undefined ? 'insufficient' : 'paid';
-        if (gems !== undefined) profile.gems = gems;
+        if (gems !== undefined && !freeStake) profile.gems = gems;
       }
       return { ...profile, gemOperations: { ...operations, [key]: entry } };
     }
     const gems = nextGemBalance(profile.gems, delta);
     if (gems === undefined) return;
     return { ...profile, gems, gemOperations: { ...operations, [key]: delta } };
-  }, { applyLocally: false });
+  });
   const profile = result.snapshot.val();
   if (!profile) throw new Error('profile-required');
   const duplicate = result.committed && alreadyApplied;
@@ -910,21 +961,151 @@ C.applyGemOperation = async (operationId, delta, stake) => {
   return outcome;
 };
 
-// Online stake state is public. Player transactions never read the room's hands.
+// Explicitly opt-in API. The historical Witch client does not call this API yet.
+C.paidActions = createPaidActions({
+  currentUid: () => auth.currentUser?.uid,
+  connected: () => dailyConnected,
+  profileTx: gemProfileTransaction,
+  roomTx: (cmd, change) => runTransaction(stakeRoomRef(cmd), change, { applyLocally: false }),
+  readProfile: async uid => (await get(ref(db, `users/${uid}`))).val(),
+  nextGemBalance, getCost: getPaidActionCost,
+  allowNewReceipt: (profile,cmd) => !legacyPaidConflict(profile,cmd),
+  // A paid auto-discard can be the final move. Reuse the same bank
+  // finalizer inside the paid-action room transaction.
+  finishOnline: (cmd, actor, room) => finishStakeRoom({ game: cmd.game, clientId: actor.clientId }, room, room.state, {}),
+  knownGame: game => !!(Object.hasOwn(GAME_REGISTRY, game) && GAME_REGISTRY[game].paidActions),
+  // Retired actions retain their original receipt binding and historic cost.
+  knownReceiptGame: game => Object.hasOwn(GAME_REGISTRY, game) &&
+    (gameSupports(game, "onlineStakes") || gameSupports(game, "soloRewards"))
+});
+
+// Recover immutable decisions for pending online receipts even when the player
+// is no longer viewing the room. One small listener per decision, and one phase
+// listener per room, removed on settlement or account change.
+const paidRecoveryWatches = new Map();
+const paidRecoveryRooms = new Map();
+let paidRecoverySession = null;
+function clearPaidRecovery() {
+  C.paidActions.resetSession();
+  if(paidRecoverySession?.timer!=null)clearTimeout(paidRecoverySession.timer);
+  paidRecoverySession=null;
+  for (const w of paidRecoveryWatches.values()) { w.stop?.(); clearTimeout(w.timer); }
+  for (const w of paidRecoveryRooms.values()) w.stop?.();
+  paidRecoveryWatches.clear(); paidRecoveryRooms.clear();
+}
+function queuePaidRecovery(watch, delay = 250) {
+  if (!dailyConnected || auth.currentUser?.uid !== watch.cmd.uid) return;
+  if (watch.running) { watch.dirty = true; return; }
+  if (watch.timer) return;
+  watch.timer = setTimeout(async () => {
+    watch.timer = null;
+    const key = watch.cmd.uid + '/' + watch.cmd.id;
+    if (!dailyConnected || paidRecoveryWatches.get(key) !== watch || auth.currentUser?.uid !== watch.cmd.uid) return;
+    watch.running = true;
+    let failed=false;
+    try { await C.paidActions.recover(watch.cmd,{recoverSession:watch.recoverSession===true}); watch.failures=0; }
+    catch (e) { failed=true;watch.failures=(watch.failures||0)+1;console.warn('Paid action pending', watch.cmd.id, e?.message); }
+    finally {
+      watch.running = false;
+      if (paidRecoveryWatches.get(key) === watch && (watch.dirty || failed)) {
+        watch.dirty = false;
+        queuePaidRecovery(watch, failed?Math.min(30000,1000*2**Math.min(watch.failures,5)):250);
+      }
+    }
+  }, delay);
+}
+function addPaidRecoveryWatch(cmd, recoverSession=false) {
+  const key=cmd.uid+'/'+cmd.id;
+  let w=paidRecoveryWatches.get(key);
+  if(!w){
+    w={cmd};paidRecoveryWatches.set(key,w);
+    if(cmd.mode==='online')w.stop=onValue(stakeRoomRef(cmd,`paidActionDecisions/${cmd.uid}/${cmd.id}`),
+      ()=>queuePaidRecovery(w),()=>{});
+  }
+  if(recoverSession)w.recoverSession=true;
+  queuePaidRecovery(w);
+}
+// Take a fresh, account-scoped snapshot once at login/re-authentication.
+// Do not cancel a different device's new in-flight solo action just because
+// a later profile notification arrives while this page is open.
+function startPaidRecoverySession(uid){
+  if(!uid||auth.currentUser?.uid!==uid)return;
+  if(paidRecoverySession?.uid!==uid)paidRecoverySession={uid,done:false,running:false,timer:null};
+  const session=paidRecoverySession;
+  if(session.done||session.running||session.timer!=null||!dailyConnected)return;
+  session.running=true;
+  return (async()=>{
+    try{
+      const tx=await gemProfileTransaction(uid,p=>paidRecoverySession===session&&dailyConnected?p:undefined);
+      if(paidRecoverySession!==session||auth.currentUser?.uid!==uid)return;
+      const p=tx.snapshot.val();
+      if(!dailyConnected||!tx.committed||!p)throw Error('paid recovery profile unavailable');
+      for(const cmd of C.paidActions.pending(p.gemOperations,uid))
+        if(cmd.mode==='solo')addPaidRecoveryWatch(cmd,true);
+      session.done=true;
+    }catch(e){
+      if(paidRecoverySession===session&&auth.currentUser?.uid===uid){
+        console.warn('Paid recovery login pending',e?.message);
+        session.timer=setTimeout(()=>{session.timer=null;startPaidRecoverySession(uid);},2000);
+      }
+    }finally{session.running=false;}
+  })();
+}
+function syncPaidRecovery(uid, operations) {
+  if (auth.currentUser?.uid !== uid) return;
+  const commands = C.paidActions.pending(operations, uid);
+  const desired = new Map(commands.map(c => [uid + '/' + c.id, c]));
+  const rooms = new Map(commands.filter(c => c.mode === 'online').map(c => [c.game + '/' + c.room, c]));
+  for (const [key, w] of paidRecoveryWatches) if (!desired.has(key)) {
+    w.stop?.(); clearTimeout(w.timer); paidRecoveryWatches.delete(key);
+  }
+  for (const [key, w] of paidRecoveryRooms) if (!rooms.has(key)) { w.stop?.(); paidRecoveryRooms.delete(key); }
+  for (const [key, cmd] of desired) {
+    const existing=paidRecoveryWatches.get(key);
+    if(!existing) addPaidRecoveryWatch(cmd);
+    else if(cmd.mode==='solo') queuePaidRecovery(existing);
+  }
+  for (const [key, cmd] of rooms) if (!paidRecoveryRooms.has(key)) {
+    const w = { cmd }; paidRecoveryRooms.set(key, w);
+    const retry = () => {
+      if (paidRecoveryRooms.get(key) !== w) return;
+      for (const item of paidRecoveryWatches.values()) if (item.cmd.game === cmd.game && item.cmd.room === cmd.room) queuePaidRecovery(item);
+    };
+    w.stop = onValue(stakeRoomRef(cmd, 'stakeRound'), retry, () => {});
+  }
+}
+function retryPaidRecovery(uid) {
+  if (!C.paidActions || auth.currentUser?.uid !== uid || !dailyConnected) return;
+  startPaidRecoverySession(uid);
+  for (const w of paidRecoveryWatches.values()) if (w.cmd.uid === uid) queuePaidRecovery(w);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && auth.currentUser?.uid) retryPaidRecovery(auth.currentUser.uid);
+});
+window.addEventListener('online', () => {
+  if (auth.currentUser?.uid) retryPaidRecovery(auth.currentUser.uid);
+});
+
+// Online stake state is public. Stake-specific transactions use stakeRound;
+// paid-action decisions deliberately share the whole-room gameplay transaction.
 function stakeRoomRef({ game, room }, child = '') {
   if (!gameSupports(game, 'onlineStakes')) throw new Error('unsupported-stake-game');
   return ref(db, `rooms/${game}/${room}${child ? '/' + child : ''}`);
 }
-const validStake = amount => Number.isSafeInteger(amount) && amount >= 1 && amount <= 1000;
+const validStake = (game, round, amount) => isValidRoundStake(game, round, amount);
+// Recovery discovers zero receipts only for games with explicit stake configuration. The stored round and
+// configured amount are checked again by settleStake/settlePayout.
+const validReceiptStake = entry => Number.isSafeInteger(entry?.delta) &&
+  entry.delta >= -1000 && (entry.delta < 0 || (entry.delta === 0 && Object.hasOwn(GAME_REGISTRY, entry.game) && !!GAME_REGISTRY[entry.game].stakes));
 const stakePlayers = round => Object.values(round.seats || {}).filter(seat => seat?.uid);
 const stakeRefundDue = round => round.phase === 'aborted' || (round.phase === 'over' && round.refund === true);
 const stakePayoutDue = round => round.phase === 'over' && round.refund === false && !!round.payouts;
 const stakeOperationId = ({ game, room }, id) => `stake-${game}-${room}-${id}`;
-function stakePhase(round) {
+function stakePhase(game, round) {
   const players = stakePlayers(round);
   if (!round.id || !players.length) return;
   const bets = players.map(({ uid }) => round.bets?.[uid]);
-  if (round.phase === 'betting' && bets.every(bet => bet?.confirmed && validStake(bet.amount))) return 'paying';
+  if (round.phase === 'betting' && bets.every(bet => bet?.confirmed && validStake(game, round, bet.amount))) return 'paying';
   if (round.phase === 'paying' && bets.some(bet => bet?.failed)) return 'aborted';
   if (round.phase === 'paying' && bets.every(bet => bet?.paid)) return 'play';
 }
@@ -933,6 +1114,20 @@ function stakeTransaction(context, change, child = 'stakeRound') {
   return runTransaction(stakeRoomRef(context, child), value => {
     if (auth.currentUser?.uid === context.uid) return value === null ? null : change(value);
   }, { applyLocally: false });
+}
+// Configured games opt into the lobby workflow; older games keep their existing API.
+const configuredRoom = context => !!GAME_REGISTRY[context.game]?.stakes;
+const ownsStakeHost = (context, round) => dailyConnected && !context.closed && !context.hostSuspended &&
+  round?.host === context.uid && round.startedBy === context.clientId &&
+  round.hostSession?.clientId === context.clientId &&
+  !!context.hostConnection?.connection && context.hostConnection.id === round.id &&
+  context.hostConnection.epoch === stakeConnectionEpoch &&
+  round.hostSession.connection === context.hostConnection.connection &&
+  !round.hostDisconnects?.[context.hostConnection.connection];
+function configuredRoundClosed(round) {
+  if (round.phase === 'over') return C.stakes.canRematch(round);
+  return round.phase === 'aborted' && Object.values(round.bets || {}).every(b =>
+    !b.confirmed || b.refunded || b.cancelled || b.failed);
 }
 const HOST_TIMEOUT = 5 * 60 * 1000;
 function hostDisconnectTime(round) {
@@ -965,16 +1160,17 @@ async function registerStakeHost(context, round) {
   const disconnect = onDisconnect(path);
   // Arm a server-timestamped disconnect before allowing this session to accept payments.
   await disconnect.set(serverTimestamp());
-  if (!dailyConnected || epoch !== stakeConnectionEpoch || context.closed || auth.currentUser?.uid !== context.uid) {
+  if (!dailyConnected || epoch !== stakeConnectionEpoch || context.closed || context.hostSuspended || auth.currentUser?.uid !== context.uid) {
     if (dailyConnected && epoch === stakeConnectionEpoch) await disconnect.cancel();
     return;
   }
   const result = await stakeTransaction(context, current => {
-    if (!dailyConnected || epoch !== stakeConnectionEpoch || context.closed || current.id !== id ||
+    if (!dailyConnected || epoch !== stakeConnectionEpoch || context.closed || context.hostSuspended || current.id !== id ||
         current.host !== context.uid || !['betting', 'paying', 'play'].includes(current.phase) ||
         (current.phase === 'play' && current.startedBy !== context.clientId) ||
         current.hostDisconnects?.[connection]) return;
     const active = current.hostSession;
+    if (configuredRoom(context) && hostTimeoutRemaining(current) === 0) return;
     if (active && active.clientId !== context.clientId && !current.hostDisconnects?.[active.connection]) return;
     return { ...current, hostSession: { clientId: context.clientId, connection } };
   }).catch(async error => {
@@ -985,19 +1181,22 @@ async function registerStakeHost(context, round) {
     const old = context.hostConnection;
     context.hostConnection = { id, epoch, connection, disconnect };
     if (old && old.epoch === epoch) old.disconnect.cancel().catch(() => {});
-    if (context.closed) stopStakeHost(context);
+    if (context.closed || context.hostSuspended) stopStakeHost(context, context.closed);
   } else if (dailyConnected && epoch === stakeConnectionEpoch) await disconnect.cancel();
 }
-function stopStakeHost(context) {
+function stopStakeHost(context, permanent = true) {
   if (!context) return;
-  context.closed = true;
+  if (permanent) context.closed = true;
+  else context.hostSuspended = true;
   const session = context.hostConnection;
   if (session && dailyConnected && auth.currentUser?.uid === context.uid) {
     stakeTransaction(context, round => {
       if (round.id !== session.id || round.hostSession?.connection !== session.connection) return;
       if (!['betting', 'paying', 'play'].includes(round.phase) || round.hostDisconnects?.[session.connection]) return round;
       return { ...round, hostDisconnects: { ...round.hostDisconnects, [session.connection]: serverTimestamp() } };
-    }).then(() => session.disconnect.cancel()).catch(() => {});
+    }).then(result => {
+      if (result.committed) return session.disconnect?.cancel();
+    }).catch(() => {});
   }
 }
 
@@ -1028,13 +1227,13 @@ async function settleStake(context, round, recoverPaid = false) {
     round = current;
   }
   const bet = round.bets?.[uid];
-  if (!bet?.confirmed || !validStake(bet.amount) || bet.amount !== expectedAmount) return;
+  if (!bet?.confirmed || !validStake(game, round, bet.amount) || bet.amount !== expectedAmount) return;
   if (recoverPaid && (round.phase !== 'paying' || bet.paid || bet.failed || !stakePlayers(round).some(seat => seat.uid === uid))) return;
   const cancel = stakeRefundDue(round);
   const amount = bet.amount;
   const operationId = stakeOperationId(context, id);
   const result = await C.applyGemOperation(operationId, -amount, {
-    uid, game, room, round: id, cancel, recoverPaid
+    uid, game, room, round: id, cancel, recoverPaid, financialRound: round
   });
   if (!result.committed || !result.state) throw new Error('stake-not-confirmed');
   if (result.state === 'refunded' && !result.alreadyApplied && auth.currentUser?.uid === uid) announceStakeRefund(uid, amount, false, round.abortReason);
@@ -1083,7 +1282,7 @@ function announceStakeRefund(uid, amount, payout = false, reason) {
 async function settlePayout(context, round) {
   const { uid, game } = context, id = round.id;
   const bet = round.bets?.[uid], amount = round.payouts?.[uid];
-  if (!stakePayoutDue(round) || !bet?.paid || !validStake(bet.amount) || !Number.isSafeInteger(amount) || amount < 0) return;
+  if (!stakePayoutDue(round) || !bet?.paid || !validStake(game, round, bet.amount) || !Number.isSafeInteger(amount) || amount < 0) return;
   const key = 'op_' + stakeOperationId(context, id);
   const net = amount - bet.amount;
   const outcome = await finishedStakeResult(context, round);
@@ -1136,7 +1335,7 @@ function closeStakeRefund(uid, key) {
 }
 function syncStakeRefunds(uid, operations = {}) {
   const pending = Object.entries(operations || {}).filter(([key, entry]) =>
-    ['paid', 'refunded', 'settled'].includes(entry?.state) && !entry.refundSettled && validStake(-entry.delta) &&
+    ['paid', 'refunded', 'settled'].includes(entry?.state) && !entry.refundSettled && validReceiptStake(entry) &&
     gameSupports(entry.game, 'onlineStakes') && /^\d{6}$/.test(entry.room) &&
     /^[a-z0-9-]{36}$/i.test(entry.round) && key === 'op_' + stakeOperationId(entry, entry.round)
   );
@@ -1199,7 +1398,39 @@ function syncStakeRefunds(uid, operations = {}) {
     }, () => {});
   }
 }
+function consumeConfiguredAction(room, uid, id, ver, rejected = false) {
+  const entry = room.actions[uid][id];
+  const remaining = { ...room.actions[uid] };
+  delete remaining[id];
+  return { ...room, actions: { ...room.actions, [uid]: remaining },
+    actionAcks: { ...room.actionAcks, [uid]: { ...room.actionAcks?.[uid],
+      [id]: { ...entry, consumedAt: ver, rejected } } } };
+}
+function finishStakeRoom(context, room, state, extra) {
+      const round = room.stakeRound;
+      if (round?.id !== state.gid || round.startedBy !== context.clientId) return;
+      if (round.phase === 'over' && (round.refund || round.payouts)) return room;
+      if (round.phase !== 'play' || !state.over || !state.result) return;
+      const players = stakePlayers(round);
+      if (!players.length || players.some(({ uid }) => !round.bets?.[uid]?.paid || !validStake(context.game, round, round.bets[uid].amount))) return;
+      const results = collectStakeResults(context.game, round, state, room.meta);
+      if (!results || players.some(({ uid }) => !results[uid])) return;
+      const pot = players.reduce((sum, { uid }) => sum + round.bets[uid].amount, 0);
+      const shares = distributeStakePot(context.game, round, state, room.meta, pot);
+      const refund = shares === null;
+      const payouts = Object.fromEntries(players.map(({ uid }) => [uid, shares?.[uid] ?? 0]));
+      if (!refund && (Object.keys(shares).some(uid => !Object.hasOwn(payouts, uid)) ||
+          Object.values(payouts).some(amount => !Number.isSafeInteger(amount) || amount < 0) ||
+          Object.values(payouts).reduce((sum, amount) => sum + amount, 0) !== pot)) return;
+      // Paid-action decisions must survive finalization, including stale game-specific extras.
+      const finishExtra = GAME_REGISTRY[context.game].paidActions
+        ? Object.fromEntries(Object.entries(extra || {}).filter(([key]) => key !== 'paidActionDecisions')) : extra;
+      // Refund-only results must never appear in the payout queue, including for older clients.
+      return { ...room, ...finishExtra, state, shares: null, payoutDone: true, stakeRound: { ...round, phase: 'over', results, refund, ...(refund ? {} : { payouts }) } };
+}
+
 C.stakes = {
+  ownsHost(context, round) { return !!ownsStakeHost(context, round); },
   cancelledMessage: round => T(round?.abortReason === 'hostTimeout' ? 'stakeHostTimeout' : 'stakeCancelled'),
   stopHost: stopStakeHost,
   leavePrompt: () => T('stakeLeave'),
@@ -1212,10 +1443,67 @@ C.stakes = {
     return runTransaction(stakeRoomRef(context), room => {
       if (room !== null || auth.currentUser?.uid !== uid) return;
       return { host: uid, phase: 'stake', meta, created,
+        ...(configuredRoom(context) ? { protocol: 'club-stakes-v1' } : {}),
         stakeRound: { host: uid, phase: 'lobby', seats: { 0: { uid, nick } } } };
     }, { applyLocally: false });
   },
+  // Host draft is a nonfinancial choice. No profile access or debit here.
+  draftBet(context, amount) {
+    if (!configuredRoom(context)) throw Error('unsupported-room-workflow');
+    return stakeTransaction(context, room => {
+      const round = room?.stakeRound;
+      if (round?.host !== context.uid || round.phase !== 'lobby' ||
+          !isValidStake(context.game, room.meta?.lv, amount)) return;
+      return { ...room, stakeRound: { ...round, lobbyBet: { amount, confirmed: true,
+        nickname: round.seats?.[0]?.nick || '' } } };
+    }, '');
+  },
+  fillOne(context, botName) {
+    if (!configuredRoom(context)) throw Error('unsupported-room-workflow');
+    return stakeTransaction(context, room => {
+      const round = room?.stakeRound;
+      if (round?.host !== context.uid || round.phase !== 'lobby') return;
+      const seats = { ...round.seats };
+      for (let i = 0; i < room.meta.k; i++) if (!seats[i]) {
+        seats[i] = { bot: true, nick: botName(i) };
+        return { ...room, stakeRound: { ...round, seats } };
+      }
+    }, '');
+  },
+  cancelRound(context, id) {
+    if (!configuredRoom(context)) throw Error('unsupported-room-workflow');
+    return stakeTransaction(context, room => {
+      const round = room?.stakeRound;
+      if (round?.id !== id || !['betting', 'paying', 'play', 'aborted'].includes(round.phase)) return;
+      if (!stakePlayers(round).some(s => s.uid === context.uid)) return;
+      if (round.phase === 'aborted') return room;
+      if (round.phase !== 'betting' && (round.host !== context.uid ||
+          (round.phase === 'play' && !ownsStakeHost(context, round)))) return;
+      // A finished result must be finalized, not replaced by a cancellation.
+      if (room.state?.over) return;
+      return { ...room, stakeRound: { ...round, phase: 'aborted', abortReason: 'cancelled' } };
+    }, '');
+  },
+  resetLobby(context, id) {
+    if (!configuredRoom(context)) throw Error('unsupported-room-workflow');
+    return stakeTransaction(context, room => {
+      const round = room?.stakeRound;
+      if (round?.host !== context.uid || round.id !== id || !configuredRoundClosed(round)) return;
+      // Preserve prior paid-action evidence and room identity. Old operations
+      // must never be reopened or erased by rematch.
+      return { ...room, state: null, hands: null, voicePrivate: null, actions: null,
+        actionAcks: null, shares: null, claimed: null, payoutDone: null,
+        stakeRound: { host: round.host, seats: round.seats, phase: 'lobby', id } };
+    }, '');
+  },
   join(context, nick, size) {
+    if (configuredRoom(context)) return stakeTransaction(context, room => {
+      const round = room?.stakeRound;
+      if (round?.phase !== 'lobby' || size !== room.meta?.k) return;
+      if (stakePlayers(round).some(s => s.uid === context.uid)) return room;
+      for (let i = 0; i < size; i++) if (!round.seats?.[i])
+        return { ...room, stakeRound: { ...round, seats: { ...round.seats, [i]: { uid: context.uid, nick } } } };
+    }, '');
     return stakeTransaction(context, round => {
       if (!round || round.phase !== 'lobby') return;
       if (stakePlayers(round).some(seat => seat.uid === context.uid)) return round;
@@ -1225,6 +1513,13 @@ C.stakes = {
     });
   },
   fill(context, size, botName) {
+    if (configuredRoom(context)) return stakeTransaction(context, room => {
+      const round = room?.stakeRound;
+      if (round?.host !== context.uid || round.phase !== 'lobby' || room.meta?.k !== size) return;
+      const seats = { ...round.seats };
+      for (let i = 0; i < size; i++) if (!seats[i]) seats[i] = { bot: true, nick: botName(i) };
+      return { ...room, stakeRound: { ...round, seats } };
+    }, '');
     const names = Array.from({ length: size }, (_, i) => botName(i));
     return stakeTransaction(context, round => {
       if (round?.host !== context.uid || round.phase !== 'lobby') return;
@@ -1241,9 +1536,15 @@ C.stakes = {
       if (round?.host !== context.uid || round.id !== expected.id || round.phase !== expected.phase) return;
       if (!['lobby', 'over'].includes(round.phase) || Object.keys(round.seats || {}).length !== room.meta?.k) return;
       if (round.phase === 'over' && !C.stakes.canRematch(round, room.shares, room.claimed)) return;
+      const config = GAME_REGISTRY[context.game].stakes && getStakeConfig(context.game, room.meta?.lv);
+      if (GAME_REGISTRY[context.game].stakes && !config) return;
+      if (config && (round.phase !== 'lobby' || !round.lobbyBet?.confirmed ||
+          !isValidStake(context.game, room.meta.lv, round.lobbyBet.amount))) return;
+      const snapshot = config ? { ...config, game: context.game, difficulty: room.meta.lv } : null;
       // Reset the previous game and publish the fresh round as a single room write.
       return { ...room, shares: null, payoutDone: null, state: null, hands: null, actions: null,
-        stakeRound: { host: round.host, seats: round.seats, phase: 'betting', id } };
+        stakeRound: { host: round.host, seats: round.seats, phase: 'betting', id, ...(snapshot ? { stakeConfig: snapshot, bets: { [round.host]: round.lobbyBet } } : {}) },
+        ...(snapshot ? { voicePrivate: null, actionAcks: null, claimed: null } : {}) };
     }, '');
   },
   canRematch(round, shares, claims) {
@@ -1253,18 +1554,37 @@ C.stakes = {
     return false;
   },
   bet(context, id, amount, confirmed) {
-    if (!validStake(amount)) return Promise.resolve();
+    if (!Number.isSafeInteger(amount) || amount < 0 || amount > 1000 ||
+        (!GAME_REGISTRY[context.game]?.stakes && amount === 0)) return Promise.resolve();
     return stakeTransaction(context, round => {
-      if (round?.id !== id || round.phase !== 'betting') return;
+      if (round?.id !== id || round.phase !== 'betting' || !validStake(context.game, round, amount)) return;
       const index = Object.keys(round.seats || {}).find(i => round.seats[i].uid === context.uid);
       if (index === undefined) return;
+      if (configuredRoom(context) && round.bets?.[context.uid]?.confirmed)
+        return round.bets[context.uid].amount === amount && confirmed === true ? round : undefined;
       const bet = { nickname: round.seats[index].nick, amount, confirmed };
       return { ...round, bets: { ...round.bets, [context.uid]: bet } };
     });
   },
   drive(context, round, host, retry) {
     if (!round?.id || context.closed || auth.currentUser?.uid !== context.uid) return;
-    if (host && dailyConnected && !context.closed && (['paying', 'play'].includes(round.phase) || stakePhase(round) === 'paying')) {
+    if (configuredRoom(context)) {
+      // A host without a recoverable game checkpoint remains a financial
+      // participant, but must not renew its gameplay session.
+      if (!host && round.host === context.uid && round.phase === 'play') {
+        if (!context.hostSuspended || (context.hostConnection &&
+            round.hostSession?.connection === context.hostConnection.connection &&
+            !round.hostDisconnects?.[context.hostConnection.connection])) stopStakeHost(context, false);
+      } else if (host) context.hostSuspended = false;
+    }
+    if (configuredRoom(context) && dailyConnected && hostTimeoutRemaining(round) === 0) {
+      if (!context.expiring) {
+        context.expiring = true;
+        cancelDisconnectedHost(context, round).catch(retry).finally(() => { context.expiring = false; retry(); });
+      }
+      return;
+    }
+    if (host && dailyConnected && !context.closed && (['paying', 'play'].includes(round.phase) || stakePhase(context.game, round) === 'paying')) {
       const session = context.hostConnection;
       const active = round.hostSession;
       const ownsSession = session?.id === round.id && session.epoch === stakeConnectionEpoch &&
@@ -1275,46 +1595,86 @@ C.stakes = {
         registerStakeHost(context, round).catch(retry).finally(() => { context.registering = false; retry(); });
       }
     }
-    if (host && stakePhase(round) && !context.advancing && context.hostConnection?.id === round.id &&
+    if (host && stakePhase(context.game, round) && !context.advancing && context.hostConnection?.id === round.id &&
         context.hostConnection.epoch === stakeConnectionEpoch && dailyConnected &&
         round.hostSession?.connection === context.hostConnection.connection && !round.hostDisconnects?.[context.hostConnection.connection]) {
       context.advancing = true;
       stakeTransaction(context, current => {
         if (current?.id !== round.id || current.host !== context.uid || current.phase !== round.phase ||
-            context.closed || !dailyConnected || context.hostConnection?.epoch !== stakeConnectionEpoch ||
+            context.closed || context.hostSuspended || !dailyConnected || context.hostConnection?.epoch !== stakeConnectionEpoch ||
             current.hostSession?.connection !== context.hostConnection.connection || current.hostDisconnects?.[context.hostConnection.connection]) return;
-        const phase = stakePhase(current);
+        const phase = stakePhase(context.game, current);
         if (phase) return { ...current, phase, ...(phase === 'play' ? { startedBy: context.clientId } : {}) };
       }).catch(retry).finally(() => { context.advancing = false; retry(); });
     }
     const bet = round.bets?.[context.uid];
-    if (!bet?.confirmed || !validStake(bet.amount) || context.paying) return;
+    if (!bet?.confirmed || !validStake(context.game, round, bet.amount) || context.paying) return;
     const due = round.phase === 'paying' ? !bet.paid && !bet.failed
       : stakePayoutDue(round) ? !bet.settled : stakeRefundDue(round) && !bet.failed && !bet.refunded && !bet.cancelled;
     if (!due) return;
     context.paying = true;
     settleStake(context, round).catch(retry).finally(() => { context.paying = false; retry(); });
   },
-  finish(context, state, extra) {
+  // For configured rooms normal game updates compare the server revision and
+  // host connection. Terminal state and bank allocation are one transaction.
+  publish(context, id, expectedRevision, patch, action = null) {
+    if (!configuredRoom(context)) throw Error('unsupported-room-workflow');
+    const state = patch?.state;
+    if (!state || state.gid !== id || !Number.isSafeInteger(state.ver) ||
+        state.ver !== (expectedRevision ?? 0) + 1 ||
+        (expectedRevision !== null && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)) ||
+        Object.keys(patch).some(k => !['state', 'hands', 'voicePrivate'].includes(k))) throw Error('invalid-game-revision');
     return stakeTransaction(context, room => {
-      const round = room.stakeRound;
-      if (round?.id !== state.gid || round.startedBy !== context.clientId) return;
-      if (round.phase === 'over' && (round.refund || round.payouts)) return room;
-      if (round.phase !== 'play' || !state.over || !state.result) return;
-      const players = stakePlayers(round);
-      if (!players.length || players.some(({ uid }) => !round.bets?.[uid]?.paid || !validStake(round.bets[uid].amount))) return;
-      const results = collectStakeResults(context.game, round, state, room.meta);
-      if (!results || players.some(({ uid }) => !results[uid])) return;
-      const pot = players.reduce((sum, { uid }) => sum + round.bets[uid].amount, 0);
-      const shares = distributeStakePot(context.game, round, state, room.meta, pot);
-      const refund = shares === null;
-      const payouts = Object.fromEntries(players.map(({ uid }) => [uid, shares?.[uid] ?? 0]));
-      if (!refund && (Object.keys(shares).some(uid => !Object.hasOwn(payouts, uid)) ||
-          Object.values(payouts).some(amount => !Number.isSafeInteger(amount) || amount < 0) ||
-          Object.values(payouts).reduce((sum, amount) => sum + amount, 0) !== pot)) return;
-      // Refund-only results must never appear in the payout queue, including for older clients.
-      return { ...room, ...extra, state, shares: null, payoutDone: true, stakeRound: { ...round, phase: 'over', results, refund, ...(refund ? {} : { payouts }) } };
+      const round = room?.stakeRound;
+      if (round?.id !== id || round.phase !== 'play' || !ownsStakeHost(context, round) ||
+          (room.state?.ver ?? null) !== expectedRevision || room.state?.over ||
+          (room.state && room.state.gid !== id)) return;
+      let next = { ...room, ...patch };
+      if (action) {
+        const queued = room.actions?.[action.uid]?.[action.id];
+        if (!queued || queued.round !== id || queued.revision !== expectedRevision ||
+            room.actionAcks?.[action.uid]?.[action.id]) return;
+        next = consumeConfiguredAction(next, action.uid, action.id, state.ver);
+      }
+      if (state.over) return finishStakeRoom(context, next, state, {});
+      return next;
     }, '');
+  },
+  queueAction(context, id, revision, actionId, action) {
+    if (!configuredRoom(context) || typeof actionId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(actionId) ||
+        !Number.isSafeInteger(revision) || !['draw','pair'].includes(action?.a) ||
+        !Number.isSafeInteger(action.i) || action.i < 0 ||
+        (action.a === 'pair' && (!Number.isSafeInteger(action.j) || action.j < 0 || action.j === action.i)))
+      throw Error('invalid-room-action');
+    return stakeTransaction(context, room => {
+      const round = room?.stakeRound, uid = context.uid;
+      if (round?.id !== id || round.phase !== 'play' || room.state?.over ||
+          !stakePlayers(round).some(s => s.uid === uid)) return;
+      const entry = { round: id, revision, a: action.a, i: action.i, ...(action.a === 'pair' ? { j: action.j } : {}) };
+      const old = room.actions?.[uid]?.[actionId];
+      const ack = room.actionAcks?.[uid]?.[actionId];
+      if (old || ack) {
+        const saved = old || ack;
+        return Object.keys(entry).every(k => saved[k] === entry[k]) ? room : undefined;
+      }
+      if (room.state?.ver !== revision || room.state.gid !== id || Object.keys(room.actions?.[uid] || {}).length) return;
+      return { ...room, actions: { ...room.actions, [uid]: { ...room.actions?.[uid], [actionId]: entry } } };
+    }, '');
+  },
+  discardAction(context, id, expectedRevision, action) {
+    if (!configuredRoom(context)) throw Error('unsupported-room-workflow');
+    return stakeTransaction(context, room => {
+      const round = room?.stakeRound;
+      if (round?.id !== id || round.phase !== 'play' || !ownsStakeHost(context, round) ||
+          room.state?.ver !== expectedRevision || !room.actions?.[action.uid]?.[action.id]) return;
+      // Receipt means consumed/rejected, never a game effect or a financial charge.
+      return consumeConfiguredAction(room, action.uid, action.id, expectedRevision, true);
+    }, '');
+  },
+  finish(context, state, extra) {
+    // Configured adapter must use publish(), including the final state.
+    if (configuredRoom(context)) throw Error('configured-room-use-publish');
+    return stakeTransaction(context, room => finishStakeRoom(context, room, state, extra), '');
   },
   finalize(session, state, extra, active, onError) {
     if (session.finishing) return session.finishing;
@@ -1345,10 +1705,20 @@ C.stakes = {
         return { ...round, seats };
       });
     }
+    if (configuredRoom(context) && expectedId) {
+      const room = (await get(stakeRoomRef(context))).val();
+      if (room?.stakeRound?.phase !== 'lobby') return C.stakes.cancelRound(context, expectedId);
+    }
     const result = await stakeTransaction(context, room => {
       const round = room?.stakeRound;
       if (round?.host !== context.uid || round.id !== expectedId) return;
-      if (round.phase === 'lobby') return null;
+      if (round.phase === 'lobby') {
+        // A room retaining financial evidence is not disposable even in the lobby.
+        if (configuredRoom(context) || (GAME_REGISTRY[context.game].paidActions && room.paidActionDecisions))
+          return { ...room, stakeRound: { ...round, phase: 'aborted' } };
+        return null;
+      }
+      if (configuredRoom(context)) return;
       // A disconnect hook may already be armed while the last bet is being confirmed.
       // Keep the round so a late hook cannot recreate a deleted room.
       if (round.phase === 'betting') return { ...room, stakeRound: { ...round, phase: 'aborted' } };
@@ -1389,7 +1759,8 @@ async function updateGameRecord({ uid, game, id }, change) {
     return profile;
   }, { applyLocally: false });
   if (!tx.committed || !tx.snapshot.exists()) throw new Error('game-result-not-committed');
-  return { applied, record: tx.snapshot.val().gameResults?.[game]?.[key] };
+  const saved = tx.snapshot.val();
+  return { applied, record: saved.gameResults?.[game]?.[key], stats: saved[GAME_REGISTRY[game].statsKey] };
 }
 function applyGameOutcome(profile, previous, statsKey, mode, result, base, bonus) {
   if (previous.mode) return previous;
@@ -1409,7 +1780,50 @@ function applyGameOutcome(profile, previous, statsKey, mode, result, base, bonus
   profile[statsKey] = { ...profile[statsKey], [mode]: stats };
   return { ...previous, mode, result, base, bonus, streak, streakAward };
 }
-C.recordGame = async ({ uid, game, id, mode, result, base = 0, bonus = 0 }) => {
+// For games with registered solo reward rules, the existing recordGame API
+// accepts game-specific result details, not caller-supplied gem amounts.
+// Its normal profile transaction remains the sole source of new credits.
+async function recordConfiguredSolo({ uid, game, id, mode, result, details }, policy) {
+  if (auth.currentUser?.uid !== uid || !uid) throw Error('game-account-changed');
+  if (mode !== 'bots') throw Error('invalid-game-result');
+  if (!dailyConnected) throw Error('game-result-offline');
+  const evidence = policy.normalize(id, details);
+  if (policy.result(evidence) !== result) throw Error('invalid-game-result');
+  // The sampled amounts stay fixed across retries of the transaction callback.
+  // Across separate requests the first committed record always wins.
+  const {base,bonus} = policy.plan(evidence, () => randomInt(1000000)/1000000);
+  if (![base,bonus].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      (result !== 'win' && (base || bonus))) throw Error('invalid-game-result');
+  const {applied,record,stats} = await updateGameRecord({uid,game,id}, (profile,previous,statsKey) => {
+    if (!dailyConnected) return;
+    if (previous.mode) {
+      if (previous.mode !== mode || previous.result !== result || !policy.same(previous.details,evidence))
+        throw Error('game-result-conflict');
+      policy.verifyCompatibility(profile,evidence,previous);
+      return previous;
+    }
+    if (Object.keys(previous).length) throw Error('game-result-conflict');
+    const historical=policy.legacy(profile,evidence);
+    if (historical) return historical; // annotate; never credit/count a historical result
+    const outcome=applyGameOutcome(profile,previous,statsKey,mode,result,base,bonus);
+    if (!outcome) return;
+    const next={...outcome,details:evidence};
+    policy.compatibility(profile,evidence,next);
+    return next;
+  });
+  if (auth.currentUser?.uid !== uid) throw Error('game-account-changed');
+  if (record?.mode !== mode || record.result !== result || !policy.same(record.details,evidence))
+    throw Error('game-result-conflict');
+  return {applied:applied&&!record.legacy,base:record.base,bonus:record.streakAward,streak:record.streak,
+    legacy:record.legacy===true,receipt:policy.receipt(evidence,record),stats:stats?.bots};
+}
+C.recordGame = async ({ uid, game, id, mode, result, base = 0, bonus = 0, details }) => {
+  const policy=Object.hasOwn(GAME_REGISTRY,game) ? GAME_REGISTRY[game].soloPolicy : undefined;
+  if (policy && mode==='bots') {
+    if (base!==0 || bonus!==0) throw Error('invalid-game-result');
+    return recordConfiguredSolo({uid,game,id,mode,result,details},policy);
+  }
+  if (details!==undefined) throw Error('invalid-game-result');
   if (!['bots', 'online'].includes(mode) || !Object.hasOwn(gameResults, result) ||
       !Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(bonus) || bonus < 0 ||
       ((base || bonus) && !gameSupports(game, 'soloRewards')) ||

@@ -1,13 +1,19 @@
 import * as shop from './witch-shop.mjs';
 import * as reward from './witch-reward.mjs?v=019G';
-import {witchBound,witchTransition} from './paid-tools.mjs';
+import {witchBound,witchTransition} from './paid-tools.mjs?v=020A5';
+import {profileSoundSettings,changeSoundSettings,sameSoundSettings} from './sound-settings.mjs';
 import {randomInt} from './random.mjs';
 const same=(r,c)=>['lv','k','deck','place','matchId'].every(k=>r?.[k]===c[k]);
 export function planAction(name,c={}){
- if(name==='witchSoundShop')return {read:true,finish:p=>shop.snapshot(p)};
+ const soundSnapshot=p=>({...shop.snapshot(p),soundSettings:profileSoundSettings(p)});
+ if(name==='witchSoundShop')return {read:true,finish:soundSnapshot};
+ if(name==='witchSoundSettingsSave')return {
+  change:p=>changeSoundSettings(p,c.settings),
+  finish:p=>{if(!changeSoundSettings(p,c.settings)||!sameSoundSettings(p?.witchSounds?.settings,c.settings))throw Error('Sound settings not confirmed');return soundSnapshot(p);}
+ };
  if(name==='witchSoundBuy'){
   if(typeof c.sku!=='string'||c.sku.length>100||!Number.isSafeInteger(c.cost)||c.cost<0)throw Error('Invalid purchase');
-  return {change:p=>shop.transition(p,c.sku,c.cost),finish:(p,committed)=>{const q=shop.shopQuote(p,c.sku);return {...shop.snapshot(p),result:committed?'bought':!q.missing.length?'owned':q.price!==c.cost?'changed':'insufficient'};}};
+  return {change:p=>shop.transition(p,c.sku,c.cost),finish:(p,committed)=>{const q=shop.shopQuote(p,c.sku);return {...soundSnapshot(p),result:committed?'bought':!q.missing.length?'owned':q.price!==c.cost?'changed':'insufficient'};}};
  }
  if(name==='witchBotReward'){
   if(!reward.valid(c))throw Error('Invalid match');

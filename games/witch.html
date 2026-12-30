@@ -179,15 +179,15 @@
     <div id="reveal" hidden><span class="card witch" id="rv-card" aria-hidden="true"></span><b id="rv-t"></b></div>
     <div id="table-board"><div id="g-ps" class="opps" role="group" data-aria="cntAria"></div><div class="felt">
       <h2 id="tgt-h"></h2>
-      <div id="g-tgt" class="tgt" role="toolbar" aria-orientation="horizontal"></div>
+      <div id="g-tgt" class="tgt" role="toolbar" aria-orientation="horizontal" aria-labelledby="tgt-h"></div>
     </div>
     </div><div id="w17-live" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div><div id="phr" class="phr" role="group" data-aria="phrAria"></div>
-    <div id="g-acts" class="row" role="toolbar" aria-orientation="horizontal">
+    <div id="g-acts" class="row" role="toolbar" aria-orientation="horizontal" data-aria="toolsAria">
       <button type="button" id="b-pair" data-k="pairB"></button>
       <button type="button" id="b-autod" class="sec" aria-pressed="false"></button>
       <button type="button" id="b-shuf" class="sec"></button>
     </div>
-    <div id="g-hand" class="hand" role="toolbar" aria-orientation="horizontal"></div>
+    <div id="g-hand" class="hand" role="toolbar" aria-orientation="horizontal" aria-label="Ваші карти"></div>
 
     <div id="end" class="row" hidden>
       <button type="button" id="b-again" data-k="again"></button>
@@ -252,12 +252,12 @@
         <div class="witch-info"><p id="room-code"></p><p id="lobby-balance"></p><p id="lobby-min"></p><p id="lobby-payout"></p>
         <div class="row"><button type="button" id="b-copy-code" class="sec" data-k="copyCode"></button><button type="button" id="b-copy-link" class="sec" data-k="copyLink"></button></div>
         </div><div id="bet-row">
-          <p id="quick-label"></p><div class="quick-bets" role="group" aria-labelledby="quick-label"><button type="button" data-bet="5" aria-pressed="false">5</button><button type="button" data-bet="10" aria-pressed="false">10</button><button type="button" data-bet="25" aria-pressed="false">25</button><button type="button" data-bet="50" aria-pressed="false">50</button></div>
+          <p id="quick-label"></p><div id="quick-bets" class="quick-bets" role="group" aria-labelledby="quick-label"></div>
           <label for="i-bet" id="l-bet"></label>
           <div class="bet-input"><button type="button" id="bet-minus">−</button><input id="i-bet" type="text" inputmode="numeric" maxlength="4" autocomplete="off"><button type="button" id="bet-plus">+</button></div>
           <div class="row"><button type="button" id="b-bet" data-k="betOk"></button></div>
         </div>
-        <ul id="lobby-seats"></ul><p id="room-ready" role="status" aria-live="polite" aria-atomic="true"></p><p id="pot" aria-live="polite"></p>
+        <ul id="lobby-seats"></ul><p id="room-ready" tabindex="-1" role="status" aria-live="polite" aria-atomic="true"></p><p id="pot" aria-live="polite"></p>
         <div id="host-ctl" class="row" hidden>
           <button type="button" id="b-addbot" class="sec" data-k="addBot"></button>
           <button type="button" id="b-fill" class="sec" data-k="botFill"></button>
@@ -272,11 +272,16 @@
   </div>
 </div>
 
-<script type="module" src="../club-core.js?v=019I"></script>
+<script type="module" src="../club-core.js?v=020A8"></script>
 <script src="./witch-live.js?v=017B"></script>
 <script type="module">
 
-import {CATEGORIES,words as narrationWords,preferences as narrationPreferences,formatNote,publicEvent,privateEvents,selectedText} from '../witch-spark/voice-events.mjs?v=019I';
+import {restoreFocus,keepUpdatedFocus,toolbarButtons,rovingIndex,cardFocusIndex,setRovingFocus} from '../witch-spark/focus-policy.mjs';
+import {witchTransferSound,viewerEvent} from '../witch-spark/sound-settings.mjs';
+import {CATEGORIES,words as narrationWords,preferences as narrationPreferences,formatNote,publicEvent,privateEvents,selectedText} from '../witch-spark/voice-events.mjs?v=020A-sound';
+import {makeWitchClubRoom,projectWitchClubRoom,canResumeWitchHost,WITCH_CLUB_PROTOCOL,clubChatChange} from '../witch-spark/club-room.mjs?v=020A3B';
+import {makeHostPlan,hostPlanMatches,hostPlanRetryable,pendingMoveStatus} from '../witch-spark/club-host.mjs?v=020A3B';
+import {makeWitchSolo,SOLO_PROTOCOL} from '../witch-spark/club-solo.mjs?v=020A4B';
 import {soloResult,anyRewardChance,makeSoloQueue} from '../witch-spark/solo-results.mjs?v=019I';
 import { onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 const CC = window.ClubCore, $ = id => document.getElementById(id);
@@ -448,6 +453,14 @@ const m = (k, ...a) => CC.t(k, ...a);
 const rl = c => CC.rankLabel(c);
 const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const R = CC.rtdb;
+let CLUB=null,clubRaw=null,clubBusy=false,clubPumpTimer=null,clubPresence=null,clubIndexKey=null;
+let clubHostVersion=null,clubHostWriteId=null,captureTransition=null,clubMoveBusy=false,clubPaidBusy=false;
+const clubPreview=()=>CC.witchClubPreviewEnabled===true;
+let soloSession=null,soloCP=null,soloBusy=false,soloUncertain=false,soloRetryTimer=null;
+const commonSolo=()=>!!soloSession&&!ROOM;
+const soloLocked=()=>commonSolo()&&(soloBusy||soloUncertain);
+const sameClub=a=>CLUB===a&&ROOM===a.context.room&&UID===a.context.uid&&CC.auth?.currentUser?.uid===UID;
+
 
 // ---------- чиста озвучка карт: лише слова, без символів мастей і емодзі ----------
 const RN = {
@@ -726,7 +739,8 @@ function actPair(seat, i, j) {
 }
 function actShuffle(seat) {
   if (!G || G.over) return false; const p = G.p[seat]; if (p.out || p.hand.length < 2) return false;
-  shuf(p.hand); trackKnow({ t: 'shuffle', seat }); reactShuf(seat);
+  const before=captureTransition?p.hand.map(c=>c.id).join(','):null;
+  shuf(p.hand);if(before&&p.hand.map(c=>c.id).join(',')===before)[p.hand[0],p.hand[1]]=[p.hand[1],p.hand[0]]; trackKnow({ t: 'shuffle', seat }); reactShuf(seat);
   const notes = []; N(notes, 'shuf', '',{type:'shuffle',actor:seat});
   step(notes); return true;
 }
@@ -749,7 +763,7 @@ function botMove() {
   if (botCtl(G.p[G.turn])) actDraw(G.turn, botPick());
 }
 function endGame(notes) {
-  G.over = true; stopTimer(false);
+  G.over = true; if(!captureTransition)stopTimer(false);
   const w = alive()[0]; G.witch = w ? w.id : -1;
   N(notes, 'end', '',{type:'result',loser:G.witch,finish:G.fin.slice(),total:G.n});
 }
@@ -761,12 +775,15 @@ document.body.insertAdjacentHTML('afterbegin', SUIT_SYMS);
 let selA = null, selB = null, mineSnap = null, revT = null;
 let handSelectionKey = null;
 function refreshPairSelection(){
+ const focusBefore=document.activeElement;
  const hand=myHand(), allowed=canDisc();
  for(const [i,b] of Array.from($('g-hand').children).entries()){
   const selected=i===selA||i===selB; b.classList.toggle('sel',selected); b.setAttribute('aria-pressed',String(selected)); b.setAttribute('aria-disabled',String(!allowed));
  }
  const ok=!!(allowed&&selA!==null&&selB!==null&&canPair(hand[selA],hand[selB]));
  $('b-pair').disabled=!ok; $('b-pair').setAttribute('aria-disabled',String(!ok));
+ if(!ok&&focusBefore===$('b-pair'))restoreFocus(document,$('g-hand').querySelector('button[tabindex="0"]')||$('g-hand').querySelector('button'),$('h-game'));
+ setRovingFocus(document,$('g-acts'),document.activeElement);
 }
 const myHand = () => G.p[ME].hand;
 function fillZone(z, n, mk) {
@@ -775,12 +792,13 @@ function fillZone(z, n, mk) {
   for (let i = 0; i < n; i++) { const b = mk(i); b.tabIndex = i === (idx >= 0 ? Math.min(idx, n - 1) : 0) ? 0 : -1; z.appendChild(b); }
   if (idx >= 0 && z.children.length) z.children[Math.min(idx, z.children.length - 1)].focus();
 }
-const canDisc = () => G && !G.over && !G.p[ME].out && (G.stage === 'pairs' || (G.stage === 'play' && G.turn === ME && G.sub === 'disc'));
-const canDraw = () => G && !G.over && G.stage === 'play' && G.turn === ME && G.sub === 'draw';
+const canDisc = () => !soloLocked() && G && !G.over && !G.p[ME].out && (G.stage === 'pairs' || (G.stage === 'play' && G.turn === ME && G.sub === 'disc'));
+const canDraw = () => !soloLocked() && G && !G.over && G.stage === 'play' && G.turn === ME && G.sub === 'draw';
 function infoText() { return [m('plLbl', G.n), m('dkN', G.deck), m('lv' + G.lv)].join(' · '); }
 function render(msg) {
   if (!G) return;
   $('status').textContent = msg; $('i-mode').textContent = infoText(); $('i-disc').textContent = m('discN', G.disc);
+  const focusBefore=document.activeElement,wasInGame=$('game').contains(focusBefore);
   const hand = myHand();
   const key=JSON.stringify([G.gid,ME,G.stage,G.turn,G.sub,hand.map(c=>c.id)]);
   if(key!==handSelectionKey){selA=selB=null;handSelectionKey=key;}
@@ -789,27 +807,35 @@ function render(msg) {
   // колода сусіда
   const tn = G.stage === 'play' && !G.over && G.tgt >= 0 ? G.p[G.tgt].hand.length : 0, draw = canDraw();
   $('tgt-h').textContent = G.over ? m('tgtOver') : (G.stage === 'pairs' ? m('tgtPairs') : (draw ? m('tgtMe', G.p[G.tgt].name) : m('tgtOt', G.p[G.turn].name, nameTo(G.tgt))));
-  fillZone($('g-tgt'), tn, i => {
-    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = backSvg(); b.setAttribute('aria-label', m('backCard', i + 1, tn));
-    if (draw) b.onclick = () => doDraw(i); else b.setAttribute('aria-disabled', 'true');
-    return b;
+  const targetZone=$('g-tgt');
+  if(targetZone.children.length!==tn)fillZone(targetZone,tn,()=>{
+    const b=document.createElement('button');b.type='button';b.innerHTML=backSvg();return b;
   });
+  Array.from(targetZone.children).forEach((b,i)=>{
+    b.setAttribute('aria-label',m('backCard',i+1,tn));b.setAttribute('aria-disabled',String(!draw));
+    b.onclick=draw?()=>doDraw(i):null;
+  });
+  setRovingFocus(document,targetZone,document.activeElement);
   // моя рука
   const h = $('g-hand'), keep = document.activeElement && document.activeElement.parentNode === h ? Array.prototype.indexOf.call(h.children, document.activeElement) : -1;
+  const keepCard=keep>=0?h.children[keep].dataset.cardId:undefined,focusIndex=cardFocusIndex(hand,keepCard,keep);
   const ids=JSON.stringify(hand.map(c=>c.id));
   if(h.dataset.cards!==ids || h.children.length!==hand.length){
     h.innerHTML=''; h.dataset.cards=ids;
     hand.forEach((c,i)=>{
       const b=document.createElement('button'); b.type='button'; b.className='hbtn'+(isWitch(c)?' witch':''); b.innerHTML=cardHtml(c);
-      b.tabIndex=i===Math.min(Math.max(keep,0),hand.length-1)?0:-1;
+      b.dataset.cardId=c.id;b.tabIndex=i===focusIndex?0:-1;
       b.onclick=()=>tapCard(i); h.appendChild(b);
     });
-    if(keep>=0&&h.children.length)h.children[Math.min(keep,h.children.length-1)].focus();
+    if(keep>=0&&focusIndex>=0)h.children[focusIndex].focus();
   }
   hand.forEach((c,i)=>h.children[i].setAttribute('aria-label',fc(c)));
   refreshPairSelection();
-  $('b-autod').disabled = !witchLocalTest() || G.over || G.p[ME].out || G.p[ME].auto; $('b-autod').textContent = G.p[ME].auto ? m('autoDOn') : m('autoD'); $('b-autod').setAttribute('aria-pressed', String(!!G.p[ME].auto));
-  $('b-shuf').textContent = m('shufB'); $('b-shuf').disabled = !witchLocalTest() || hand.length < 2 || G.over;
+  $('b-autod').disabled = soloLocked() || !witchLocalTest() || (clubPreview()&&!CLUB&&!commonSolo()) || G.over || G.p[ME].out || G.p[ME].auto; $('b-autod').textContent = G.p[ME].auto ? m('autoDOn') : m('autoD'); $('b-autod').setAttribute('aria-pressed', String(!!G.p[ME].auto));
+  $('b-shuf').textContent = m('shufB'); $('b-shuf').disabled = soloLocked() || !witchLocalTest() || (clubPreview()&&!CLUB&&!commonSolo()) || hand.length < 2 || G.over;
+  setRovingFocus(document,$('g-acts'),document.activeElement);
+  const fallback=(canDraw()?$('g-tgt').querySelector('button[tabindex="0"]'):null)||h.querySelector('button[tabindex="0"]')||$('h-game');
+  keepUpdatedFocus(document,focusBefore,$('game'),fallback,wasInGame);
   renderBoard();
   mineDiff(); showTimer(); drawBubbles();
 }
@@ -834,7 +860,7 @@ function renderBoard() {
     const name=document.createElement('b');name.textContent=p.name;const count=document.createElement('small');count.textContent=cn(p.hand.length);e.append(name,count);
     const identity={...p,uid:x?.uid||p.uid}; const av=document.createElement('span');av.className='av';av.setAttribute('aria-hidden','true');participantAvatar(av,identity);e.prepend(av);const rank=document.createElement('small');rank.className='participant-rank';rank.textContent=participantRank(identity,G.lv);if(p.bot){const parts=rank.textContent.split(" — ");const prefix=document.createElement("span");prefix.className="rank-prefix";prefix.textContent=parts[0];rank.replaceChildren(prefix,document.createTextNode(parts[1]||""));}e.insertBefore(rank,count);
     if(online){const bet=document.createElement('small');bet.textContent=betText(p);e.append(bet);const li=document.createElement('li');const copy=av.cloneNode(true);const text=document.createElement('span');text.textContent=`${p.name} · ${participantRank(identity,G.lv)} · ${cn(p.hand.length)} · ${betText(p)}`;li.append(copy,text);roster.append(li);}
-    {const t=document.createElement('small');t.textContent=active?(p.id===ME?l[8]:({uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] && p.bot ? {uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] : {uk:'Хід гравця',en:'Player’s turn',de:'Spieler ist dran',ru:'Ход игрока'}[CC.getLang()])):p.out?extraWords()[12]:G.stage==='play'?extraWords()[11]:extraWords()[13];e.append(t);}
+    {const t=document.createElement('small');t.textContent=G.over?m('tgtOver'):active?(p.id===ME?l[8]:({uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] && p.bot ? {uk:'Хід бота',en:'Bot’s turn',de:'Bot ist dran',ru:'Ход бота'}[CC.getLang()] : {uk:'Хід гравця',en:'Player’s turn',de:'Spieler ist dran',ru:'Ход игрока'}[CC.getLang()])):p.out?extraWords()[12]:G.stage==='play'?extraWords()[11]:extraWords()[13];e.append(t);}
     if(p.id!==ME&&p.hand.length){const fan=document.createElement('div');fan.className='fan';fan.setAttribute('aria-hidden','true');for(let i=0;i<Math.min(6,p.hand.length);i++){const c=document.createElement('span');c.innerHTML=backSvg();fan.append(c);}e.append(fan);}
     $('g-ps').append(e);
   });
@@ -854,13 +880,19 @@ function showReveal() {
 function playNotes(notes) {
   const ks = new Set(notes.map(n => n.k));
   if (ks.has('draw')) sfx('draw');
-  if (notes.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12')) { setTimeout(() => sfx('witch'), 250); showReveal(); }
-  else if (ks.has('pair')) setTimeout(() => sfx('pair'), 250);
+  const transfers=new Set(notes.map(n=>witchTransferSound(n.e,ME)).filter(Boolean));
+  const game=G?.gid,account=CC.user?.uid;
+  const later=(kind,delay)=>setTimeout(()=>{if(G?.gid===game&&CC.user?.uid===account)sfx(kind);},delay);
+  if(transfers.has('witch-self')){later('witch-self',250);showReveal();}
+  if(transfers.has('witch-other'))later('witch-other',250);
+  if(ks.has('pair'))later('pair',transfers.size?650:250);
   if (ks.has('shuf')) sfx('shuf');
   if (ks.has('turn')) window.witchPlayEvent?.('turn-start');
   if (ks.has('out')) window.witchPlayEvent?.('player-finished');
 }
 function step(notes, isStart) {
+  if(captureTransition){captureTransition.notes=notes;captureTransition.isStart=!!isStart;return;}
+  if(CLUB||commonSolo())throw Error('unplanned-club-transition');
   const events=notes.map(n=>localizedNote(n,ME)),vis=events.map(n=>n.text).filter(Boolean).join(' '); render(vis||$('status').textContent);
   narrateEvents(events,G.gid);
   if(isStart) window.witchPlayEvent?.('match-start');
@@ -883,20 +915,23 @@ function start(matchId) {
 let pendingAuto = false;
 function onOver() {
   if (overDone === G.gid) return; overDone = G.gid;
-  const res = myRes(); endSound(res); if (res === 'lose') setTimeout(() => sfx('witch'), 900); reactEnd(res);
+  const res = myRes(); endSound(res);const ended=G.gid,owner=CC.user?.uid;setTimeout(()=>{if(G?.gid===ended&&CC.user?.uid===owner)window.witchPlayEvent?.('match-finished');},900);reactEnd(res);
   $('end').hidden = false; $('b-again').hidden = !!(ROOM && !HOST);
-  if(!ROOM){$('b-again').disabled=false;$('b-again').setAttribute('aria-disabled','false');}else $('b-retry-reward').hidden=true; ($('b-again').hidden ? $('b-menu') : $('b-again')).focus();
+  if(!ROOM){$('b-again').disabled=false;$('b-again').setAttribute('aria-disabled','false');}else $('b-retry-reward').hidden=true;
+  if(ROOM&&HOST)updateAgain();
+  restoreFocus(document,$('b-again'),$('b-menu'));
   const completed=G;completed.resultMessage=$('status').textContent;reward(res).then(t => { if (t&&G===completed) { $('status').textContent=completed.resultMessage+' '+t; say(t,true,t===rewardText()[0]?'error':'reward'); } });
   if (ROOM && HOST) updateAgain();
 }
 function botTimer() {
   clearTimeout(botT);
+  if(CLUB){scheduleClubPump();return;}
   if (ROOM && HOST) checkTimer();
   if (!G || G.over || (ROOM && !HOST)) return;
-  if (G.stage === 'play' && G.sub === 'draw' && botCtl(G.p[G.turn])) botT = setTimeout(botMove, 900);
+  if (G.stage === 'play' && G.sub === 'draw' && botCtl(G.p[G.turn])&&!soloLocked()) botT = setTimeout(commonSolo()?()=>runSoloMove(()=>actDraw(G.turn,botPick())):botMove, 900);
 }
 // ---------- дії гравця ----------
-const postAct = o => R.set(rref('actions/' + UID + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)), o).catch(() => {});
+const postAct = o => CLUB?clubPostMove(o):R.set(rref('actions/' + UID + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)), o).catch(() => {});
 function tapCard(i) {
   if (!G || G.over || !Number.isInteger(i) || !myHand()[i]) return;
   if (!canDisc()) { say(m(G.stage === 'play' ? 'nturn' : 'nopairs'),false,'error'); return; }
@@ -910,11 +945,11 @@ function tapCard(i) {
 function doPair() {
   if (!canDisc() || selA===null || selB===null || !canPair(myHand()[selA],myHand()[selB])) { say(m('pickFirst'),false,'error'); return; }
   const i=selA,j=selB; selA=selB=null; refreshPairSelection();
-  if (ROOM && !HOST) postAct({a:'pair',i,j}); else actPair(ME,i,j);
+  if(CLUB)clubPostMove({a:'pair',i,j}); else if(commonSolo())runSoloMove(()=>actPair(ME,i,j)); else if (ROOM && !HOST) postAct({a:'pair',i,j}); else actPair(ME,i,j);
 }
 function doDraw(i) {
   if (!canDraw()) { say(m('nturn'),false,'error'); return; }
-  if (ROOM && !HOST) postAct({ a: 'draw', i }); else { actDraw(ME, i); window.witchAnimateOwnHand?.(); }
+  if(CLUB)clubPostMove({a:'draw',i}); else if(commonSolo())runSoloMove(()=>actDraw(ME,i)); else if (ROOM && !HOST) postAct({ a: 'draw', i }); else { actDraw(ME, i); window.witchAnimateOwnHand?.(); }
 }
 // WITCH-FIX-001: local payment diagnostics and single-flight guard.
 let witchPayBusy = false;
@@ -936,10 +971,10 @@ async function witchCall(name, r, status) {
   return result;
 }
 async function pay1(action, matchId = G?.gid) {
-  if (!witchLocalTest() || unusedReceipt) return false;
+  if (CLUB || !witchLocalTest() || unusedReceipt) return false;
   const uid = CC.user?.uid;
   if (!uid || CC.auth?.currentUser?.uid !== uid || !/^[a-zA-Z0-9._-]{1,80}$/.test(matchId || '')) { payNotice(payMsg(0)); return false; }
-  if (pendingPurchase && (pendingPurchase.uid !== uid || pendingPurchase.action !== action || pendingPurchase.matchId !== matchId)) { payNotice('FIX-013: pending purchase'); return false; }
+  if (pendingPurchase && (pendingPurchase.uid !== uid || pendingPurchase.action !== action || pendingPurchase.matchId !== matchId)) { payNotice(payMsg(0)); return false; }
   if (!pendingPurchase) pendingPurchase = {uid,action,matchId,id:newWitchId()};
   try {
     await witchCall('witchPurchase',pendingPurchase,'paid');
@@ -977,6 +1012,9 @@ async function guestPaidTool(tool){
 }
 async function doShuffle() {
   if (witchPayBusy || !G || G.over || myHand().length < 2) return;
+  if(CLUB)return clubRequestPaid('shuffle');
+  if(commonSolo())return runSoloMove(()=>actShuffle(ME),'shuffle');
+  if(clubPreview()){payNotice(payMsg(1));return;}
   if(ROOM&&!HOST)return guestPaidTool('shuf');
   const game = G, uid = CC.user?.uid; witchPayBusy = true;
   try {
@@ -985,34 +1023,35 @@ async function doShuffle() {
     if (!(await usePaid(uid))) return;
     if (G !== game || G.over || myHand().length < 2 || CC.user?.uid !== uid) { payNotice(payMsg(1)); return; }
     const h = $('g-hand'); h.classList.add('shuf'); setTimeout(() => h.classList.remove('shuf'), 500);
-    if (ROOM && !HOST) { postAct({ a: 'shuf' }); say(m('shufMe'), true); sfx('shuf'); } else if (!actShuffle(ME)) payNotice(payMsg(1));
+    if (ROOM && !HOST) { postAct({ a: 'shuf' }); say(m('shufMe'), true); } else if (!actShuffle(ME)) payNotice(payMsg(1));
   } catch(e) { console.error('WITCH-FIX-001 shuffle', e); payNotice(payMsg(1)); } finally { witchPayBusy = false; }
 }
 // WITCH-FIX-007: paid diagnostic, loopback offline only.
 const witchLocalTest = () => CC.witchServiceEnabled === true;
-function testNotice(t) { const el = $('witch-payment-live'); el.textContent = t; console.info(t); try { say(t, true); } catch(e) { console.error(e); } }
 async function doAutoD() {
   if (!witchLocalTest() || witchPayBusy || !G || G.over || G.p[ME].out || G.p[ME].auto) return;
+  if(CLUB)return clubRequestPaid('auto');
+  if(commonSolo())return runSoloMove(()=>!G.p[ME].out&&actAuto(ME),'auto');
+  if(clubPreview()){payNotice(payMsg(1));return;}
   if(ROOM&&!HOST)return guestPaidTool('auto');
   const game = G, uid = CC.user?.uid, seat = ME;
-  witchPayBusy = true; $('b-autod').disabled = true;
+  witchPayBusy = true;const focusedAuto=document.activeElement===$('b-autod'); $('b-autod').disabled = true;
+  if(focusedAuto)restoreFocus(document,$('g-hand').querySelector('button[tabindex="0"]'),$('h-game'));
   let paid = false;
   try {
     paid = await pay1('auto'); if (!paid) return;
     if (G !== game || G.over || G.p[seat].out || G.p[seat].auto || CC.user?.uid !== uid) { await refundUnused(uid); return; }
     if (!(await usePaid(uid))) return;
     if (G !== game || G.over || G.p[seat].out || G.p[seat].auto || CC.user?.uid !== uid) { payNotice(payMsg(1)); return; }
-    const before = G.p[seat].hand.length;
     if (ROOM && !HOST) { postAct({ a: 'auto' }); } else if (!actAuto(seat)) { payNotice(payMsg(1)); return; }
     unusedReceipt = null;
-    testNotice(`FIX-008: OK; ${before} → ${G.p[seat].hand.length}; 1 💎.`);
   } catch(e) { console.error('FIX-007 auto',e); if (paid && !game.p[seat].auto) await refundUnused(uid); else payNotice(payMsg(1)); }
   finally { witchPayBusy = false; $('b-autod').disabled = !G || G.over || G.p[ME].auto; }
 }
 $('b-pair').onclick = doPair; $('b-shuf').onclick = doShuffle; $('b-autod').onclick = doAutoD;
 $('b-again').onclick = () => {
  if(ROOM){toLobby();return;}
- if(!G?.over||witchPayBusy)return;
+ if(!G?.over||witchPayBusy||soloLocked())return;
  const old=G;
  $('o-deck').value=String(old.deck);fillPl('o-deck','o-pl',false);$('o-pl').value=String(old.n);$('o-lv').value=String(old.lv);
  // A repeat must not silently buy another auto-discard.
@@ -1024,13 +1063,13 @@ $('b-retry-settle').onclick=()=>{roomRetry=false;settleOnline();};
 // ---------- навігація: ←/→ по колу, ↑/↓ між зонами ----------
 const lastI = {};
 document.addEventListener('keydown', e => {
-  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+  if (e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
   if (!$('table-modal').hidden || !$('stats-modal').hidden) return;
   const ae = document.activeElement, zs = ['g-acts', 'g-tgt', 'g-hand'].map($), zi = zs.findIndex(z => z && z.contains(ae)); if (zi < 0) return;
-  const items = z => Array.from(z.querySelectorAll('button')).filter(x => x.offsetParent !== null);
-  const go = (z, i) => { const it = items(z); it.forEach(x => { x.tabIndex = -1; }); it[i].tabIndex = 0; it[i].focus(); lastI[z.id] = i; };
+  const items = z => toolbarButtons(document,z);
+  const go = (z, i) => { const it=items(z);if(!it[i])return;setRovingFocus(document,z,it[i],true); lastI[z.id] = i; };
   e.preventDefault();
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const it = items(zs[zi]); if (!it.length) return; go(zs[zi], (it.indexOf(ae) + (e.key === 'ArrowRight' ? 1 : it.length - 1)) % it.length); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const it = items(zs[zi]); if (!it.length) return; go(zs[zi], rovingIndex(it.length,it.indexOf(ae),e.key === 'ArrowRight' ? 1 : -1)); }
   else { const st = e.key === 'ArrowDown' ? 1 : 2; for (let k = 1; k <= 2; k++) { const z = zs[(zi + st * k) % 3], it = items(z); if (it.length) { go(z, Math.min(lastI[z.id] || 0, it.length - 1)); return; } } }
 });
 // ---------- нагороди ----------
@@ -1052,9 +1091,12 @@ async function submitSolo(c,uid){
  if(soloInFlight.has(key))return soloInFlight.get(key);
  const task=(async()=>{
   if(CC.user?.uid!==uid)throw Error('Account changed');
-  const r=await CC.witchShopCall('witchBotReward',c);
+  const r=clubPreview()
+    ?await CC.recordGame({uid,game:'witch',id:c.matchId,mode:'bots',result:c.place<c.k?'win':'lose',details:c})
+    :await CC.witchShopCall('witchBotReward',c);
   if(CC.user?.uid!==uid)throw Error('Account changed');
-  soloConfirmed.add(key);
+  const newlyConfirmed=!soloConfirmed.has(key);soloConfirmed.add(key);
+  if(newlyConfirmed&&G?.gid===c.matchId&&!ROOM&&(r.receipt?.gems>0||r.receipt?.bonus>0))window.witchPlayEvent?.('gem-reward');
   if(soloConfirmed.size>100)soloConfirmed.delete(soloConfirmed.values().next().value);
   try{soloQueue(uid).remove(c);}catch(e){console.warn('Witch pending cleanup',e);}
   forgetSaved('bots',c.matchId);
@@ -1066,7 +1108,10 @@ async function submitSolo(c,uid){
 }
 function formatSolo(c,r){
  const x=r.receipt,words=rewardText(),chance=anyRewardChance(c);
- return words[3]+' '+(x.gems?m('rw',x.gems):m('rw0'))+(x.bonus?' '+m('sb',x.streak,x.bonus):'')+' '+words[2]+': '+chance.toFixed(1)+'%. ×'+x.coefficient+'.';
+ const streak=clubPreview()&&!r.legacy
+  ?({uk:'Серія перемог клубу',ru:'Серия побед клуба',en:'Club win streak',de:'Club-Siegesserie'})[CC.getLang()]+': '+x.streak+'.'
+  :'';
+ return [words[3],x.gems?m('rw',x.gems):m('rw0'),streak,x.bonus?m('sb',x.streak,x.bonus):'',c.place<c.k?words[2]+': '+chance.toFixed(1)+'%. ×'+x.coefficient+'.':''].filter(Boolean).join(' ');
 }
 function showSoloResult(game,text,pending){
  if(G!==game||ROOM)return;
@@ -1099,6 +1144,19 @@ async function recoverSolo(){
  const uid=CC.user?.uid;if(recoveringSolo||!uid||!witchLocalTest())return;
  recoveringSolo=true;
  try{
+  // A completed common checkpoint survives loss of local storage, including
+  // when an online room is opened first on a second device.
+  if(clubPreview())try{
+   const raw=CC.profile?.paidActionCheckpoints?.witch;
+   if(raw?.stateJson){
+    const value=JSON.parse(raw.stateJson);
+    if(value.protocol===SOLO_PROTOCOL&&value.game?.gid===raw.round&&value.game.over&&validCheckpoint(value.game)){
+     const c=soloResult(value.game),receipt=c&&CC.profile?.witchRewardReceipts?.[c.matchId];
+     if(c&&!soloConfirmed.has(uid+':'+c.matchId)&&!(receipt&&['matchId','lv','k','deck','place'].every(k=>receipt[k]===c[k])))
+      await submitSolo(c,uid);
+    }
+   }
+  }catch(e){console.warn('Common Witch result recovery pending',e?.message);}
   // Recover completed checkpoint from earlier versions even before the player opens it.
   const saved=readSaved('bots');if(saved?.game?.over&&validCheckpoint(saved.game))savePendingSolo(saved.game,uid);
   for(const c of soloQueue(uid).list()){
@@ -1144,25 +1202,25 @@ function laugh(a, out, t) {
 }
 function sfx(kind) {
   try {
-    if (window.witchSoundEnabled?.() === false) return;
-    const event = {draw:'draw-card',pair:'discard-pair',shuf:'shuffle',chat:'chat-message'}[kind];
+    if (window.witchSoundEnabled?.() === false || !sfxOn()) return;
+    const event = {draw:'draw-card',pair:'discard-pair',shuf:'shuffle',chat:'chat-message','witch-self':'witch-self','witch-other':'witch-other'}[kind];
     if(event && window.witchPlayEvent?.(event)) return;
     if (!sfxOn()) return;
     const a = actx(); if (!a) return; if (a.state === 'suspended') a.resume().catch(() => {});
-    const out = a.createGain(); out.gain.value = 0.3; out.connect(a.destination); const t = a.currentTime + 0.01;
+    const out = a.createGain(); out.gain.value = 0.3*(window.witchSoundGain?.(event)??1); out.connect(a.destination); const t = a.currentTime + 0.01;
     if (kind === 'draw') { noiseBurst(a, out, t, 0.12, 2200, 0.7, 0.8); noiseBurst(a, out, t + 0.07, 0.08, 3200, 0.9, 0.5); }
     else if (kind === 'pair') { noiseBurst(a, out, t, 0.06, 1800, 0.9, 0.7); tone(a, out, 660, t + 0.05, 0.2, { type: 'triangle', vol: 0.3 }); tone(a, out, 990, t + 0.12, 0.28, { type: 'triangle', vol: 0.26 }); }
     else if (kind === 'shuf') [0, 1, 2, 3, 4, 5].forEach(i => noiseBurst(a, out, t + i * 0.06, 0.07, 1400 + (i % 3) * 700, 0.8, 0.6));
-    else if (kind === 'witch') laugh(a, out, t);
+    else if (kind === 'witch-self' || kind === 'witch-other') laugh(a, out, t);
     else if (kind === 'chat') { tone(a, out, 880, t, 0.3, { vol: 0.22 }); tone(a, out, 1320, t + 0.09, 0.34, { vol: 0.18 }); }
   } catch (e) {}
 }
 function endSound(res) {
   try {
-    if(window.witchPlayEvent?.(res==='win'?'victory':'defeat')) return;
-    if (!sfxOn()) return; const a = actx(); if (!a) return;
+    if(!sfxOn()||window.witchSoundEnabled?.()===false)return;
+    const event=res==='win'?'victory':'defeat';if(window.witchPlayEvent?.(event)) return; const a = actx(); if (!a) return;
     if (a.state === 'suspended') a.resume().catch(() => {});
-    const out = a.createGain(); out.gain.value = 0.18; out.connect(a.destination); const t = a.currentTime + 0.05;
+    const out = a.createGain(); out.gain.value = 0.18*(window.witchSoundGain?.(event)??1); out.connect(a.destination); const t = a.currentTime + 0.05;
     if (res === 'win') [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(a, out, f, t + i * 0.11, 1.2 - i * 0.06, { type: 'triangle', vol: 0.35 }));
     else [349.23, 329.63, 311.13, 261.63].forEach((f, i) => tone(a, out, f, t + i * 0.5, i === 3 ? 1.3 : 0.55, { type: 'triangle', vol: 0.45, vib: 5, f1: f * (i === 3 ? 0.93 : 0.97) }));
   } catch (e) {}
@@ -1210,9 +1268,10 @@ function botReply(from, id) {
 }
 // Контекстні реакції ботів: «Ха-ха, ти відьма!» тому, хто витяг Відьму або програв; інші репліки за подіями.
 function reactDraw(seat, from, c) {
+  if(captureTransition)return;
   if (G.p[seat].bot && Math.random() < 0.08) botSay(seat, 10, 1);
 }
-function reactShuf(seat) { if (!G.p[seat].bot) botSay(randBot(seat), 5, 0.25); }
+function reactShuf(seat) { if(captureTransition)return; if (!G.p[seat].bot) botSay(randBot(seat), 5, 0.25); }
 function reactEnd(res) { if (res === 'lose') botSay(randBot(ME), 1, 0.9); else botSay(randBot(ME), 11, 0.8); }
 function buildPhrases(){const box=$('phr'),lang=CC.getLang(),u=W17.ui[lang];box.innerHTML='';box.classList.add('w17');const toggle=document.createElement('button');toggle.textContent='💬 '+u[0];toggle.setAttribute('aria-expanded','false');box.append(toggle);const panel=document.createElement('div');panel.hidden=true;box.append(panel);const tabs=document.createElement('div');tabs.className='w17-tabs';panel.append(tabs);const grid=document.createElement('div');panel.append(grid);function choose(emoji){grid.replaceChildren();grid.className=emoji?'w17-emoji':'w17-phrases';Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(emoji))));(emoji?W17.emoji:W17.phr[lang]).forEach((v,i)=>{const b=document.createElement('button');b.type='button';if(emoji){const icon=document.createElement('span');icon.textContent=v;icon.setAttribute('aria-hidden','true');b.append(icon);b.setAttribute('aria-label',W17.names[lang][i]);}else b.textContent=v;b.onclick=()=>{if(!G)return;if(Date.now()-lastPhr<3000){$('w17-live').textContent=u[11];return;}sendPhrase(W17.id(i,emoji));panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();};grid.append(b);});} [u[1],u[2]].forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>choose(!!i);tabs.append(b)});toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)choose(false)};box.onkeydown=e=>{if(e.key==='Escape'){panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus()}};}
 
@@ -1324,21 +1383,27 @@ const onlineStatSeen=(id,kind)=>{try{return localStorage.getItem(onlineStatKey(i
 const markOnlineStat=(id,kind)=>{try{localStorage.setItem(onlineStatKey(id,kind),'1');}catch(e){}};
 
 const statLine = (name, s) => m('stSay', name, s.played, s.wins, s.losses, s.streak, s.best, s.gems, s.net);
+function clubStreakLine(){
+ if(!clubPreview()||!CC.user)return '';
+ const n=CC.profile?.streak;
+ return ({uk:'Загальна серія перемог клубу',ru:'Общая серия побед клуба',en:'Club-wide win streak',de:'Clubweite Siegesserie'})[CC.getLang()]+': '+(Number.isSafeInteger(n)&&n>=0?n:0);
+}
 function renderStats() {
   const rows = [['stPlayed', 'played'], ['stWins', 'wins'], ['stLosses', 'losses'], ['stStreak', 'streak'], ['stBest', 'best'], ['stGems', 'gems'], ['stNet', 'net']];
   const t = document.createElement('table'), mk = (tag, txt, sc) => { const e = document.createElement(tag); e.textContent = txt; if (sc) e.scope = sc; return e; };
   const hr = document.createElement('tr'); hr.append(mk('th', m('stM'), 'col'), mk('th', m('stBots'), 'col'), mk('th', m('stOnline'), 'col')); t.appendChild(hr);
   rows.forEach(([k, f]) => { const r = document.createElement('tr'); r.append(mk('th', m(k), 'row'), mk('td', ST.bots[f]), mk('td', ST.online[f])); t.appendChild(r); });
   $('stats-body').innerHTML = ''; $('stats-body').appendChild(t);
+  const clubLine=clubStreakLine();if(clubLine){const p=document.createElement('p');p.textContent=clubLine;$('stats-body').appendChild(p);}
 }
-function openStats() { statsBack = document.activeElement; renderStats(); $('stats-modal').hidden = false; modalBackground(true); $('stats-h').focus(); say(statLine(m('stBots'), ST.bots) + ' ' + statLine(m('stOnline'), ST.online)); }
-function closeStats() { $('stats-modal').hidden = true; modalBackground(false); if (statsBack && statsBack.focus) statsBack.focus(); }
+function openStats() { statsBack = document.activeElement; renderStats(); $('stats-modal').hidden = false; modalBackground(true); $('stats-h').focus(); say(statLine(m('stBots'), ST.bots) + ' ' + statLine(m('stOnline'), ST.online)+' '+clubStreakLine()); }
+function closeStats() { $('stats-modal').hidden = true; modalBackground(false); restoreFocus(document,statsBack,$('btn-stats')); }
 $('btn-stats').onclick = () => { if ($('stats-modal').hidden) openStats(); else closeStats(); };
 $('stats-x').onclick = closeStats;
 $('stats-modal').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); $('stats-x').focus(); } });
 
 // ---------- вікно «Стіл»: гра з ботами й онлайн-кімната ----------
-let tbBack = null, roomsUnsub = null, MYIDS = [], lastVer = null;
+let tbBack = null, roomsUnsub = null, MYIDS = [], lastVer = null,lastSoundRound=null;
 const avCache = {}, rankCache = Object.create(null);
 function participantRank(p, lv) {
  const lang=CC.getLang();
@@ -1400,12 +1465,20 @@ $('o-cpl').onchange=$('o-clv').onchange=createSummary;
 function syncBetInput(){
  const a=$('i-bet').value.trim(),v=/^\d+$/.test(a)?Number(a):NaN,lo=minBet(),hi=balance();
  const locked=roomOpBusy||$('bet-row').hidden;
- for(const b of document.querySelectorAll('[data-bet]')){const n=Number(b.dataset.bet);b.disabled=locked||!validRoomBet(n,RS.meta?.lv,hi);b.setAttribute('aria-pressed',String(n===v));b.setAttribute('aria-label',n+' '+({uk:'алмазів',en:'gems',ru:'алмазов',de:'Edelsteine'})[CC.getLang()]);}
+ // Rebuild buttons only if the configured set changes, preserving focus otherwise.
+ const group=$('quick-bets'), quick=RS.stakeConfig?.quick??CC.getQuickStakes('witch',RS.meta?.lv), key=quick.join(',');
+ if(group.dataset.config!==key){
+  const focused=group.contains(document.activeElement), selected=document.activeElement?.dataset.bet;
+  group.replaceChildren(...quick.map(n=>{const el=document.createElement('button');el.type='button';el.dataset.bet=String(n);el.textContent=String(n);return el;}));
+  group.dataset.config=key;
+  if(focused&&!locked)(Array.from(group.children).find(el=>el.dataset.bet===selected&&!el.disabled&&validRoomBet(Number(el.dataset.bet),RS.meta?.lv,hi))||$('i-bet')).focus();
+ }
+ for(const b of group.querySelectorAll('[data-bet]')){const n=Number(b.dataset.bet);b.disabled=locked||!validRoomBet(n,RS.meta?.lv,hi);b.setAttribute('aria-pressed',String(n===v));b.setAttribute('aria-label',n+' '+({uk:'алмазів',en:'gems',ru:'алмазов',de:'Edelsteine'})[CC.getLang()]);}
  $('i-bet').disabled=locked;$('bet-minus').disabled=locked||!(hi>=lo)||v<=lo;$('bet-plus').disabled=locked||!(hi>=lo)||v>=hi;
  $('b-bet').disabled=locked||!validRoomBet(v,RS.meta?.lv,hi);
 }
 function adjustBet(delta){const v=Number($('i-bet').value);$('i-bet').value=String(Math.max(minBet(),Math.min(balance(),(Number.isSafeInteger(v)?v:minBet())+delta)));syncBetInput();}
-for(const b of document.querySelectorAll('[data-bet]'))b.onclick=()=>{$('i-bet').value=b.dataset.bet;syncBetInput();};
+$('quick-bets').onclick=e=>{const b=e.target.closest('button[data-bet]');if(b&&!b.disabled){$('i-bet').value=b.dataset.bet;syncBetInput();}};
 $('bet-minus').onclick=()=>adjustBet(-1);$('bet-plus').onclick=()=>adjustBet(1);$('i-bet').oninput=syncBetInput;
 function fillPl(deckId, plId, announce) {
   const sel = $(plId), deck = +$(deckId).value, opts = DECKS[deck], prev = +sel.value || 2;
@@ -1430,7 +1503,7 @@ function openTable(tab) {
 }
 function closeTable() {
   if ($('table-modal').hidden) return; $('table-modal').hidden = true; modalBackground(false); stopRoomsWatch();
-  if (tbBack && tbBack.focus && document.contains(tbBack)) tbBack.focus();
+  restoreFocus(document,tbBack,$('btn-tbl'));
 }
 $('btn-tbl').onclick = () => { if ($('table-modal').hidden) openTable(); else closeTable(); };
 $('b-open-tbl').onclick = () => openTable(); $('tb-x').onclick = closeTable;
@@ -1456,7 +1529,7 @@ function putSaved(kind,v){try{localStorage.setItem(resumeKey(kind),JSON.stringif
 function forgetSaved(kind,gid){try{if(!gid||readSaved(kind)?.game?.gid===gid)localStorage.removeItem(resumeKey(kind));}catch(e){} updateResume();}
 function updateResume(){
  const b=$('b-resume');if(!b)return;
- b.textContent=resumeWords()[0];b.hidden=!!ROOM||(!readSaved('bots')&&!readSaved('room'));
+ b.textContent=resumeWords()[0];b.hidden=!!ROOM||(!readSaved('bots')&&!readSaved('room')&&!(clubPreview()&&CC.user&&(readSaved('soloCloud')||CC.profile?.paidActionCheckpoints?.witch)));
 }
 function resumeMessage(t){$('resume-live').textContent=t;say(t,false,[resumeWords()[2],resumeWords()[3],resumeWords()[4],resumeWords()[5]].includes(t)?'error':'system');}
 function saveBotCheckpoint(msg){if(!G||ROOM||soloOwner!==(CC.user?.uid||'guest'))return;putSaved('bots',{version:1,game:G,msg});updateResume();}
@@ -1496,6 +1569,10 @@ async function resumeSaved(){
   const saved=readSaved('room'),uid=CC.user?.uid;
   if(saved&&uid&&roomTest018()){
    resumeMessage(resumeWords()[1]);
+   if(saved.protocol===WITCH_CLUB_PROTOCOL){
+    if(!clubPreview()) {resumeMessage(resumeWords()[3]);return false;}
+    return await resumeClub(saved);
+   }
    const r=(await CC.witchShopCall('witchRoomAction',{code:saved.code,action:'inspect'})).room;
    if(CC.user?.uid!==uid)return false;
    const hostSave=hostCheckpoint(r),plan=roomResumePlan(r,uid,hostSave);
@@ -1505,6 +1582,7 @@ async function resumeSaved(){
    if(plan==='paying'||plan==='hostMissing'){resumeMessage(resumeWords()[plan==='paying'?7:4]);return false;}
    forgetSaved('room');forgetSaved('host');forgetSaved('hostAck');resumeMessage(resumeWords()[2]);
   }
+  if(clubPreview()&&uid&&await resumeCommonSolo())return true;
   const bots=readSaved('bots');
   if(bots&&validCheckpoint(bots.game)){restoreGame(bots);return true;}
   if(bots)forgetSaved('bots');
@@ -1513,8 +1591,9 @@ async function resumeSaved(){
 }
 $('b-resume').onclick=resumeSaved;
 async function startBots(direct=false) {
-  if (witchPayBusy||ROOM) return;
+  if (witchPayBusy||ROOM||soloLocked()||resumeBusy||roomBusy018) return;
   if(readSaved('room')){await resumeSaved();if(ROOM||readSaved('room'))return;}
+  if(clubPreview()&&CC.user)return startCommonSolo(direct);
   const prior=readSaved('bots');
   const completed=direct&&G?.over?G:prior?.game?.over?prior.game:null;
   if(completed&&CC.user?.uid&&witchLocalTest()){
@@ -1540,26 +1619,26 @@ async function startBots(direct=false) {
       pendingAuto = true;
     }
     start(matchId);
-    if (paid) { unusedReceipt = null; testNotice(`FIX-008: OK; ${G.p[ME].hand.length}; 1 💎.`); }
+    if (paid) { unusedReceipt = null; }
   } catch(e) { pendingAuto = false; console.error('FIX-007 start', e); if (paid && (G === old || !G?.p[ME]?.auto)) await refundUnused(uid); else payNotice(payMsg(1)); }
   finally { witchPayBusy = false; $('b-start').disabled = false; }
 }
 $('b-start').onclick = ()=>startBots(false);
 
 // ---------- онлайн-кімнати rooms/witch_{code} ----------
-const rref = p => R.ref(R.db, 'rooms/witch_' + ROOM + (p ? '/' + p : ''));
+const rref = p => R.ref(R.db, (CLUB?CLUB.path:'rooms/witch_' + ROOM) + (p ? '/' + p : ''));
 const L = (p, f) => {const code=ROOM,uid=UID;unsub.push(R.onValue(rref(p), snap => {if(ROOM===code&&UID===uid)f(snap.val());},()=>{if(ROOM===code)resumeMessage(resumeWords()[3]);}));};
 const nick = () => (CC.profile && CC.profile.nickname) || 'Player';
-const balance = () => Math.min(1000, (CC.profile && CC.profile.gems) || 0);
-const roomMinimum = lv => ({1:0, 3:5, 2:10})[lv] ?? Infinity;
-const validRoomBet = (amount, lv, bal = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(amount) && amount >= roomMinimum(lv) && amount <= bal;
-const minBet = () => roomMinimum(RS.meta?.lv);
+const balance = () => Math.min(RS.stakeConfig?.max??CC.getStakeConfig('witch',RS.meta?.lv)?.max??1000, (CC.profile && CC.profile.gems) || 0);
+const roomMinimum = lv => CC.getStakeConfig('witch',lv)?.min ?? Infinity;
+const validRoomBet = (amount, lv, bal = Number.MAX_SAFE_INTEGER) => (CLUB&&RS.stakeConfig?Number.isSafeInteger(amount)&&amount>=RS.stakeConfig.min&&amount<=RS.stakeConfig.max:CC.isValidStake('witch',lv,amount)) && amount <= bal;
+const minBet = () => RS.stakeConfig?.min??roomMinimum(RS.meta?.lv);
 const humans = () => Object.values(RS.seats || {}).filter(x => x && x.uid);
 const gems = () => (CC.profile && CC.profile.gems) | 0;
 function watchRooms() {
   stopRoomsWatch();
   if(!roomTest018())return;
-  try { roomsUnsub = R.onValue(R.ref(R.db, 'lobby/witch'), s => renderRooms(s.val() || {})); } catch (e) { renderRooms({}); }
+  try { roomsUnsub = R.onValue(R.ref(R.db, clubPreview()?'lobby/witchClub020a':'lobby/witch'), s => renderRooms(s.val() || {})); } catch (e) { renderRooms({}); }
 }
 function stopRoomsWatch() { if (roomsUnsub) { try { roomsUnsub(); } catch (e) {} roomsUnsub = null; } }
 function renderRooms(v) {
@@ -1578,7 +1657,7 @@ const roomTest018 = () => CC.witchOnlineEnabled === true;
 const roomWords018 = () => ({uk:["Створити нову кімнату?","018A: запуск партії та ставки ще не тестуються."],en:["Create a new room?","018A: match start and bets are not enabled yet."],ru:["Создать новую комнату?","018A: запуск партии и ставки пока отключены."],de:["Neuen Raum erstellen?","018A: Spielstart und Einsätze sind noch deaktiviert."]})[CC.getLang()];
 let roomBusy018 = false;
 async function createRoom() {
-  if (!roomTest018() || ROOM || roomBusy018) return;
+  if (!roomTest018() || ROOM || roomBusy018 || soloLocked() || resumeBusy) return;
   if(readSaved('room')){await resumeSaved();if(ROOM||readSaved('room'))return;}
   if (!CC.user) { tbMsg(m('login')); return; } UID = CC.user.uid;
   const deck = +$('o-cdeck').value, k = +$('o-cpl').value, lv = +$('o-clv').value;
@@ -1587,18 +1666,20 @@ async function createRoom() {
   roomBusy018 = true;
   try {
     const code=genCode();
+    if(clubPreview()){await createClub(code,{deck,k,lv});return;}
     const result=await CC.witchShopCall('witchRoomAction',{code,action:'create',meta:{deck,k,lv}});
     enterRoom(code,true,{room:result.room});
   } catch (e) { console.error('WITCH createRoom',e); tbMsg(m('noRoom')); } finally { roomBusy018 = false; }
 }
 async function joinRoom(codeArg) {
-  if (!roomTest018() || ROOM || roomBusy018) return;
+  if (!roomTest018() || ROOM || roomBusy018 || soloLocked() || resumeBusy) return;
   const code = String(typeof codeArg === 'string' ? codeArg : $('o-code').value).trim();
   if (!CC.isValidRoomCode(code)) { tbMsg(m('codeBad')); return; }
   if (!CC.user) { tbMsg(m('login')); return; } UID = CC.user.uid;
-  const saved=readSaved('room');if(saved&&saved.code!==code){await resumeSaved();if(ROOM||readSaved('room'))return;}
+  const saved=readSaved('room');if(saved){await resumeSaved();if(ROOM||readSaved('room'))return;}
   roomBusy018=true;
   try {
+    if(clubPreview()){await joinClub(code);return;}
     const result=await CC.witchShopCall('witchRoomAction',{code,action:'join'}),r=result.room;
     const hs=hostCheckpoint(r),plan=roomResumePlan(r,UID,hs);
     if(['lobby','host','guest','ready','fresh','paying','aborted'].includes(plan)){enterRoom(code,r.host===UID,{room:r,hostSave:plan==='host'?hs:null});return;}
@@ -1608,12 +1689,15 @@ async function joinRoom(codeArg) {
 }
 $('b-create').onclick = createRoom; $('b-join').onclick = () => joinRoom();
 function enterRoom(code, host, recovery=null) {
+  resetCommonSolo();clearTimeout(botT);
   stopRoomsWatch();
-  ROOM = code; HOST = host; RS = {}; betContext='';roomRetry=false; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; lastVer = null; overDone = null; lastAct = {}; MYIDS = [];
-  putSaved('room',{code});updateResume();
+  CLUB=recovery?.club||null;clubRaw=null;clubBusy=false;clubHostVersion=null;clubHostWriteId=null;clubIndexKey=null;
+  ROOM = code; HOST = host; RS = {}; betContext='';roomRetry=false; presIdx = null; stopTimer(false); startedG = false; paying = false; refunding = false; claimed = false; lastVer = null; lastSoundRound=null; overDone = null; lastAct = {}; MYIDS = [];
+  if(CLUB)clubSaved('room',CLUB.savedMembership());else putSaved('room',{code});updateResume();
   G=null;
-  if(recovery){RS={...recovery.room};if(recovery.hostSave){startedG=true;restoreGame(recovery.hostSave,true);}}
+  if(recovery){RS={...recovery.room};if(!CLUB&&recovery.hostSave){startedG=true;restoreGame(recovery.hostSave,true);}}
   CHAT=[];chatSeen={};chatFirst=true;signalSeen={};signalFirst=true;unread=0;$('chat-log').replaceChildren();updateChatBtn();
+  if(CLUB){enterClubSubscriptions(recovery.raw);return;}
   L('phase', v => { RS.phase = v; onPhase(); });
   L('meta', v => { RS.meta = v; maybeHostStart(); uiLobby(); if (!HOST && RS.state && RS.seats) applyPublic(); });
   L('roundId', v => {RS.roundId=v;maybeHostStart();uiLobby();watchPay();sparkSync();if(RS.state?.over)settleOnline();});
@@ -1639,6 +1723,7 @@ function enterRoom(code, host, recovery=null) {
 function leaveLocal() {
   cancelVoice();$('chat-log').replaceChildren();disarmPresence(); stopTimer(false); removeLobby();
   unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = []; clearTimeout(botT);
+  if(CLUB){CLUB.close();CLUB=null;clubRaw=null;clearTimeout(clubPumpTimer);clubPumpTimer=null;clubBusy=false;}
   ROOM = null; HOST = false; RS = {}; G = null; ME = 0; MYIDS = []; CHAT = []; unread = 0; resetNarrationHistory(null);CC.clearNarration();
   $('chat-panel').hidden = true; $('btn-chat').setAttribute('aria-expanded', 'false'); updateChatBtn();
   $('game').hidden = true; $('welcome').hidden = false; openTable('online');
@@ -1677,15 +1762,20 @@ async function leaveRoom() {
 }
 $('b-leave').onclick = leaveRoom;
 // Lobby index is maintained atomically by the local emulator callable.
-function publishLobby(){}
-function removeLobby(){}
+function publishLobby(){
+ if(!CLUB||!HOST||!RS.meta)return;
+ const listing=RS.actualPhase==='lobby'?{host:RS.seats?.[0]?.nick||nick(),deck:RS.meta.deck,k:RS.meta.k,lv:RS.meta.lv,taken:Object.values(RS.seats||{}).filter(Boolean).length}:null;
+ const key=JSON.stringify(listing);if(key===clubIndexKey)return;clubIndexKey=key;
+ R.set(R.ref(R.db,'lobby/witchClub020a/'+ROOM),listing?{...listing,ts:Date.now()}:null).catch(()=>{clubIndexKey=null;});
+}
+function removeLobby(){if(CLUB&&HOST)R.set(R.ref(R.db,'lobby/witchClub020a/'+ROOM),null).catch(()=>{});}
 // присутність: прапорець connected у seats/{i}/connected, скидається через onDisconnect
-const presRef = () => R.ref(R.db, `rooms/witch_${ROOM}/seats/${presIdx}/connected`);
+const presRef = () => CLUB?R.ref(R.db,CLUB.path+'/presence/'+UID+'/'+clubPresence):R.ref(R.db, `rooms/witch_${ROOM}/seats/${presIdx}/connected`);
 let presenceEpoch=0,presenceTask=Promise.resolve();
 function armPresence() {
  if(!ROOM||presIdx==null||leaveBusy)return;
  const epoch=++presenceEpoch,r=presRef(),code=ROOM,uid=UID;
- presenceTask=onDisconnect(r).set(false).then(async()=>{
+ presenceTask=onDisconnect(r).set(CLUB?null:false).then(async()=>{
   if(epoch!==presenceEpoch||ROOM!==code||UID!==uid||leaveBusy){await onDisconnect(r).cancel();return;}
   await R.set(r,true);
  }).catch(()=>{});
@@ -1693,18 +1783,19 @@ function armPresence() {
 function setupPresence() {
   if (presIdx != null) return;
   const idx = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); if (idx == null) return;
-  presIdx = idx; unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
+  presIdx = idx; if(CLUB)clubPresence=crypto.randomUUID(); unsub.push(R.onValue(R.ref(R.db, '.info/connected'), sn => { if (sn.val() === true) armPresence(); }));
 }
 function disarmPresence(){
  ++presenceEpoch;const r=ROOM&&presIdx!=null?presRef():null,task=presenceTask;presIdx=null;
  if(!r)return Promise.resolve();
- return Promise.resolve(task).then(()=>onDisconnect(r).cancel()).catch(()=>{});
+ const common=!!CLUB,owner=UID;
+ return Promise.resolve(task).then(async()=>{if(common&&CC.auth?.currentUser?.uid===owner)await R.set(r,null);await onDisconnect(r).cancel();}).catch(()=>{});
 }
 function toLobby() {
   if (!HOST || !RS.payoutDone || !allClaimed()) {tbMsg(lobbyWords()[28]);return;}
   roomAction('rematch').catch(()=>tbMsg(lobbyWords()[23]));
 }
-function maybeHostStart(){if(HOST&&RS.phase==='play'&&RS.roundId&&RS.meta&&Object.values(RS.seats||{}).filter(Boolean).length===RS.meta.k&&!startedG&&!RS.state?.gid){startedG=true;start();}}
+function maybeHostStart(){if(CLUB){scheduleClubPump();return;}if(HOST&&RS.phase==='play'&&RS.roundId&&RS.meta&&Object.values(RS.seats||{}).filter(Boolean).length===RS.meta.k&&!startedG&&!RS.state?.gid){startedG=true;start();}}
 function onPhase() {
   const ph = RS.phase;
   if (ph == null) { if (RS.seen) {forgetSaved("room");forgetSaved("host");forgetSaved("hostAck");leaveLocal();} return; }
@@ -1717,6 +1808,7 @@ function onPhase() {
   uiLobby(); publishLobby();
 }
 function uiLobby() {
+  const focusBefore=document.activeElement;
   const inRoom = !!ROOM; const local=witchLocalTest();
   $('public-practice').hidden=local;$('public-practice').textContent=publicModeWords()[0];
   $('public-online-notice').hidden=roomTest018();$('public-online-notice').textContent=publicModeWords()[1];
@@ -1732,16 +1824,22 @@ function uiLobby() {
   $('lobby-payout').hidden=!policy;
   let ready=0;
   $('room-code').textContent = m('roomCode', ROOM, k) + ' ' + [m('dkN', RS.meta.deck), m('lv' + RS.meta.lv)].join(' · ');
-  const ul = $('lobby-seats'); ul.innerHTML = '';
+  const ul = $('lobby-seats');
+  while(ul.children.length>k)ul.lastElementChild.remove();
   for (let i = 0; i < k; i++) {
-    const x = seats[i], li = document.createElement('li'), who = document.createElement('span'), av = document.createElement('span'), nm = document.createElement('span'), st = document.createElement('span');
-    who.className = 'who'; av.className = 'av'; av.setAttribute('aria-hidden', 'true');
+    const x = seats[i];let li=ul.children[i];
+    if(!li){
+      li=document.createElement('li');const who=document.createElement('span'),av=document.createElement('span'),nm=document.createElement('span'),st=document.createElement('span');
+      who.className='who';av.className='av';av.setAttribute('aria-hidden','true');
+      who.append(av,nm);li.append(who,st);ul.appendChild(li);
+    }
+    const [who,st]=li.children,[av,nm]=who.children;
+    const changeText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
     if (x) { participantAvatar(av,{name:x.nick,uid:x.uid,bot:!!x.bot});
       const b=x.uid?bets[x.uid]:null,ok=!!x.bot||b?.confirmed===true; if(ok)ready++;
-      nm.textContent=x.nick+(x.uid===UID?' — '+w[12]:'')+(i===0?' — '+w[11]:'');
-      st.textContent=(ok?w[8]:w[9])+(b?.confirmed?' · '+b.amount+' 💎':'');st.className='seat-state'+(ok?' ready':'');
-    } else {av.textContent='?';nm.textContent=m('seat',i+1,m('free'));}
-    who.append(av, nm); li.append(who, st); ul.appendChild(li);
+      changeText(nm,x.nick+(x.uid===UID?' — '+w[12]:'')+(i===0?' — '+w[11]:''));
+      changeText(st,(ok?w[8]:w[9])+(b?.confirmed?' · '+b.amount+' 💎':''));st.className='seat-state'+(ok?' ready':'');
+    } else {av.style.backgroundImage='';changeText(av,'?');changeText(nm,m('seat',i+1,m('free')));changeText(st,'');st.className='';}
   }
   let pot = 0; humans().forEach(x => { const b = bets[x.uid]; if (b && b.confirmed) pot += b.amount | 0; });
   $('pot').textContent = m('pot', pot); $('lobby-balance').textContent=boardLabels()[3]+': '+gems()+' 💎'; $('l-bet').textContent = m('bet', minBet(), balance());
@@ -1757,17 +1855,19 @@ function uiLobby() {
   const ctx=ROOM+':'+ph+':'+RS.roundId;
   if(ctx!==betContext){betContext=ctx;$('i-bet').value=String(bets[UID]?.amount??minBet());}
   syncBetInput();
+  keepUpdatedFocus(document,focusBefore,$('table-modal'),$('room-ready'));
   $('room-msg').textContent=ph==='lobby'&&!HOST?w[13]:ph==='ready'?(ready===k?w[22]:bets[UID]?.confirmed?w[25]+'. '+w[15]:w[14]):ph==='paying'?m('paying'):ph==='aborted'?({uk:'Партію скасовано. Ставки повертаються учасникам.',en:'Round cancelled. Bets are being refunded.',ru:'Партия отменена. Ставки возвращаются.',de:'Runde abgebrochen. Einsätze werden erstattet.'})[CC.getLang()]:'';
 
 }
 let prevBets = {};
-$('b-copy-code').onclick = () => copyText(ROOM); $('b-copy-link').onclick = () => copyText(location.origin + location.pathname + '?room=' + ROOM);
+$('b-copy-code').onclick = () => copyText(ROOM); $('b-copy-link').onclick = () => copyText(location.origin + location.pathname + '?room=' + ROOM + (CLUB?'&club020a=1':''));
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); tbMsg(m('copied')); }
   catch (e) { try { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); tbMsg(m('copied')); } catch (e2) { tbMsg(m('copyFail')); } }
 }
 async function roomAction(action,extra={}){
  const code=ROOM;if(!code||!roomTest018())throw Error('Room unavailable');
+ if(CLUB)return clubRoomAction(action,extra);
  return CC.witchShopCall('witchRoomAction',{code,action,roundId:RS.roundId??null,...extra});
 }
 async function writeBet(){
@@ -1779,6 +1879,7 @@ async function writeBet(){
 }
 $('b-bet').onclick=writeBet;
 async function watchPay(){
+ if(CLUB){scheduleClubPump();return;}
  if(!HOST||RS.phase!=='ready'||!RS.roundId||!RS.meta||roomOpBusy||roomRetry)return;
  const bets=RS.bets||{};
  if(Object.values(RS.seats||{}).filter(Boolean).length!==RS.meta.k||!humans().length||!humans().every(x=>bets[x.uid]?.confirmed&&validRoomBet(bets[x.uid].amount,RS.meta.lv)))return;
@@ -1804,6 +1905,7 @@ $('b-retry-room').onclick=()=>{roomRetry=false;if(RS.phase==='aborted'){roomActi
 // ---------- синхронізація стану ----------
 function pub(msg, isStart, notes) {
   if (!ROOM || !HOST || !G) return;
+  if(CLUB)throw Error('legacy-publish-disabled');
   const hands = {}; G.p.forEach(p => { if (p.uid) hands[p.uid] = p.hand.map(c => c.id); });
   const ver=Date.now()+Math.random(),code=ROOM,uid=UID,checkpoint={version:1,ver,game:JSON.parse(JSON.stringify(G)),msg};putSaved('host',checkpoint);
   R.update(rref(), { hands, voicePrivate:privateEvents(notes||[],G.p,ver,G.gid), state: {
@@ -1814,6 +1916,7 @@ function pub(msg, isStart, notes) {
 }
 function applyPublic() {
   const st = RS.state; if (HOST || !st || !RS.meta || !RS.seats) return;
+  if(lastSoundRound!==st.gid){lastSoundRound=st.gid;lastVer=null;RS.voiceWait=null;RS.voiceExpired=null;}
   const me = Object.keys(RS.seats || {}).find(k => RS.seats[k] && RS.seats[k].uid === UID); if(me==null)return;ME=+me;if(MYIDS.length!==(st.cnt?.[ME]|0))return;
   cur = { deck: RS.meta.deck, k: RS.meta.k, lv: RS.meta.lv }; mkDeck(cur.deck);
   const names = st.names || [], A = a => a || [];
@@ -1821,22 +1924,23 @@ function applyPublic() {
     p: names.map((nm, i) => ({ id: i, name: nm, bot: !!A(st.bots)[i], out: !!A(st.out)[i], auto: !!A(st.auto)[i], hand: i === ME ? MYIDS.map(id => CARD[id]).filter(Boolean) : new Array(A(st.cnt)[i] | 0).fill(0) })) };
   const nt=Object.values(st.nt||{}).map(([k,t,e],i)=>{
     const rec=RS.voicePrivate, val=rec?.gid===st.gid&&rec.ver===st.ver?rec.items?.[i]:null;
-    return {k,t,e:e&&e.actor===ME&&val?{...e,...val}:e};
+    return {k,t,e:viewerEvent(e,val,ME)};
   });
   // DB callbacks can arrive in either order. Wait briefly for the personal draw/discard.
-  const need=nt.some(n=>n.e?.actor===ME&&((n.e.type==='draw'&&!n.e.card)||(n.e.type==='pair'&&n.e.named&&!n.e.rank)));
-  if(st.ver!==lastVer&&need&&RS.voiceWait!==st.ver){RS.voiceWait=st.ver;const code=ROOM;setTimeout(()=>{if(ROOM===code&&RS.state?.ver===st.ver){RS.voiceExpired=st.ver;applyPublic();}},500);return;}
+  const need=nt.some(n=>n.e&&(n.e.actor===ME&&((n.e.type==='draw'&&!n.e.card)||(n.e.type==='pair'&&n.e.named&&!n.e.rank))||n.e.target===ME&&n.e.type==='draw'&&typeof n.e.witchTaken!=='boolean'));
+  if(st.ver!==lastVer&&need&&RS.voiceWait!==st.ver){RS.voiceWait=st.ver;const code=ROOM;setTimeout(()=>{if(ROOM===code&&RS.state?.gid===st.gid&&RS.state?.ver===st.ver){RS.voiceExpired=st.ver;applyPublic();}},500);return;}
   if(st.ver!==lastVer&&need&&RS.voiceExpired!==st.ver)return;
   const events=nt.map(n=>localizedNote(n,ME)),vis=events.map(n=>n.text).filter(Boolean).join(' ');
   $('welcome').hidden = true; $('game').hidden = false; closeTable(); render(st.ver===lastVer?$('status').textContent:(vis||m('welcome')));
   if (st.ver !== lastVer) {
-    lastVer=st.ver;narrateEvents(events,G.gid);if(nt.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12'))G.last={seat:ME,witch:1};playNotes(nt);
+    lastVer=st.ver;narrateEvents(events,G.gid);if(st.start)window.witchPlayEvent?.('match-start');if(nt.some(n=>n.e?.type==='draw'&&n.e.actor===ME&&n.e.card==='s12'))G.last={seat:ME,witch:1};playNotes(nt);
   }
   const tt = st.timer;
   if (tt && !G.over) { if (!tm || tm.key !== tt.id) { tm = { ids: tt.ids || [], key: tt.id, until: Date.now() + tt.left }; runTick(); announceConnection(m('tmrStart', namesOf(tm.ids), 60)); } showTimer(); } else if (tm) stopTimer(false);
   if (G.over) onOver();
 }
 function onActions(all) {
+  if(CLUB)return;
   if (!G || G.over) return;
   const jobs = [];
   Object.keys(all).forEach(u => Object.keys(all[u] || {}).forEach(k => { const id = u + '/' + k; if (!lastAct[id]) { lastAct[id] = 1; jobs.push([k, u, all[u][k]]); } }));
@@ -1846,18 +1950,9 @@ function onActions(all) {
     R.set(rref('actions/' + u + '/' + k), null).catch(() => {});
   });
 }
-// ---------- банк: порівну між усіма, хто не залишився Відьмою ----------
-function splitEqual(pot, uids) { const n = uids.length, out = {}, base = Math.floor(pot / n); uids.forEach(u => { out[u] = base; }); out[uids[0]] += pot - base * n; return out; }
-function onlineShares(game, bets) {
-  const paid = game.p.filter(p => p.uid && bets[p.uid] && bets[p.uid].paid);
-  const pot = paid.reduce((t,p) => t + (bets[p.uid].amount | 0), 0);
-  const winners = game.fin.map(i => game.p[i]).filter(p => p.uid && bets[p.uid]?.paid && p.id !== game.witch).map(p => p.uid);
-  if (!game.p[game.witch]?.uid || !winners.length) return Object.fromEntries(paid.map(p => [p.uid,bets[p.uid].amount | 0]));
-  const shares = splitEqual(pot,winners);
-  paid.forEach(p => { if (!(p.uid in shares)) shares[p.uid] = 0; });
-  return shares;
-}
+// ---------- завершення поточної (історичної) онлайн-кімнати ----------
 async function settleOnline(){
+ if(CLUB){scheduleClubPump();return;}
  if(!ROOM||RS.phase!=='play'||RS.economy!=='atomic018b'||!RS.roundId||!RS.state?.over||RS.payoutDone||roomSettlementBusy||roomRetry)return;
  roomSettlementBusy=true;
  try{await roomAction('settle',{gid:RS.state.gid});}
@@ -1865,9 +1960,15 @@ async function settleOnline(){
  finally{roomSettlementBusy=false;uiLobby();}
 }
 function allClaimed(){return humans().length>0&&humans().every(x=>RS.claimed?.[x.uid]===true);}
-function updateAgain(){if(G?.over&&HOST)$('b-again').disabled=!RS.payoutDone||!allClaimed();}
+function updateAgain(){if(G?.over&&HOST){
+ const focused=document.activeElement===$('b-again');
+ $('b-again').disabled=!RS.payoutDone||!allClaimed();
+ $('b-again').setAttribute('aria-disabled',String($('b-again').disabled));
+ if(focused&&$('b-again').disabled)restoreFocus(document,$('b-menu'),$('h-game'));
+}}
 let sparkSyncBusy=false;
 async function sparkSync(){
+ if(CLUB){scheduleClubPump();return;}
  if(sparkSyncBusy||!ROOM||!RS.roundId||!(RS.phase==='paying'||RS.phase==='aborted'||RS.phase==='play'&&RS.payoutDone))return;
  if(RS.claimed?.[UID]){claim();return;}
  const code=ROOM,round=RS.roundId;sparkSyncBusy=true;
@@ -1878,10 +1979,10 @@ async function sparkSync(){
 setInterval(()=>{if(ROOM){sparkSync();if(RS.state?.over&&!RS.payoutDone){roomRetry=false;settleOnline();}else if(HOST&&RS.phase==='ready'&&!roomOpBusy){roomRetry=false;watchPay();}}},3500);
 function claim(){
  const sh=RS.shares||{},b=RS.bets?.[UID],gid=RS.state?.gid,ownSeat=Object.keys(RS.seats||{}).find(i=>RS.seats[i]?.uid===UID);
- if(ownSeat==null||claimed||!RS.claimed?.[UID]||RS.economy!=='atomic018b'||!b?.paid||!gid||!Object.prototype.hasOwnProperty.call(sh,UID))return;
- claimed=true;const amt=sh[UID];
+ if(ownSeat==null||claimed||!RS.claimed?.[UID]||!['atomic018b',WITCH_CLUB_PROTOCOL].includes(RS.economy)||!b?.paid||!gid||!Object.prototype.hasOwnProperty.call(sh,UID))return;
+ claimed=true;const amt=sh[UID];if(amt>0&&!RS.refund&&RS.state.witch!==+ownSeat)window.witchPlayEvent?.('gem-reward');
  if(CC.profile?.witchStats?.online){ST.online=Object.assign(EMPTY(),CC.profile.witchStats.online);saveStats();}
- const text=amt?(RS.state.witch!==+ownSeat?m('payWin',amt):m('payBack',amt)):m('payLose');$('witch-payment-live').textContent=text;say(text,true,'reward');
+ const text=amt?(RS.refund||RS.state.witch===+ownSeat?m('payBack',amt):m('payWin',amt)):m('payLose');$('witch-payment-live').textContent=text;say(text,true,'reward');
 }
 // ---------- таймер очікування 60 с: лише для гравця, який вийшов або втратив зв'язок ----------
 const WAIT = 60000; let tm = null, tmTick = null;
@@ -1896,14 +1997,14 @@ function showTimer() {
   const el = $('timer'); if (!tm || !G || G.over) { el.hidden = true; el.textContent = ''; return; }
   el.hidden = false; el.textContent = m('tmr', namesOf(tm.ids), Math.max(0, Math.ceil((tm.until - Date.now()) / 1000)));
 }
-function stopTimer(pubIt) { const had = !!tm; tm = null; clearInterval(tmTick); tmTick = null; showTimer(); if (had && pubIt && ROOM && HOST && G) R.update(rref('state'), { timer: null }).catch(() => {}); }
-function runTick() { if (tmTick) return; tmTick = setInterval(() => { showTimer(); if (ROOM && HOST && tm && Date.now() >= tm.until) expire(); }, 1000); }
+function stopTimer(pubIt) { const had = !!tm; tm = null; clearInterval(tmTick); tmTick = null; showTimer(); if (had && pubIt && ROOM && HOST && G && !CLUB) R.update(rref('state'), { timer: null }).catch(() => {}); }
+function runTick() { if (tmTick) return; tmTick = setInterval(() => { showTimer(); if (ROOM && HOST && tm && Date.now() >= tm.until) {if(CLUB)scheduleClubPump();else expire();} }, 1000); }
 function checkTimer() {
   if (!ROOM || !HOST || !G || G.over) { if (tm) stopTimer(false); return; }
   const ids = awayIds(); if (!ids.length) { if (tm) stopTimer(true); return; }
   const key = [G.gid, G.stage, G.turn, G.sub, G.disc, ids.join(',')].join(':'); if (tm && tm.key === key) return;
   tm = { ids, key, until: Date.now() + WAIT }; announceConnection(m('tmrStart', namesOf(ids), 60)); showTimer(); runTick();
-  R.update(rref('state'), { timer: { ids, left: WAIT, id: key } }).catch(() => {});
+  if(!CLUB)R.update(rref('state'), { timer: { ids, left: WAIT, id: key } }).catch(() => {});
 }
 function expire() {
   const t = tm; stopTimer(false); if (!t || !G || G.over) return;
@@ -1915,9 +2016,414 @@ function expire() {
   else botMove();
 }
 function syncPresence() {
+  if(CLUB){scheduleClubPump();return;}
   if (!HOST || !G || G.over) return;
   G.p.forEach(p => { if (p.uid && p.sub && seatConn(p.id)) { p.sub = false; announceConnection(m('rtnM', p.name)); } });
   botTimer();
+}
+
+// Common solo preview. Never apply a move to the visible hand until its
+// revision is confirmed. The old local-only game remains a separate path.
+const soloWords=()=>({uk:['Збереження партії…','Партію оновлено з іншого пристрою.','Збереження не підтверджено. Відновлюємо стан.','Замінити незавершену збережену партію новою?'],
+ en:['Saving match…','Match updated from another device.','Save unconfirmed. Recovering state.','Replace the unfinished saved match with a new one?'],
+ ru:['Сохранение партии…','Партия обновлена с другого устройства.','Сохранение не подтверждено. Восстанавливаем состояние.','Заменить незавершённую сохранённую партию новой?'],
+ de:['Partie wird gespeichert…','Partie auf anderem Gerät aktualisiert.','Speicherung unbestätigt. Spielstand wird wiederhergestellt.','Unfertige gespeicherte Partie durch eine neue ersetzen?']}[CC.getLang()]);
+function sameSolo(a){return soloSession===a&&!ROOM&&CC.user?.uid===a.uid&&CC.auth?.currentUser?.uid===a.uid;}
+function resetCommonSolo(){clearTimeout(soloRetryTimer);soloRetryTimer=null;soloSession=null;soloCP=null;soloBusy=false;soloUncertain=false;}
+function newSoloSession(uid){
+ return makeWitchSolo({core:CC,uid,currentUid:()=>CC.auth?.currentUser?.uid,newId:newWitchId,
+  validate:g=>validCheckpoint(g)&&g.p.every((p,i)=>p.bot===(i>0)&&p.uid===null),
+  readIntent:()=>readSaved('soloPaid'),saveIntent:x=>clubSaved('soloPaid',x),
+  clearIntent:id=>{if(readSaved('soloPaid')?.id===id)forgetSaved('soloPaid');}});
+}
+function planSolo(mutate,initial=null){
+ const prior=G,oldCur=cur,oldME=ME,capture={notes:null,isStart:!!initial};captureTransition=capture;
+ try{
+  if(initial){
+   G=buildGame(initial);G.gid=initial.gid;ME=0;
+   const notes=[];N(notes,'res','',{type:'greeting'});startPairs(notes);step(notes,true);
+  }else{if(!prior)return null;G=JSON.parse(JSON.stringify(prior));if(!mutate())return null;}
+  if(!capture.notes||!validCheckpoint(G))throw Error('invalid-solo-transition');
+  return JSON.parse(JSON.stringify({game:G,notes:capture.notes,isStart:capture.isStart}));
+ }finally{G=prior;cur=oldCur;ME=oldME;captureTransition=null;}
+}
+function acceptSolo(a,cp){
+ if(!sameSolo(a))return false;
+ if(!cp)throw Error('solo-checkpoint-missing');
+ const fresh=!G||G.gid!==cp.round,changed=fresh||soloCP?.revision!==cp.revision;
+ soloCP=cp;soloOwner=a.uid;G=JSON.parse(JSON.stringify(cp.state.game));cur={deck:G.deck,k:G.n,lv:G.lv};ME=0;mkDeck(G.deck);
+ G.p.forEach(p=>p.hand=p.hand.map(c=>CARD[c.id]));
+ if(fresh){overDone=null;selA=selB=mineSnap=null;resetNarrationHistory(G.gid);$('reveal').hidden=true;}
+ putSaved('soloCloud',{round:cp.round});updateResume();
+ $('welcome').hidden=true;$('game').hidden=false;$('end').hidden=!G.over;
+ if(fresh){$('b-retry-reward').hidden=true;closeTable();}
+ const notes=cp.state.notes||[],events=notes.map(n=>localizedNote(n,ME));
+ render(events.map(n=>n.text).filter(Boolean).join(' ')||m('welcome'));
+ if(changed){narrateEvents(events,G.gid);playNotes(notes);if(cp.state.isStart)window.witchPlayEvent?.('match-start');}
+ if(G.over)onOver();
+ else if(fresh)($('g-hand').querySelector('button')||$('h-game')).focus();
+ return true;
+}
+function soloFinish(a){
+ if(!sameSolo(a))return;
+ soloBusy=false;
+ if(!soloUncertain&&$('witch-payment-live').textContent===soloWords()[0])$('witch-payment-live').textContent='';
+ if(G&&soloCP){render($('status').textContent);if(!soloUncertain)botTimer();}
+ if(soloUncertain&&!soloRetryTimer)soloRetryTimer=setTimeout(()=>{soloRetryTimer=null;recoverCommonSolo(a);},3500);
+}
+async function recoverCommonSolo(a){
+ if(!sameSolo(a)||soloBusy)return;
+ soloBusy=true;clearTimeout(botT);
+ try{
+  const cp=await a.recover();if(!sameSolo(a))return;
+  soloUncertain=false;
+  if(cp)acceptSolo(a,cp);else{forgetSaved('soloCloud');G=null;resetCommonSolo();$('game').hidden=true;$('welcome').hidden=false;openTable('bots');}
+ }catch(e){if(sameSolo(a)){soloUncertain=true;resumeMessage(soloWords()[2]);}}
+ finally{soloFinish(a);}
+}
+async function resumeCommonSolo(){
+ const uid=CC.user?.uid;if(!uid||soloBusy||roomBusy018)return false;
+ const a=newSoloSession(uid);soloSession=a;soloCP=null;soloBusy=true;clearTimeout(botT);
+ try{
+  const cp=await a.recover();if(!sameSolo(a))return false;
+  if(!cp){forgetSaved('soloCloud');resetCommonSolo();return false;}
+  soloUncertain=false;acceptSolo(a,cp);return true;
+ }catch(e){if(sameSolo(a)){soloUncertain=true;resumeMessage(soloWords()[2]);}return true;}
+ finally{soloFinish(a);}
+}
+async function runSoloMove(mutate,paid=null){
+ if(!commonSolo()||soloLocked()||roomBusy018||!G||G.over||!soloCP)return;
+ const a=soloSession,cp=soloCP;soloBusy=true;clearTimeout(botT);
+ $('witch-payment-live').textContent=soloWords()[0];refreshPairSelection();$('b-shuf').disabled=$('b-autod').disabled=true;
+ try{
+  const plan=planSolo(mutate);if(!plan)return;
+  if(paid){
+   const r=await a.paid(cp,paid,plan);if(!sameSolo(a))return;
+   acceptSolo(a,r.checkpoint);
+   if(r.state==='refunded')payNotice(payMsg(2));else if(r.state==='insufficient')payNotice(m('noGems'));
+   else if(r.state!=='confirmed')payNotice(payMsg(0));
+  }else{
+   const r=await a.save(cp,plan);if(!sameSolo(a))return;
+   acceptSolo(a,r.checkpoint);if(!r.saved)resumeMessage(soloWords()[1]);
+  }
+ }catch(e){if(sameSolo(a)){soloUncertain=true;resumeMessage(soloWords()[2]);}}
+ finally{soloFinish(a);}
+}
+async function startCommonSolo(direct){
+ const uid=CC.user?.uid;if(!uid||soloLocked()||roomBusy018)return;
+ const a=newSoloSession(uid),prior=readSaved('bots');soloSession=a;soloCP=null;soloBusy=true;clearTimeout(botT);$('b-start').disabled=true;
+ try{
+  const cp=await a.recover();if(!sameSolo(a))return;
+  // Don't replace completed durable evidence until its common result is acknowledged.
+  if(cp?.state.game.over){const c=soloResult(cp.state.game);if(!c)throw Error('invalid-solo-result');await submitSolo(c,uid);}
+  if(prior?.game?.over){const c=soloResult(prior.game);if(c)await submitSolo(c,uid);}
+  if(!sameSolo(a))return;
+  if(cp&&!cp.state.game.over&&!confirm(soloWords()[3])){acceptSolo(a,cp);return;}
+  if(!cp&&prior?.game&&!prior.game.over&&!confirm(({uk:'Замінити незавершену локальну партію?',en:'Replace unfinished local match?',ru:'Заменить незавершённую локальную партию?',de:'Unfertige lokale Partie ersetzen?'})[CC.getLang()])){resetCommonSolo();return;}
+  const initial={deck:+$('o-deck').value,k:+$('o-pl').value,lv:+$('o-lv').value,gid:newWitchId()};
+  const auto=!direct&&$('o-autod').checked;
+  const r=await a.save(cp,planSolo(()=>true,initial));if(!sameSolo(a))return;
+  if(!r.checkpoint)throw Error('solo-save-unconfirmed');
+  acceptSolo(a,r.checkpoint);
+  if(!r.saved){resumeMessage(soloWords()[1]);return;}
+  forgetSaved('bots');
+  // Initial auto is a separate atomic paid transition from the saved hand.
+  if(auto&&!G.over&&!G.p[0].out){
+   const plan=planSolo(()=>actAuto(0));
+   if(plan){const paid=await a.paid(soloCP,'auto',plan);if(!sameSolo(a))return;acceptSolo(a,paid.checkpoint);
+    if(paid.state==='insufficient')payNotice(m('noGems'));else if(paid.state==='refunded')payNotice(payMsg(2));else if(paid.state!=='confirmed')payNotice(payMsg(0));}
+  }
+ }catch(e){if(sameSolo(a)){soloUncertain=true;resumeMessage(soloWords()[2]);}}
+ finally{if(sameSolo(a)||!soloSession)$('b-start').disabled=false;soloFinish(a);}
+}
+
+// Common-room preview. No legacy wallet calls on this path.
+function clubSaved(kind,value){
+ const key=resumeKey(kind),json=JSON.stringify(value);
+ localStorage.setItem(key,json);
+ if(localStorage.getItem(key)!==json)throw Error('local-checkpoint-unavailable');
+}
+function makeClub(code,saved=null){
+ const uid=CC.auth?.currentUser?.uid;
+ return makeWitchClubRoom({core:CC,code,uid,saved,currentUid:()=>CC.auth?.currentUser?.uid,
+   readRoom:async path=>(await R.get(R.ref(R.db,path))).val()});
+}
+const readClubRaw=async a=>(await R.get(R.ref(R.db,a.path))).val();
+async function createClub(code,meta){
+ const a=makeClub(code);
+ if(await readClubRaw(a))throw Error('room-code-collision');
+ clubSaved('room',{...a.savedMembership(),intent:{type:'create',meta}});
+ await a.create(meta,nick());await openClub(a);
+}
+async function joinClub(code){
+ const a=makeClub(code),raw=await readClubRaw(a);
+ if(!raw||raw.protocol!==WITCH_CLUB_PROTOCOL)throw Error('room-missing');
+ const view=projectWitchClubRoom(raw,a.context.uid);
+ if(!view.member&&(view.actualPhase!=='lobby'||Object.keys(view.seats).length>=view.meta.k))throw Error('room-full');
+ clubSaved('room',{...a.savedMembership(),intent:{type:'join'}});
+ await a.join(nick());await openClub(a);
+}
+async function resumeClub(saved){
+ const a=makeClub(saved.code,saved);let raw=await readClubRaw(a);
+ if(!raw&&saved.intent?.type==='create'){await a.create(saved.intent.meta,nick());raw=await readClubRaw(a);}
+ if(raw?.protocol!==WITCH_CLUB_PROTOCOL)throw Error('room-missing');
+ const view=projectWitchClubRoom(raw,a.context.uid);
+ if(!view.member&&saved.intent?.type==='join'){await a.join(nick());raw=await readClubRaw(a);}
+ await openClub(a,raw);return true;
+}
+async function openClub(a,raw=null){
+ raw=raw??await readClubRaw(a);
+ if(CC.auth?.currentUser?.uid!==a.context.uid||CC.user?.uid!==a.context.uid)throw Error('room-account-changed');
+ const view=projectWitchClubRoom(raw,a.context.uid);
+ if(!view?.member)throw Error('room-membership');
+ UID=a.context.uid;enterRoom(a.context.room,view.host===UID,{club:a,room:view,raw});
+}
+function enterClubSubscriptions(raw){
+ const a=CLUB;
+ const listen=R.onValue(R.ref(R.db,a.path),snap=>{if(sameClub(a))acceptClubSnapshot(snap.val());},
+   ()=>{if(sameClub(a))resumeMessage(resumeWords()[3]);});
+ unsub.push(listen);
+ if(raw)acceptClubSnapshot(raw);else openTable('online');
+}
+function acceptClubSnapshot(raw){
+ if(!CLUB)return;
+ if(!raw){resumeMessage(resumeWords()[3]);return;}
+ let view;
+ try{view=projectWitchClubRoom(raw,UID);}catch(e){resumeMessage(resumeWords()[3]);return;}
+ if(!view.member){resumeMessage(resumeWords()[2]);return;}
+ const prev=RS,phaseChanged=!clubRaw||prev.actualPhase!==view.actualPhase||prev.roundId!==view.roundId;
+ if(prev.roundId===view.roundId&&prev.state?.ver>view.state?.ver)return;
+ clubRaw=raw;RS=view;RS.seen=true;HOST=view.host===UID;
+ if(phaseChanged){
+   if(view.actualPhase==='lobby'){clubHostVersion=null;clubHostWriteId=null;forgetSaved('host');forgetSaved('hostAck');}
+   if(view.actualPhase==='aborted'){clearTimeout(botT);stopTimer(false);G=null;$('game').hidden=true;}
+   onPhase();
+ }
+ if(phaseChanged||JSON.stringify([prev.seats,prev.bets,prev.claimed])!==JSON.stringify([view.seats,view.bets,view.claimed]))uiLobby();
+ setupPresence();publishLobby();
+ if(!HOST&&view.phase==='play'&&view.state&&(phaseChanged||lastSoundRound!==view.state.gid||lastVer!==view.state.ver)){
+   MYIDS=Object.values(view.hands||{});applyPublic();
+ }
+ if(HOST&&!clubBusy)adoptClubHost();
+ if(!clubBusy)claim();updateAgain();
+ if(JSON.stringify(prev.chat)!==JSON.stringify(view.chat)||chatFirst)onChat(view.chat);
+ if(JSON.stringify(prev.signals)!==JSON.stringify(view.signals)||signalFirst)onSignals(view.signals);
+ scheduleClubPump();
+}
+function adoptClubHost(){
+ if(!HOST||!CLUB||!['play','over'].includes(RS.actualPhase)||!RS.state)return false;
+ if(G?.gid===RS.state.gid&&clubHostVersion===RS.state.ver&&clubHostWriteId===RS.state.writeId)return true;
+ const saved=[readSaved('host'),readSaved('hostAck')].find(x=>hostPlanMatches(x,RS.state));
+ if(!saved||!validCheckpoint(saved.game)){
+   if(RS.actualPhase==='over'){
+     const was=HOST;HOST=false;MYIDS=Object.values(RS.hands||{});applyPublic();HOST=was;
+     $('b-again').hidden=false;clubHostVersion=RS.state.ver;clubHostWriteId=RS.state.writeId;updateAgain();return false;
+   }
+   G=null;$('game').hidden=true;if($('table-modal').hidden)openTable('online');resumeMessage(resumeWords()[4]);return false;
+ }
+ if(RS.actualPhase==='play'&&!canResumeWitchHost(clubRaw,CLUB.savedMembership(),saved,UID,ROOM)){
+   G=null;$('game').hidden=true;if($('table-modal').hidden)openTable('online');resumeMessage(resumeWords()[4]);return false;
+ }
+ try{clubSaved('hostAck',saved);}catch(e){resumeMessage(resumeWords()[3]);return false;}
+ const first=!G||G.gid!==saved.game.gid;
+ G=JSON.parse(JSON.stringify(saved.game));cur={deck:G.deck,k:G.n,lv:G.lv};mkDeck(G.deck);
+ G.p.forEach(p=>p.hand=p.hand.map(c=>CARD[c.id]));ME=G.p.findIndex(p=>p.uid===UID);
+ if(ME<0){G=null;return false;}
+ clubHostVersion=saved.ver;clubHostWriteId=saved.writeId;startedG=true;
+ $('welcome').hidden=true;$('game').hidden=false;$('end').hidden=!G.over;if(first||G.over)closeTable();
+ if(first){overDone=null;selA=selB=mineSnap=null;resetNarrationHistory(G.gid);}
+ const notes=saved.notes||[],events=notes.map(n=>localizedNote(n,ME));
+ render(events.map(n=>n.text).filter(Boolean).join(' ')||saved.msg||m('welcome'));
+ narrateEvents(events,G.gid);playNotes(notes);if(saved.isStart)window.witchPlayEvent?.('match-start');
+ if(G.over){stopTimer(false);onOver();}
+ else if(first)($('g-hand').querySelector('button')||$('h-game')).focus();
+ return true;
+}
+function scheduleClubPump(delay=450){
+ if(!CLUB||clubPumpTimer)return;
+ const a=CLUB;clubPumpTimer=setTimeout(()=>{clubPumpTimer=null;if(sameClub(a))clubPump();},delay);
+}
+function planClubGame(mutate,{action=null,paid=null,initial=false}={}){
+ const prior=G,oldCur=cur,oldME=ME;const capture={notes:null,isStart:initial};captureTransition=capture;
+ try{
+   if(initial){
+     const c={deck:RS.meta.deck,k:RS.meta.k,lv:RS.meta.lv};mkDeck(c.deck);G=buildGame(c);G.gid=RS.roundId;
+     ME=G.p.findIndex(p=>p.uid===UID);
+     const notes=[];N(notes,'res','',{type:'greeting'});startPairs(notes);step(notes,true);
+   }else{
+     if(!prior)return null;G=JSON.parse(JSON.stringify(prior));if(!mutate())return null;
+   }
+   if(!capture.notes||!validCheckpoint(G))throw Error('invalid-host-transition');
+   const pub=n=>{const e=publicEvent(n.e);return [n.k,localizedNote({...n,e},null).text,e];};
+   return makeHostPlan({game:G,notes:capture.notes,expected:initial?null:clubHostVersion,
+     writeId:newWitchId(),isStart:capture.isStart,action,paid,publicNote:pub,privateEvents,
+     message:capture.notes.map(n=>pub(n)[1]).join(' ')});
+ }finally{G=prior;cur=oldCur;ME=oldME;captureTransition=null;}
+}
+function paidActor(a){return {uid:UID,clientId:a.context.clientId,connection:a.context.hostConnection.connection};}
+async function sendClubPlan(a,plan){
+ if(!sameClub(a)||!CC.stakes.ownsHost(a.context,clubRaw.stakeRound))return;
+ clubSaved('host',plan);
+ if(plan.paid)await CC.paidActions.executeOnline(plan.paid,paidActor(a),plan.expected,()=>plan.patch);
+ else await a.publish(plan.game.gid,plan.expected,plan.patch,plan.action);
+ // The root listener delivers the committed state; do not overwrite it
+ // with a potentially older independent read. The durable plan is retryable.
+ if(sameClub(a))scheduleClubPump();
+}
+async function clubPump(){
+ if(!CLUB||clubBusy||!clubRaw)return;
+ const a=CLUB;clubBusy=true;let again=false;
+ try{
+   const hostAllowed=!HOST||RS.actualPhase!=='play'||!RS.state||adoptClubHost();
+   await a.drive(()=>{if(sameClub(a))scheduleClubPump();},clubRaw,hostAllowed);
+   if(!sameClub(a))return;
+   void clubMoveTick(a);void clubPaidTick(a);
+   if(!HOST||!hostAllowed||clubRaw.stakeRound.phase!=='play'||!CC.stakes.ownsHost(a.context,clubRaw.stakeRound))return;
+   const state=clubRaw.state;
+   if(state&&!adoptClubHost())return;
+   let pending=readSaved('host');
+   if(hostPlanRetryable(pending,clubRaw)){
+     if(pending.paid&&clubRaw.paidActionDecisions?.[pending.paid.uid]?.[pending.paid.id]?.state==='cancelled')forgetSaved('host');
+     else{await sendClubPlan(a,pending);again=true;return;}
+   }
+   if(!state){await sendClubPlan(a,planClubGame(()=>true,{initial:true}));again=true;return;}
+   if(!G||G.over)return;
+   const returned=G.p.filter(p=>p.uid&&p.sub&&seatConn(p.id)).map(p=>p.id);
+   if(returned.length){
+     const plan=planClubGame(()=>{returned.forEach(i=>G.p[i].sub=false);step([]);return true;});
+     await sendClubPlan(a,plan);again=true;return;
+   }
+   const jobs=Object.entries(RS.actions||{}).flatMap(([uid,entries])=>Object.entries(entries||{}).map(([id,cmd])=>({uid,id,cmd})));
+   jobs.sort((x,y)=>x.id.localeCompare(y.id));
+   if(jobs.length){
+     const {uid,id,cmd}=jobs[0],seat=G.p.findIndex(p=>p.uid===uid),action={uid,id};
+     const plan=seat>=0&&!G.p[seat].out&&cmd.revision===clubHostVersion&&cmd.round===G.gid
+       ?planClubGame(()=>cmd.a==='draw'?actDraw(seat,cmd.i):cmd.a==='pair'?actPair(seat,cmd.i,cmd.j):false,{action}):null;
+     if(plan)await sendClubPlan(a,plan);else await a.discard(G.gid,clubHostVersion,action);
+     again=true;return;
+   }
+   const paid=Object.values(RS.paidDecisions||{}).flatMap(x=>Object.values(x||{}))
+     .filter(x=>x?.state==='queued'&&x.round===G.gid&&x.mode==='online'&&x.room===ROOM&&x.game==='witch')
+     .sort((x,y)=>x.id.localeCompare(y.id))[0];
+   if(paid){
+     const seat=G.p.findIndex(p=>p.uid===paid.uid);
+     const plan=seat>=0&&!G.p[seat].out?planClubGame(()=>{
+       if(paid.action==='auto')return actAuto(seat);
+       if(paid.action==='shuffle')return actShuffle(seat);
+       return false;
+     },{paid}):null;
+     if(plan)await sendClubPlan(a,plan);
+     else await CC.paidActions.executeOnline(paid,paidActor(a),clubHostVersion,()=>null);
+     again=true;return;
+   }
+   checkTimer();
+   if(tm&&Date.now()>=tm.until){
+     const ids=tm.ids.filter(i=>awayIds().includes(i));stopTimer(false);
+     if(ids.length){
+       const plan=planClubGame(()=>{
+         ids.forEach(i=>G.p[i].sub=true);const notes=[];
+         if(G.stage==='pairs'){ids.forEach(i=>{autoPairs(i,notes,true);removeOut(i,notes);});pairsDone(notes);}
+         else if(G.sub==='disc'&&ids.includes(G.turn)){autoPairs(G.turn,notes,false);endTurn(notes);}
+         step(notes);return true;
+       });
+       await sendClubPlan(a,plan);again=true;return;
+     }
+   }
+   if(G.stage==='play'&&G.sub==='draw'&&botCtl(G.p[G.turn])){
+     const plan=planClubGame(()=>actDraw(G.turn,botPick()));
+     if(plan){await sendClubPlan(a,plan);again=true;}
+   }
+ }catch(e){if(sameClub(a)){console.warn('Common Witch room pending',e?.message);resumeMessage(resumeWords()[3]);again=true;}}
+ finally{if(sameClub(a)){clubBusy=false;adoptClubHost();claim();updateAgain();if(again)scheduleClubPump(850);}}
+}
+async function clubPostMove(action){
+ if(!CLUB||!G||G.over||RS.actualPhase!=='play'||!Number.isSafeInteger(RS.state?.ver))return;
+ const old=readSaved('clubMove');
+ if(old&&old.round===RS.roundId&&['queued','retry'].includes(pendingMoveStatus(old,RS))){payNotice(payMsg(0));return;}
+ try{
+   clubSaved('clubMove',{id:newWitchId(),room:ROOM,uid:UID,round:RS.roundId,revision:RS.state.ver,action});
+   await clubMoveTick(CLUB);
+ }catch(e){resumeMessage(resumeWords()[3]);}
+}
+async function clubMoveTick(a){
+ if(clubMoveBusy||!sameClub(a))return;
+ const cmd=readSaved('clubMove');if(!cmd||cmd.uid!==UID||cmd.room!==ROOM)return;
+ const result=pendingMoveStatus(cmd,RS);
+ if(result==='queued')return;
+ if(result!=='retry'){forgetSaved('clubMove');if(result==='rejected'||result==='stale')resumeMessage(resumeWords()[3]);return;}
+ clubMoveBusy=true;
+ try{await a.queue(cmd.round,cmd.revision,cmd.id,cmd.action);}catch(e){if(sameClub(a))resumeMessage(resumeWords()[3]);}
+ finally{clubMoveBusy=false;}
+}
+async function recoverDetachedClubPaid(){
+ if(!clubPreview()||clubPaidBusy)return;
+ const cmd=readSaved('clubPaid');
+ if(!cmd||cmd.uid!==CC.auth?.currentUser?.uid||cmd.room===ROOM)return;
+ clubPaidBusy=true;
+ try{
+   let r=await CC.paidActions.recover(cmd);
+   if(r.state==='missing')r=await CC.paidActions.refund(cmd); // durable no-debit tombstone
+   if(CC.auth?.currentUser?.uid===cmd.uid&&readSaved('clubPaid')?.id===cmd.id&&
+     ['confirmed','refunded','cancelled','insufficient'].includes(r.state))forgetSaved('clubPaid');
+ }catch(e){console.warn('Detached paid action awaits recovery',e?.message);}
+ finally{clubPaidBusy=false;}
+}
+setInterval(recoverDetachedClubPaid,5000);
+async function clubRequestPaid(action){
+ if(!CLUB||clubPaidBusy||!G||G.over||RS.actualPhase!=='play')return;
+ const current=readSaved('clubPaid');
+ if(current&&(current.room!==ROOM||current.round!==G.gid||current.action!==action)){payNotice(payMsg(0));return;}
+ try{
+   if(!current)clubSaved('clubPaid',{uid:UID,id:newWitchId(),game:'witch',room:ROOM,round:G.gid,action,
+     mode:'online',cost:CC.getPaidActionCost('witch',action)});
+   await clubPaidTick(CLUB,true);
+ }catch(e){payNotice(payMsg(0));}
+}
+let clubPaidPollAt=0;
+async function clubPaidTick(a,manual=false){
+ if(clubPaidBusy||!sameClub(a))return;
+ const saved=readSaved('clubPaid'),pending=CC.paidActions.pending(CC.profile?.gemOperations||{},UID)
+   .find(x=>x.game==='witch'&&x.mode==='online'&&x.room===ROOM&&x.round===RS.roundId);
+ const cmd=saved||pending;
+ if(!cmd||cmd.uid!==UID||cmd.room!==ROOM)return;
+ if(!manual&&Date.now()-clubPaidPollAt<3500){scheduleClubPump(3500);return;}
+ clubPaidPollAt=Date.now();clubPaidBusy=true;
+ try{
+   let r=await CC.paidActions.recover(cmd);
+   if(!sameClub(a))return;
+   const live=RS.actualPhase==='play'&&RS.roundId===cmd.round&&!RS.state?.over;
+   if(r.state==='missing'&&saved)r=live?await CC.paidActions.reserve(cmd):await CC.paidActions.refund(cmd);
+   if(live&&['reserved','executing'].includes(r.state))r=await CC.paidActions.begin(cmd);
+   if(!sameClub(a))return;
+   if(['confirmed','refunded','cancelled','insufficient'].includes(r.state)){
+     if(readSaved('clubPaid')?.id===cmd.id)forgetSaved('clubPaid');
+     if(r.state==='refunded')payNotice(payMsg(2));
+     else if(r.state==='insufficient')payNotice(m('noGems'));
+     else if(r.state==='confirmed')$('witch-payment-live').textContent=lobbyWords()[25];
+   }
+ }catch(e){if(sameClub(a))console.warn('Paid action awaiting recovery',e?.message);}
+ finally{clubPaidBusy=false;}
+}
+async function clubRoomAction(action,extra){
+ const a=CLUB;if(!sameClub(a))throw Error('room-account-changed');let room;
+ switch(action){
+   case 'bet':room=await a.bet(extra.amount);break;
+   case 'bots':room=await a.addBot(extra.all,i=>m('bot',i+1));break;
+   case 'prepare':room=await a.prepare();break;
+   case 'cancel':room=await a.cancel();break;
+   case 'rematch':room=await a.rematch();break;
+   case 'leave':{const r=await a.leave();return {result:r.kept?'kept':'ok',room:r.room};}
+   case 'sync':case 'start':case 'settle':scheduleClubPump();return {result:'waiting',room:RS};
+   case 'message':case 'signal':{
+     const c={...extra,uid:UID,code:ROOM,action,now:Date.now()};
+     const tx=await R.runTransaction(R.ref(R.db,a.path),r=>sameClub(a)&&r?clubChatChange(r,c):r===null?null:undefined,{applyLocally:false});
+     if(!tx.committed||!tx.snapshot.val()||!sameClub(a))throw Error('chat-not-confirmed');
+     return {result:'ok'};
+   }
+   default:throw Error('unsupported-club-room-action');
+ }
+ if(!sameClub(a))throw Error('room-account-changed');
+ return {result:'ok',room};
 }
 
 // ---------- мова, події, запуск ----------
@@ -1933,6 +2439,8 @@ $('extra-settings').onclick=()=>extraOpen('extra-config');$('extra-help').onclic
 function applyLang() {
   extraLang();narrationUI();updateResume();
   CC.applyI18n(document); $('o-lng').value = CC.getLang(); document.title = m('title');
+  const accessible=({uk:['Мова','Ваші карти'],en:['Language','Your cards'],ru:['Язык','Ваши карты'],de:['Sprache','Ihre Karten']})[CC.getLang()];
+  $('o-lng').setAttribute('aria-label',accessible[0]);$('g-hand').setAttribute('aria-label',accessible[1]);
   Array.from(document.querySelectorAll('[data-aria]')).forEach(el => el.setAttribute('aria-label', m(el.dataset.aria)));
   fillPl('o-deck', 'o-pl', false); fillPl('o-cdeck', 'o-cpl', false); lobbyLang(); buildPhrases(); renderChat(); voiceUI(); updateChatBtn(); uiLobby(); if (ROOM || !$('rooms-list').children.length) { if (!ROOM && !$('pan-online').hidden) watchRooms(); }
   if (G) render($('status').textContent); if (!$('stats-modal').hidden) renderStats();
@@ -1952,11 +2460,11 @@ let autoTried=null;
 async function autoResume(){
  const u=CC.user?.uid||'guest';
  if(autoTried===u||G||ROOM||roomParam)return;autoTried=u;updateResume();
- if(readSaved('room')||readSaved('bots')){closeTable();$('welcome').hidden=false;await resumeSaved();}
+ if(readSaved('room')||readSaved('bots')||(clubPreview()&&CC.user)){if(readSaved('room')||readSaved('bots')||readSaved('soloCloud'))closeTable();$('welcome').hidden=false;await resumeSaved();}
 }
-CC.on('auth',()=>{syncNarrationOwner();if(ROOM&&CC.user?.uid!==UID){leaveLocal();}if(!ROOM&&G&&soloOwner!==(CC.user?.uid||'guest')){clearTimeout(botT);G=null;$('game').hidden=true;$('welcome').hidden=false;}updateResume();autoResume();recoverSolo();});
+CC.on('auth',()=>{if(soloSession&&soloSession.uid!==CC.user?.uid)resetCommonSolo();syncNarrationOwner();if(ROOM&&CC.user?.uid!==UID){leaveLocal();}if(!ROOM&&G&&soloOwner!==(CC.user?.uid||'guest')){clearTimeout(botT);G=null;$('game').hidden=true;$('welcome').hidden=false;}updateResume();autoResume();recoverSolo();});
 if (roomParam && CC.isValidRoomCode(roomParam)) { $('o-code').value = roomParam; onlineScreen='join'; openTable('online'); } else {if(readSaved('bots')||readSaved('room')){$('welcome').hidden=false;updateResume();}else openTable('bots');if(CC.user)autoResume();}
 </script>
-<script type="module" src="./witch-shop-preview.js?v=019J"></script>
+<script type="module" src="./witch-shop-preview.js?v=020A-sound"></script>
 </body>
 </html>

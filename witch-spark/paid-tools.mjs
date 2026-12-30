@@ -11,7 +11,7 @@ function witchTransition(p, c, op) {
   const r = receipts[c.id];
   if (r && !witchBound(r,c)) return; // legacy receipts are never refundable/reusable
   if (op === 'reserve') {
-    if (r || p.gems < 1 || Object.keys(receipts).length >= WITCH_RECEIPT_LIMIT) return;
+    if (r || Object.hasOwn(p.gemOperations||{},'op_paid-'+c.id) || p.gems < 1 || Object.keys(receipts).length >= WITCH_RECEIPT_LIMIT) return;
     if (c.action === 'auto' && Object.values(receipts).some(x =>
       x?.version === 9 && x.matchId === c.matchId && x.action === 'auto' &&
       (x.status === 'paid' || x.status === 'used'))) return;

@@ -92,7 +92,7 @@ export function changeReceipt(p,room,code,uid){
  const b=room.bets?.[uid];if(!b?.confirmed||!amountOK(b.amount,room.meta.lv))return;
  const key=receiptKey(code,room.roundId),old=p.witchSparkRounds?.[key];
  if(old&&(old.amount!==b.amount||old.code!==code||old.round!==room.roundId))return;
- if(old&&isTerminal(old.status))return;
+ if(old&&(isTerminal(old.status)||!['paid','insufficient'].includes(old.status)))return;
  const n=clone(p);n.witchSparkRounds||={};
  const receipt={code,round:room.roundId,amount:b.amount,status:'cancelled'};
  if(room.phase==='paying'){
@@ -102,6 +102,9 @@ export function changeReceipt(p,room,code,uid){
  }else if(room.phase==='aborted'){
   if(old?.status==='paid'){n.gems+=b.amount;receipt.status='refunded';}
  }else if(room.phase==='play'&&room.payoutDone){
+  // Recompute the historical bank using the same rule as the original settlement.
+  const proposed=roomChange({...room,payoutDone:false},{uid,action:'settle',code,roundId:room.roundId,gid:room.roundId},p);
+  if(proposed.reason||roster(room)?.ids.some(id=>proposed.room.shares?.[id]!==room.shares?.[id]))return;
   const share=room.shares?.[uid];
   if(old?.status!=='paid'||!Number.isSafeInteger(share)||share<0||!b.paid||!Number.isSafeInteger(p.gems+share))return;
   n.gems+=share;receipt.status='settled';receipt.share=share;
@@ -116,23 +119,33 @@ export function changeReceipt(p,room,code,uid){
 export function toolRoom(room,c){
  if(!room?.sparkV1||room.roundId!==c.roundId)return fail('round');
  const prev=room.tools?.[c.uid]?.[c.id];
- if(prev)return prev===c.tool?ok(room,'already'):fail('tool');
- if(room.toolRejected?.[c.uid]?.[c.id])return fail('rejected');
+ if(prev)return prev===c.tool&&!room.toolRejected?.[c.uid]?.[c.id]?ok(room,'already'):fail('tool');
+ if(room.toolRejected?.[c.uid]?.[c.id]===true)return ok(room,'rejected');
  const out=legacy(room,c,{gems:1});
  if(!out.reason)return out;
  const n=clone(room);n.toolRejected||={};n.toolRejected[c.uid]||={};n.toolRejected[c.uid][c.id]=true;
  return ok(n,'rejected');
 }
+// Recovery may close a historical intent, but must never queue a new action.
+export function recoverToolRoom(room,c){
+ if(!room?.sparkV1||room.roundId!==c.roundId||room.state?.gid!==c.gid||!roster(room)?.ids.includes(c.uid))return fail('ambiguous');
+ const accepted=room.tools?.[c.uid]?.[c.id],rejected=room.toolRejected?.[c.uid]?.[c.id];
+ if(accepted!==undefined)return accepted===c.tool&&rejected===undefined?ok(room,'already'):fail('ambiguous');
+ if(rejected!==undefined)return rejected===true?ok(room,'rejected'):fail('ambiguous');
+ if(room.phase!=='play'||room.economy!=='atomic018b')return fail('ambiguous');
+ const n=clone(room);n.toolRejected||={};n.toolRejected[c.uid]||={};n.toolRejected[c.uid][c.id]=true;
+ return ok(n,'rejected');
+}
 export function toolProfile(p,c,mode){
- if(!validProfile(p))return;
+ if(!validProfile(p)||!['reserve','used','refunded'].includes(mode))return;
  const old=p.witchSparkTools?.[c.id];
- if(old&&(old.code!==c.code||old.round!==c.roundId||old.tool!==c.tool))return;
+ if(old&&(old.code!==c.code||old.round!==c.roundId||old.tool!==c.tool||old.gid!==c.gid))return;
  const n=clone(p);n.witchSparkTools||={};
  if(mode==='reserve'){
-  if(old||p.gems<1)return;
+  if(old||p.gems<1||Object.hasOwn(p.gemOperations||{},'op_paid-'+c.id))return;
   n.gems--;n.witchSparkTools[c.id]={code:c.code,round:c.roundId,tool:c.tool,gid:c.gid,status:'paid'};
  }else{
-  if(old?.status!=='paid')return;
+  if(old?.status!=='paid'||mode==='refunded'&&!Number.isSafeInteger(p.gems+1))return;
   n.witchSparkTools[c.id].status=mode;
   if(mode==='refunded')n.gems++;
  }

@@ -8,7 +8,7 @@ const round = {
 };
 
 test('registered capabilities and database keys remain compatible', () => {
-  assert.deepEqual(Object.keys(GAME_REGISTRY), ['durak', 'war', 'magnate']);
+  assert.deepEqual(Object.keys(GAME_REGISTRY), ['durak', 'war', 'witch', 'magnate']);
   for (const game of ['durak', 'war']) {
     assert.equal(gameSupports(game, 'onlineStakes'), true);
     assert.equal(gameSupports(game, 'soloRewards'), true);

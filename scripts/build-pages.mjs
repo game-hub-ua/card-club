@@ -15,7 +15,10 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).sp
 const files = new Set();
 for (const path of tracked) {
   const inPublicTree = /^(?:games|assets|witch-spark|sounds)\//.test(path);
-  if (path.includes('/') && !inPublicTree) continue;
+  // The shared browser entry imports this specific public financial module.
+  // Do not publish the entire core tree (future private modules may live there).
+  const publicCoreModule = path === 'core/paid-actions.mjs';
+  if (path.includes('/') && !inPublicTree && !publicCoreModule) continue;
   if (path.split('/').some(part => part.startsWith('.')) || (path !== 'witch-release-config.mjs' && privateName.test(path))) continue;
   if (!textExtensions.test(path) && !assetExtensions.test(path)) continue;
   if (!inPublicTree && /\.json$/i.test(path)) continue;
